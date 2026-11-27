@@ -42,7 +42,7 @@ namespace Freshkit
         static MainUi Fixture()
         {
             var ui = (MainUi)FormatterServices.GetUninitializedObject(typeof(MainUi));
-            SetField(ui, "Window", System.Windows.Markup.XamlReader.Parse(Engine.ReadResourceText("MainWindow.xaml")));
+            SetField(ui, "Window", System.Windows.Markup.XamlReader.Parse(Theme.ApplyToXaml(Engine.ReadResourceText("MainWindow.xaml"))));
             var preflight = new PreflightSnapshot { SystemFreeBytes = 100L * 1073741824, TempFreeBytes = 100L * 1073741824, RestartPending = false, WingetAvailable = true, RunningProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) };
             foreach (string source in new[] { "Chocolatey", "winget", "Store", "GitHub" }) preflight.Sources[source] = true;
             SetField(ui, "reviewPreflight", preflight);
@@ -98,6 +98,7 @@ namespace Freshkit
             try
             {
                 IconTests.Run(Check);
+                Theme.Override = false; // UI checks use the designed dark palette whatever this PC's app mode is.
                 var ui = Fixture();
                 var initialTweak = Field<Debloat>(ui, "debloat").Categories[0].Toggles[0];
                 Call(ui, "CompleteTweakDetection", new Dictionary<string, string> { { initialTweak.FeatureId, "Applied" } }, new List<string>(), true, new List<string>(), true, new List<string>());
@@ -188,6 +189,7 @@ namespace Freshkit
                 rail.First(c => c.Key == "*").IsChecked = true;
                 var box = Get<ComboBox>(ui, "ProfileBox");
                 int starter = -1; for (int i = 0; i < box.Items.Count; i++) if ((box.Items[i] as string ?? "").StartsWith("Starter: essentials")) starter = i;
+                Check(ui.Window.FindName("BtnAppsMore") is Button && System.Windows.Automation.AutomationProperties.GetName((Button)ui.Window.FindName("BtnAppsMore")) == "More actions" && System.Windows.Automation.AutomationProperties.GetName((Button)ui.Window.FindName("BtnReviewClose")) == "Close review", "Icon-only buttons have accessible names");
                 Check(starter > 0 && !box.Items.Contains("List defaults") && ui.Window.FindName("BtnDefaults") == null, "Starter profiles are offered in the profile picker and there is no list-defaults selection");
                 var tweaksBefore = Field<object>(ui, "debloat") == null ? 0 : ((System.Collections.ICollection)Field<object>(ui, "debloat").GetType().GetMethod("SelectedFeatures").Invoke(Field<object>(ui, "debloat"), null)).Count;
                 Check(Get<Border>(ui, "StarterBanner").Visibility == Visibility.Visible && Get<WrapPanel>(ui, "StarterButtons").Children.Count == 4, "With nothing ticked, the Apps page offers the four starter profiles");
@@ -554,6 +556,11 @@ namespace Freshkit
                     Call(ui, "CloseReview");
                     var toolsPreview = (Window)Call(ui, "BuildAppOptionsWindow", apps.First(a => a.Id == "Microsoft.VisualStudio.BuildTools"));
                     RenderOptions(toolsPreview, "readme-app-options", 720, 760); toolsPreview.Close();
+                    Theme.Override = true; var lightUi = Fixture(); Get<TextBlock>(lightUi, "StatusText").Text = "Ready";
+                    foreach (AppItem a in Field<List<AppItem>>(lightUi, "apps")) a.IsSelected = a.Id == "Mozilla.Firefox" || a.Id == "Discord.Discord" || a.Id == "7zip.7zip";
+                    Render(lightUi, "light-apps", 1264, 801); Call(lightUi, "OpenInstallPlan"); Render(lightUi, "light-review", 1264, 801); Call(lightUi, "CloseReview");
+                    var lightOptions = (Window)Call(lightUi, "BuildAppOptionsWindow", Field<List<AppItem>>(lightUi, "apps").First(a => a.Id == "Microsoft.VisualStudio.BuildTools")); RenderOptions(lightOptions, "light-app-options", 720, 760); lightOptions.Close();
+                    lightUi.Window.Close(); Theme.Override = false;
                     Get<TextBox>(ui, "TweakSearch").Text = "";
                     Call(ui, "Navigate", "NavTweaks"); Get<TextBlock>(ui, "StatusText").Text = "Ready";
                     Render(ui, "readme-tweaks", 1264, 801);

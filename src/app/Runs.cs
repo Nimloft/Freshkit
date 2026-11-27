@@ -34,7 +34,7 @@ namespace Freshkit
 
     internal static class Runs
     {
-        static Brush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
+        static Brush B(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Theme.Map(hex))); b.Freeze(); return b; }
         static readonly Brush OkBrush = B("#34D399"), BadBrush = B("#F87171"), SkipBrush = B("#9AA3AF"), RunBrush = B("#2DD4BF"), QueueBrush = B("#6B7280");
 
         static string Outcome(string status)

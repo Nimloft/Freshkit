@@ -90,6 +90,23 @@ namespace Freshkit
             check(AppOptions.WorkloadArguments(buildTools, "", new string[0], true) == AppOptions.BuildToolsSilent && AppOptions.Validate("winget", buildTools, changed) == null, "No workload means only the silent switches, and generated arguments pass validation");
             check(AppOptions.Help("winget", buildTools).Contains("workloads"), "Build Tools help explains workloads");
 
+            // Light theme
+            Func<string, double> lum = hex =>
+            {
+                string h = hex.TrimStart('#'); h = h.Substring(h.Length - 6);
+                Func<int, double> ch = i => { double c = Convert.ToInt32(h.Substring(i, 2), 16) / 255.0; return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); };
+                return 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+            };
+            Func<string, string, double> contrast = (a, b) => { double x = lum(a), y = lum(b); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); };
+            check(lum(Theme.ToLight("#13161C")) > 0.8 && lum(Theme.ToLight("#E8EAED")) < 0.05, "Light theme turns dark surfaces light and light text dark");
+            foreach (var pair in new[] { new[] { "#E8EAED", "#13161C" }, new[] { "#A7B0BF", "#1B2029" }, new[] { "#949EAE", "#171A21" }, new[] { "#6EE7B7", "#12352B" }, new[] { "#FBBF24", "#13161C" }, new[] { "#042F2A", "#2DD4BF" } })
+                check(contrast(Theme.ToLight(pair[0]), Theme.ToLight(pair[1])) >= 4.5, "Light theme keeps readable contrast for " + pair[0] + " on " + pair[1] + " (" + contrast(Theme.ToLight(pair[0]), Theme.ToLight(pair[1])).ToString("0.0") + ":1)");
+            check(Theme.ToLight("#B3070809") == "#B3070809", "Translucent dialog scrims stay dark in the light theme");
+            Theme.Override = true;
+            string themed = Theme.ApplyToXaml("<Border Background=\"#13161C\"><TextBlock Text=\"&#xE896;\" Foreground=\"#FF2DD4BF\"/></Border>");
+            Theme.Override = null;
+            check(themed.Contains("&#xE896;") && !themed.Contains("#13161C") && themed.Contains("#FF0B7A6E"), "Theming rewrites colour literals but leaves icon glyph entities alone");
+
             // Recipe links
             check(RecipeLink.Normalize(" https://gist.github.com/someone/0123abcd ").ToString() == "https://gist.githubusercontent.com/someone/0123abcd/raw", "A gist page link becomes its raw download");
             check(RecipeLink.Normalize("https://github.com/owner/repo/blob/main/setups/pc.freshkit.json").ToString() == "https://raw.githubusercontent.com/owner/repo/main/setups/pc.freshkit.json", "A GitHub file page link becomes its raw download");

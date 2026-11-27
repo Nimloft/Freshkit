@@ -716,7 +716,7 @@
           <TextBlock x:Name="ScanSummary" Grid.Column="1" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" FontSize="12" Margin="14,0,10,0" TextTrimming="CharacterEllipsis"/>
           <TextBlock Grid.Column="2" Text="Profile" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
           <ComboBox x:Name="ProfileBox" Grid.Column="3" Width="210" ToolTip="Apply a starter selection or a profile saved this session."/>
-          <Button x:Name="BtnAppsMore" Grid.Column="4" Style="{StaticResource Ghost}" Margin="6,0,0,0" Padding="10,8" ToolTip="Profiles, list editing and reset">
+          <Button x:Name="BtnAppsMore" Grid.Column="4" Style="{StaticResource Ghost}" AutomationProperties.Name="More actions" Margin="6,0,0,0" Padding="10,8" ToolTip="Profiles, list editing and reset">
             <TextBlock Text="&#xE712;" FontFamily="{StaticResource Icons}" FontSize="14"/>
           </Button>
           <!-- Commands reached from the More menu (kept as named buttons for their handlers). -->
@@ -747,7 +747,7 @@
             <StackPanel>
               <Border x:Name="StarterBanner" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,10,16" Visibility="Collapsed">
                 <DockPanel>
-                  <Button x:Name="BtnStarterDismiss" DockPanel.Dock="Right" Style="{StaticResource Ghost}" Padding="8,4" VerticalAlignment="Top" ToolTip="Hide until Freshkit restarts"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}" FontSize="11"/></Button>
+                  <Button x:Name="BtnStarterDismiss" DockPanel.Dock="Right" Style="{StaticResource Ghost}" AutomationProperties.Name="Hide starter profiles" Padding="8,4" VerticalAlignment="Top" ToolTip="Hide until Freshkit restarts"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}" FontSize="11"/></Button>
                   <StackPanel>
                     <TextBlock Text="Nothing is ticked yet" FontWeight="SemiBold"/>
                     <TextBlock Text="Tick apps below, or start from a starter profile and adjust it. Starter profiles change only the app selection." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,10"/>
@@ -771,7 +771,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate>
-                            <CheckBox Style="{StaticResource AppCard}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Visibility="{Binding Visibility}" ToolTip="{Binding Tooltip}">
+                            <CheckBox Style="{StaticResource AppCard}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Visibility="{Binding Visibility}" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding CardLine}">
                               <CheckBox.ContextMenu>
                                 <ContextMenu>
                                   <MenuItem Header="Installation options…" Tag="app-options"/>
@@ -1271,7 +1271,7 @@
               <TextBlock Text="Add apps" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock Text="One search across Chocolatey, winget, the Microsoft Store and GitHub. Each app is shown once, from the source with its newest release. Added apps last for this session." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
             </StackPanel>
-            <Button x:Name="BtnSearchClose" Grid.Column="1" Style="{StaticResource Ghost}" VerticalAlignment="Top"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}"/></Button>
+            <Button x:Name="BtnSearchClose" AutomationProperties.Name="Close search" Grid.Column="1" Style="{StaticResource Ghost}" VerticalAlignment="Top"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}"/></Button>
           </Grid>
           <Grid Grid.Row="1" Margin="0,16,0,12">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1343,7 +1343,7 @@
               <TextBlock Text="Check your selections and choose what runs on this PC." Foreground="{StaticResource Muted}" Margin="0,5,0,12"/>
               <TextBlock x:Name="ReviewSummary" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/>
             </StackPanel>
-            <Button x:Name="BtnReviewClose" Grid.Column="1" Style="{StaticResource Ghost}" VerticalAlignment="Top" ToolTip="Close review"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}"/></Button>
+            <Button x:Name="BtnReviewClose" AutomationProperties.Name="Close review" Grid.Column="1" Style="{StaticResource Ghost}" VerticalAlignment="Top" ToolTip="Close review"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}"/></Button>
           </Grid>
           <ScrollViewer x:Name="ReviewScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
             <StackPanel>

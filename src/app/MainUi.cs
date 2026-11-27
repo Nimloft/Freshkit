@@ -49,13 +49,13 @@ namespace Freshkit
         DispatcherTimer timer;
 
         static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#2DD4BF"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
-        static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); b.Freeze(); return b; }
+        static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Theme.Map(hex))); b.Freeze(); return b; }
 
         public MainUi(bool openProgress)
         {
-            Window = (Window)XamlReader.Parse(Engine.ReadResourceText("MainWindow.xaml"));
+            Window = (Window)XamlReader.Parse(Theme.ApplyToXaml(Engine.ReadResourceText("MainWindow.xaml")));
             try { using (Stream s = Engine.Resource("app.ico")) Window.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad); } catch { }
-            Window.SourceInitialized += delegate { DarkTitleBar(); };
+            Window.SourceInitialized += delegate { if (!Theme.Light) DarkTitleBar(); };
             Window.Closing += OnClosing;
             Window.Closed += delegate { if (searchCancellation != null) searchCancellation.Cancel(); HideFinishNotice(); };
 
