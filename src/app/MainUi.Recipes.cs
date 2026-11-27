@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Windows.Controls;
 
 namespace Freshkit
@@ -93,6 +94,32 @@ namespace Freshkit
                 PreviewRecipe(recipe);
             }
             catch (Exception ex) { Info("Couldn't import recipe", ex.Message); }
+        }
+
+        void ImportRecipeFromLink()
+        {
+            if (running) return;
+            var box = new TextBox { Style = StyleOf("Input"), Tag = "https://gist.github.com/…" };
+            ShowDialog("Import setup recipe from link", "Paste an https link to a Freshkit recipe or winget export, such as a GitHub gist or a file on GitHub. Freshkit downloads it (up to 4 MB) and shows what it contains before anything changes.", "Download", "Cancel", delegate
+            {
+                Uri uri;
+                try { uri = RecipeLink.Normalize(box.Text); }
+                catch (Exception ex) { Info("Check the link", ex.Message); return; }
+                SetStatus("Downloading recipe from " + uri.Host + "...", DotBusy);
+                new Thread(delegate ()
+                {
+                    string text = null, error = null;
+                    try { text = RecipeLink.Download(uri); } catch (Exception ex) { error = ex.Message; }
+                    Ui(delegate
+                    {
+                        SetStatus("Ready", DotOk);
+                        if (running) return;
+                        if (error != null) { Info("Couldn't download the recipe", error); return; }
+                        try { bool custom; PreviewRecipeWith(SetupRecipe.Parse(text, Engine.CurrentListText(out custom)), null, "From " + uri.Host + uri.AbsolutePath, null); }
+                        catch (Exception ex) { Info("Couldn't import recipe", ex.Message); }
+                    });
+                }) { IsBackground = true }.Start();
+            }, box);
         }
 
         void PreviewRecipe(SetupRecipe recipe) { PreviewRecipeWith(recipe, null, null, null); }

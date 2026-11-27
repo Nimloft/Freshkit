@@ -291,6 +291,51 @@ namespace Freshkit
         public static string For(string key) { string d; return All.TryGetValue(key ?? "", out d) ? d : ""; }
     }
 
+    /// Recipe links: https only. GitHub gist and file pages become their raw download links.
+    internal static class RecipeLink
+    {
+        public const int MaxBytes = 4 * 1024 * 1024;
+
+        public static Uri Normalize(string text)
+        {
+            Uri uri;
+            if (!Uri.TryCreate((text ?? "").Trim(), UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps || uri.IsLoopback || !string.IsNullOrEmpty(uri.UserInfo))
+                throw new InvalidDataException("Enter an https:// link to a recipe or winget export file.");
+            string host = uri.Host.ToLowerInvariant();
+            string[] parts = uri.AbsolutePath.Trim('/').Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+            // gist.github.com/<user>/<id> -> gist.githubusercontent.com/<user>/<id>/raw (the gist's first file).
+            if (host == "gist.github.com" && parts.Length == 2) return new Uri("https://gist.githubusercontent.com/" + parts[0] + "/" + parts[1] + "/raw");
+            // github.com/<owner>/<repo>/blob/<ref>/<path> -> raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>
+            if (host == "github.com" && parts.Length >= 5 && parts[2] == "blob")
+                return new Uri("https://raw.githubusercontent.com/" + parts[0] + "/" + parts[1] + "/" + string.Join("/", parts, 3, parts.Length - 3));
+            return uri;
+        }
+
+        /// Reads at most MaxBytes; a larger or non-text response is rejected before parsing.
+        public static string Download(Uri uri)
+        {
+            Data.EnsureModernTls();
+            var request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(uri);
+            request.Timeout = 20000; request.ReadWriteTimeout = 20000; request.UserAgent = "Freshkit"; request.AllowAutoRedirect = true; request.MaximumAutomaticRedirections = 5;
+            using (var response = (System.Net.HttpWebResponse)request.GetResponse())
+            {
+                if (response.ResponseUri.Scheme != Uri.UriSchemeHttps) throw new InvalidDataException("The link redirected away from https.");
+                if (response.ContentLength > MaxBytes) throw new InvalidDataException("The recipe exceeds 4 MB.");
+                using (var stream = response.GetResponseStream())
+                using (var buffer = new MemoryStream())
+                {
+                    var chunk = new byte[81920]; int read;
+                    while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+                    {
+                        buffer.Write(chunk, 0, read);
+                        if (buffer.Length > MaxBytes) throw new InvalidDataException("The recipe exceeds 4 MB.");
+                    }
+                    return new UTF8Encoding(false).GetString(buffer.ToArray()).TrimStart('﻿');
+                }
+            }
+        }
+    }
+
     internal static class RecipeGaps
     {
         /// Apps a comparison reported as Missing (never Unknown: incomplete evidence is not treated as missing).

@@ -90,6 +90,16 @@ namespace Freshkit
             check(AppOptions.WorkloadArguments(buildTools, "", new string[0], true) == AppOptions.BuildToolsSilent && AppOptions.Validate("winget", buildTools, changed) == null, "No workload means only the silent switches, and generated arguments pass validation");
             check(AppOptions.Help("winget", buildTools).Contains("workloads"), "Build Tools help explains workloads");
 
+            // Recipe links
+            check(RecipeLink.Normalize(" https://gist.github.com/someone/0123abcd ").ToString() == "https://gist.githubusercontent.com/someone/0123abcd/raw", "A gist page link becomes its raw download");
+            check(RecipeLink.Normalize("https://github.com/owner/repo/blob/main/setups/pc.freshkit.json").ToString() == "https://raw.githubusercontent.com/owner/repo/main/setups/pc.freshkit.json", "A GitHub file page link becomes its raw download");
+            check(RecipeLink.Normalize("https://example.com/r.json").Host == "example.com", "Other https links are used as they are");
+            foreach (string bad in new[] { "http://example.com/r.json", "file:///C:/r.json", "https://user:pass@example.com/r.json", "https://localhost/r.json", "not a link", "" })
+            {
+                bool refused = false; try { RecipeLink.Normalize(bad); } catch (InvalidDataException) { refused = true; }
+                check(refused, "Recipe links refuse " + (bad.Length == 0 ? "an empty link" : bad));
+            }
+
             // Setup report
             check(SetupReport.Redact(@"Log at C:\Users\Sam Doe\AppData\Local\Freshkit\logs on SAMS-PC for sam doe", @"C:\Users\Sam Doe", "Sam Doe", "SAMS-PC") == @"Log at %USERPROFILE%\AppData\Local\Freshkit\logs on <this PC> for <user>", "The report replaces the user folder, user name and PC name");
             var reportRun = new RunSnapshot { Ok = 1, Bad = 1, Failure = @"Stopped in C:\Users\Sam Doe\x" };

@@ -270,6 +270,8 @@ namespace Freshkit
             export.Click += delegate { ExportRecipe(); }; menu.Items.Add(export);
             var import = new MenuItem { Header = "Import setup recipe…", IsEnabled = !running };
             import.Click += delegate { ImportRecipe(); }; menu.Items.Add(import);
+            var importLink = new MenuItem { Header = "Import setup recipe from link…", IsEnabled = !running };
+            importLink.Click += delegate { ImportRecipeFromLink(); }; menu.Items.Add(importLink);
             var compare = new MenuItem { Header = "Compare recipe with this PC…", IsEnabled = !running };
             compare.Click += delegate { CompareRecipeFile(); }; menu.Items.Add(compare);
             menu.Items.Add(new Separator { Background = (Brush)Window.FindResource("Line"), Margin = new Thickness(6, 4, 6, 4) });
