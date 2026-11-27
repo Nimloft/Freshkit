@@ -260,6 +260,37 @@ namespace Freshkit
         }
     }
 
+    /// One-line app descriptions (embedded app-descriptions.txt: key|description). Missing resource means none.
+    internal static class AppDescriptions
+    {
+        static Dictionary<string, string> cache;
+        public static Dictionary<string, string> All
+        {
+            get
+            {
+                if (cache != null) return cache;
+                string text = "";
+                try { text = Engine.ReadResourceText("app-descriptions.txt"); } catch (InvalidOperationException) { }
+                cache = Parse(text);
+                return cache;
+            }
+        }
+        public static Dictionary<string, string> Parse(string text)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string raw in Regex.Split(text ?? "", @"\r?\n"))
+            {
+                if (raw.StartsWith("::", StringComparison.Ordinal)) continue;
+                int bar = raw.IndexOf('|');
+                if (bar <= 0) continue;
+                string key = raw.Substring(0, bar).Trim(), value = raw.Substring(bar + 1).Trim();
+                if (key.Length > 0 && value.Length > 0) result[key] = value;
+            }
+            return result;
+        }
+        public static string For(string key) { string d; return All.TryGetValue(key ?? "", out d) ? d : ""; }
+    }
+
     internal static class RecipeGaps
     {
         /// Apps a comparison reported as Missing (never Unknown: incomplete evidence is not treated as missing).

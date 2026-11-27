@@ -131,6 +131,7 @@ namespace Freshkit
                 };
                 bool pick;
                 item.IsSelected = picks.TryGetValue(item.Key, out pick) ? pick : p.Enabled;
+                item.Description = AppDescriptions.For(item.Key);
                 item.Installed = installedKeys.Contains(item.Key);
                 AppGroup g;
                 if (!byCat.TryGetValue(cat, out g)) { g = new AppGroup { Name = cat, Dot = Categories.Tile(cat, 0xFF) }; byCat[cat] = g; extraGroups.Add(cat); }
@@ -182,7 +183,7 @@ namespace Freshkit
                 bool vis = false;
                 foreach (AppItem a in g.Items)
                 {
-                    bool m = f.Length == 0 || a.Name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || a.Id.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || a.Category.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool m = f.Length == 0 || a.Name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || a.Id.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || a.Category.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || (a.Description ?? "").IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0;
                     if (categoryFilter == "selected") m &= a.IsSelected;
                     else if (categoryFilter != "*") m &= string.Equals(a.Category, categoryFilter, StringComparison.OrdinalIgnoreCase);
                     a.Visibility = m ? Visibility.Visible : Visibility.Collapsed;
@@ -585,11 +586,17 @@ namespace Freshkit
         }
 
         // ---------------------------------------------------------------- copy this PC
-        void ScanThisPc()
+        bool scanBusy, scanShowDialog;
+
+        void ScanThisPc() { ScanInstalled(true); }
+
+        /// Read-only inventory. The quiet scan on start only marks installed apps; Scan this PC also offers the copy dialog.
+        void ScanInstalled(bool interactive)
         {
-            Get<Button>("BtnScan").IsEnabled = false;
-            Get<TextBlock>("ScanSummary").Text = "Scanning this PC...";
-            SetStatus("Scanning installed apps (Chocolatey, winget, Windows)...", DotBusy);
+            if (interactive) { scanShowDialog = true; SetStatus("Scanning installed apps (Chocolatey, winget, Windows)...", DotBusy); }
+            Get<TextBlock>("ScanSummary").Text = interactive ? "Scanning this PC..." : "Checking installed apps...";
+            if (scanBusy) return;
+            scanBusy = true;
             new Thread(delegate ()
             {
                 Dictionary<string, string> choco = null; List<InstalledApp> winget = null; List<string> programs = null; string error = null;
@@ -603,7 +610,8 @@ namespace Freshkit
 
         void ScanDone(Dictionary<string, string> choco, List<InstalledApp> winget, List<string> programs, string error, InstalledSnapshot snapshot)
         {
-            Get<Button>("BtnScan").IsEnabled = true;
+            scanBusy = false;
+            bool interactive = scanShowDialog; scanShowDialog = false;
             var normalized = new HashSet<string>();
             foreach (string p in programs) normalized.Add(Data.Norm(p));
             foreach (InstalledApp w in winget) normalized.Add(Data.Norm(w.Name));
@@ -621,6 +629,7 @@ namespace Freshkit
             }
             Get<TextBlock>("ScanSummary").Text = hit + " of " + apps.Count + " listed apps are installed here";
             UpdateCount();
+            if (!interactive) { if (error != null) Log("Installed-app check incomplete: " + error); return; }
 
             // winget packages on this PC that aren't in the list yet
             var listNames = new HashSet<string>();

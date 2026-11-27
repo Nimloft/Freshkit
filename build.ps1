@@ -27,6 +27,7 @@ $wpf = Join-Path $fw 'WPF'
 $res = @(
     "/resource:$src\Runner.ps1,Runner.ps1",
     "/resource:$src\Freshkit.lists.txt,Freshkit.lists.txt",
+    "/resource:$src\app-descriptions.txt,app-descriptions.txt",
     "/resource:$src\MainWindow.xaml,MainWindow.xaml",
     "/resource:$src\app.ico,app.ico",
     "/resource:$src\freshkit-logo.png,freshkit-logo.png",

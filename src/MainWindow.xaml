@@ -436,7 +436,7 @@
                   <DockPanel Margin="0,3,0,0" LastChildFill="True">
                     <Border DockPanel.Dock="Right" Background="#12352B" CornerRadius="4" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding InstalledVisibility}"><TextBlock Text="Installed" FontSize="10" Foreground="#6EE7B7"/></Border>
                     <Border DockPanel.Dock="Right" Background="#232D3E" CornerRadius="4" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding WingetVisibility}"><TextBlock Text="{Binding SourceLabel}" FontSize="10" Foreground="#BED5F5"/></Border>
-                    <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding CardLine}" FontSize="11" Foreground="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                   </DockPanel>
                 </StackPanel>
                 <Border x:Name="tick" Grid.Column="2" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5" BorderBrush="#4B5563" VerticalAlignment="Center">

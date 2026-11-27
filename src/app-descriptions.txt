@@ -1,0 +1,249 @@
+:: One-line app descriptions shown on Apps cards and used by search. key|description
+:: Keys are selection keys: Chocolatey id, winget:<Id> or github:<owner/repo>. Embedded at build time.
+googlechrome|Google's web browser
+microsoft-edge|Microsoft's Chromium-based web browser
+brave|Privacy-focused browser with a built-in ad blocker
+spotify|Music and podcast streaming
+mpvio.install|Minimal, keyboard-driven video player
+obs-studio|Screen recording and live streaming
+streamlink|Watch online streams in your own video player
+streamlink-twitch-gui|Browse and watch Twitch with Streamlink
+musicbee|Music manager and player for large libraries
+aimp|Lightweight music player
+mediamonkey|Music library manager and player
+k-litecodecpack-standard|Video and audio codecs for Windows players
+cccp|Codec pack for playing anime and other video
+xnview|Image viewer, organiser and batch converter
+claude|Anthropic's Claude AI assistant app
+openoffice|Free office suite: documents, spreadsheets, slides
+cutepdf|Print anything to a PDF file
+ghostscript|PostScript and PDF interpreter used by other apps
+grammarly-for-windows|Writing assistant for spelling and grammar
+googleearthpro|3D globe, maps and historical imagery
+nvda|Free screen reader for blind and low-vision users
+playnite|One library for games from every launcher
+lghub|Settings for Logitech gaming mice, keyboards and headsets
+openrgb.install|Control RGB lighting across brands from one app
+pawnio|Hardware access driver used by OpenRGB
+keepass|Offline password manager
+malwarebytes|Malware scanner and removal tool
+avastfreeantivirus|Free antivirus
+avgantivirusfree|Free antivirus
+avirafreeantivirus|Free antivirus
+spybot|Spyware scanner and removal tool
+superantispyware|Spyware and malware removal tool
+transmission|Simple BitTorrent client
+dropbox|Cloud file storage and sync
+onedrive|Microsoft cloud storage and sync
+rustdesk|Open-source remote desktop
+tightvnc|Remote desktop over VNC
+ultravnc|Remote desktop over VNC
+rpi-imager|Write operating systems to Raspberry Pi SD cards
+peazip|File archiver for ZIP, 7Z, RAR and more
+cdburnerxp|Burn CDs, DVDs and Blu-ray discs
+git.install|Version control, with Git Bash
+nodejs.install|JavaScript runtime, latest release
+innosetup|Create Windows installers
+cursoride|AI code editor based on VS Code
+nodejs-lts|JavaScript runtime, long-term support release
+python3|Python programming language
+filezilla|FTP and SFTP file transfer client
+eclipse|IDE for Java and other languages
+vcredist-all|Visual C++ libraries many apps and games need
+dotnet-desktopruntime|Runs .NET desktop apps (latest)
+dotnet-8.0-desktopruntime|Runs .NET 8 desktop apps
+dotnet-7.0-desktopruntime|Runs .NET 7 desktop apps (no longer supported)
+dotnet-9.0-desktopruntime|Runs .NET 9 desktop apps
+dotnet-10.0-desktopruntime|Runs .NET 10 desktop apps
+dotnet-8.0-aspnetruntime|Runs ASP.NET Core 8 web apps
+dotnet-9.0-aspnetruntime|Runs ASP.NET Core 9 web apps
+dotnet-10.0-aspnetruntime|Runs ASP.NET Core 10 web apps
+netfx-4.8.1|Runs .NET Framework apps
+webview2-runtime|Web view component many desktop apps need
+vstor2010|Runtime for Microsoft Office add-ins
+vcredist140|Visual C++ libraries for apps built 2015-2022
+vcredist2013|Visual C++ 2013 libraries for older apps
+vcredist2012|Visual C++ 2012 libraries for older apps
+vcredist2010|Visual C++ 2010 libraries for older apps
+vcredist2008|Visual C++ 2008 libraries for older apps
+vcredist2005|Visual C++ 2005 libraries for older apps
+temurin25jre|Runs Java 25 apps
+temurin21jre|Runs Java 21 apps
+temurin17jre|Runs Java 17 apps
+temurin11jre|Runs Java 11 apps
+temurin8jre|Runs Java 8 apps
+temurin25|Java 25 development kit
+temurin21|Java 21 development kit
+temurin17|Java 17 development kit
+temurin11|Java 11 development kit
+temurin8|Java 8 development kit
+corretto25jdk|Amazon's Java 25 development kit
+corretto21jdk|Amazon's Java 21 development kit
+corretto17jdk|Amazon's Java 17 development kit
+corretto11jdk|Amazon's Java 11 development kit
+corretto8jdk|Amazon's Java 8 development kit
+corretto8jre|Runs Java 8 apps (Amazon build)
+winget:OpenAI.ChatGPT|OpenAI's ChatGPT assistant app
+winget:Microsoft.WindowsApp|Connect to remote PCs and Windows 365
+winget:9NKSQGP7F2NH|Messaging and calls from WhatsApp
+winget:9PKTQ5699M62|Apple photos, files and passwords on Windows
+winget:9N7JSXC1SJK6|Send large files between devices
+winget:CodeJelly.Launchy|Keyboard launcher for apps and files
+winget:Mozilla.Firefox|Mozilla's open-source web browser
+winget:Vivaldi.Vivaldi|Highly customisable web browser
+winget:Opera.Opera|Web browser with a built-in free VPN
+winget:Discord.Discord|Voice, video and text chat for communities
+winget:ChatterinoTeam.Chatterino|Twitch chat client
+winget:Tutanota.Tutanota|Encrypted email and calendar
+winget:Zoom.Zoom|Video meetings
+winget:Microsoft.Teams|Microsoft chat and meetings
+winget:SlackTechnologies.Slack|Team chat
+winget:Telegram.TelegramDesktop|Fast cloud-based messaging
+winget:Mozilla.Thunderbird|Email, calendar and contacts
+winget:Pidgin.Pidgin|Chat on many networks at once
+winget:CeruleanStudios.Trillian|Chat on many networks at once
+winget:VideoLAN.VLC|Plays almost any video or audio file
+winget:Audacity.Audacity|Audio recording and editing
+winget:Stremio.Stremio|Organise and stream films and shows
+winget:VB-Audio.Voicemeeter.Potato|Virtual audio mixer for streaming and calls
+winget:Elgato.Studio|Elgato audio and video device control
+winget:Elgato.4KCaptureUtility|Recording app for Elgato capture cards
+winget:HandBrake.HandBrake|Convert and compress video
+winget:PeterPawlowski.foobar2000|Lightweight, customisable music player
+winget:Winamp.Winamp|Classic music player
+winget:Apple.iTunes|Apple music library and device sync
+winget:Greenshot.Greenshot|Screenshots with quick annotation
+winget:ShareX.ShareX|Screenshots, screen recording and sharing
+winget:dotPDN.PaintDotNet|Easy image and photo editor
+winget:GIMP.GIMP.3|Advanced image editor
+winget:KDE.Krita|Digital painting and illustration
+winget:Inkscape.Inkscape|Vector graphics editor
+winget:IrfanSkiljan.IrfanView|Fast image viewer and converter
+winget:FastStone.Viewer|Image viewer and browser
+winget:BlenderFoundation.Blender|3D modelling, animation and rendering
+winget:Bambulab.Bambustudio|Slicer for Bambu Lab 3D printers
+winget:Ultimaker.Cura|Slicer for 3D printing
+winget:Adobe.Acrobat.Reader.64-bit|View, sign and comment on PDFs
+winget:SumatraPDF.SumatraPDF|Fast, lightweight PDF and ebook reader
+winget:Foxit.FoxitReader|PDF reader
+winget:TheDocumentFoundation.LibreOffice|Free office suite: documents, spreadsheets, slides
+winget:geeksoftwareGmbH.PDF24Creator|Create, merge and edit PDFs
+winget:Evernote.Evernote|Notes, to-dos and web clips
+winget:Microsoft.Office|Word, Excel, PowerPoint and Outlook (subscription)
+winget:Valve.Steam|PC game store and launcher
+winget:EpicGames.EpicGamesLauncher|Epic Games Store and launcher
+winget:RockstarGames.Launcher|Launcher for Rockstar games such as GTA V
+winget:Elgato.StreamDeck|Set up Elgato Stream Deck buttons
+winget:OpenRGB.OpenRGBEffectsPlugin|Lighting effects for OpenRGB
+winget:Guru3D.Afterburner|GPU overclocking and monitoring
+winget:Guru3D.RTSS|Frame rate limiter and in-game overlay
+winget:mtkennerly.ludusavi|Back up PC game saves
+winget:AgileBits.1Password|Password manager
+winget:Bitwarden.Bitwarden|Open-source password manager
+winget:KeePassXCTeam.KeePassXC|Offline open-source password manager
+winget:amir1376.ABDownloadManager|Download manager with speed boost
+winget:qBittorrent.qBittorrent|Open-source BitTorrent client
+winget:Google.GoogleDrive|Google cloud storage and sync
+winget:IPVanish.SugarSync|Cloud backup and sync
+winget:Windscribe.Windscribe|VPN with a free tier
+winget:Tailscale.Tailscale|Private network between your devices
+winget:WireGuard.WireGuard|Fast, modern VPN tunnels
+winget:AnyDesk.AnyDesk|Remote desktop and support
+winget:TeamViewer.TeamViewer|Remote desktop and support
+winget:Famatech.AdvancedIPScanner|Find devices on your network
+winget:WiresharkFoundation.Wireshark|Network traffic analyser
+winget:7zip.7zip|Open and create ZIP, 7Z and other archives
+winget:WinDirStat.WinDirStat|See what's using your disk space
+winget:voidtools.Everything|Find any file instantly by name
+winget:Microsoft.PowerToys|Microsoft's extra tools for power users
+winget:RARLab.WinRAR|Open and create RAR and ZIP archives
+winget:AntibodySoftware.WizTree|Very fast disk space analyser
+winget:CodeSector.TeraCopy|Faster, more reliable file copying
+winget:RevoUninstaller.RevoUninstaller|Uninstall apps and their leftovers
+winget:Open-Shell.Open-Shell-Menu|Classic Start menu for Windows
+winget:LIGHTNINGUK.ImgBurn|Burn and create disc images
+winget:ChristianKindahl.InfraRecorder|Burn CDs and DVDs
+winget:Piriform.CCleaner.Slim|Clean temporary files and apps
+winget:Glarysoft.GlaryUtilities|System cleanup and maintenance tools
+winget:GitHub.cli|GitHub from the command line
+winget:Notepad++.Notepad++|Text and code editor
+winget:PuTTY.PuTTY|SSH and Telnet client
+winget:WinSCP.WinSCP|SFTP, FTP and SCP file transfer
+winget:Microsoft.VisualStudioCode|Microsoft's code editor
+winget:SublimeHQ.SublimeText.4|Fast code and text editor
+winget:GitHub.GitHubDesktop|Git with a simple desktop interface
+winget:Python.Python.2|Python 2.7 for old scripts (unsupported)
+winget:Docker.DockerDesktop|Build and run containers
+winget:WinMerge.WinMerge|Compare and merge files and folders
+winget:Microsoft.WindowsTerminal|Tabbed terminal for PowerShell, CMD and WSL
+winget:Rustlang.Rustup|Rust programming language installer
+winget:Microsoft.VisualStudio.BuildTools|Microsoft compilers and build tools without the IDE
+winget:Opera.OperaGX|Browser for gamers with CPU and RAM limits
+winget:TorProject.TorBrowser|Private browsing over the Tor network
+winget:Zen-Team.Zen-Browser|Firefox-based browser with vertical tabs
+winget:LibreWolf.LibreWolf|Privacy-focused Firefox-based browser
+winget:OpenWhisperSystems.Signal|Private, encrypted messaging
+winget:Element.Element|Secure chat on the Matrix network
+winget:Plex.Plex|Watch your media library and free streaming TV
+winget:XBMCFoundation.Kodi|Home theatre media centre
+winget:Jellyfin.JellyfinMediaPlayer|Player for a Jellyfin media server
+winget:Daum.PotPlayer|Feature-rich video player
+winget:clsid2.mpc-hc|Lightweight classic video player
+winget:Meltytech.Shotcut|Free video editor
+winget:KDE.Kdenlive|Open-source video editor
+winget:Figma.Figma|Interface and graphic design
+winget:darktable.darktable|RAW photo editing and management
+winget:Notion.Notion|Notes, docs and project planning
+winget:Obsidian.Obsidian|Linked notes in Markdown files
+winget:Joplin.Joplin|Open-source notes with sync
+winget:ONLYOFFICE.DesktopEditors|Office suite compatible with Microsoft formats
+winget:calibre.calibre|Ebook library manager and converter
+winget:Amazon.Kindle|Read Kindle ebooks
+winget:GOG.Galaxy|GOG game store and launcher
+winget:ElectronicArts.EADesktop|EA game store and launcher
+winget:Ubisoft.Connect|Ubisoft game store and launcher
+winget:Blizzard.BattleNet|Blizzard and Activision game launcher
+winget:9MV0B5HZVK9Z|PC Game Pass, Xbox games and friends
+winget:Mojang.MinecraftLauncher|Official Minecraft launcher
+winget:PrismLauncher.PrismLauncher|Manage Minecraft versions and mods
+winget:Overwolf.CurseForge|Install and manage game mods
+winget:Parsec.Parsec|Low-latency remote desktop and game streaming
+winget:MoonlightGameStreamingProject.Moonlight|Stream games from your gaming PC
+winget:HeroicGamesLauncher.HeroicGamesLauncher|Open-source launcher for Epic, GOG and Amazon games
+winget:Corsair.iCUE.5|Lighting and settings for Corsair devices
+winget:SteelSeries.GG|Settings for SteelSeries devices
+winget:Logitech.OptionsPlus|Settings for Logitech mice and keyboards
+winget:CPUID.CPU-Z|CPU, motherboard and memory details
+winget:TechPowerUp.GPU-Z|Graphics card details and sensors
+winget:REALiX.HWiNFO|Hardware details and sensor monitoring
+winget:CrystalDewWorld.CrystalDiskInfo|Drive health and temperature
+winget:CrystalDewWorld.CrystalDiskMark|Drive speed benchmark
+winget:Rufus.Rufus|Create bootable USB drives
+winget:Ventoy.Ventoy|Boot many ISO files from one USB drive
+winget:QL-Win.QuickLook|Preview files with the spacebar
+winget:File-New-Project.EarTrumpet|Per-app volume control from the tray
+winget:xanderfrangos.twinkletray|Adjust monitor brightness from the tray
+winget:LocalSend.LocalSend|Share files with nearby devices, no internet needed
+winget:Flow-Launcher.Flow-Launcher|Keyboard launcher for apps, files and web
+winget:Klocman.BulkCrapUninstaller|Remove many apps and leftovers at once
+winget:Ditto.Ditto|Clipboard history manager
+winget:M2Team.NanaZip|Modern 7-Zip for Windows 11
+winget:flux.flux|Warmer screen colours at night
+winget:Microsoft.PowerShell|Latest cross-platform PowerShell
+winget:JetBrains.Toolbox|Install and update JetBrains IDEs
+winget:Postman.Postman|Build and test APIs
+winget:Microsoft.VisualStudio.Community|Microsoft's full IDE for .NET and C++ (free)
+winget:Google.AndroidStudio|Android app development
+winget:GoLang.Go|Go programming language
+winget:VSCodium.VSCodium|VS Code without Microsoft telemetry
+winget:Proton.ProtonVPN|VPN with a free plan
+winget:NordSecurity.NordVPN|Subscription VPN
+winget:MullvadVPN.MullvadVPN|Privacy-focused VPN, no account details needed
+winget:Proton.ProtonPass|Encrypted password manager
+winget:Proton.ProtonDrive|Encrypted cloud storage
+winget:Mega.MEGASync|Encrypted cloud storage and sync
+winget:Nextcloud.NextcloudDesktop|Sync with your own Nextcloud server
+winget:SoftDeluxe.FreeDownloadManager|Download manager with torrent support
+winget:Microsoft.DirectX|Older DirectX files that some games need
+github:minimalhandle/SleekMeeter|A modern face for Voicemeeter, with themes and Stream Deck controls
+github:minimalhandle/Afterclip|Lightweight game clipper with hotkeys and Stream Deck support

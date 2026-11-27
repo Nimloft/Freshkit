@@ -103,6 +103,8 @@ namespace Freshkit
                 JobState job = JobState.Load();
                 if (job != null && job.Stage == "running") Engine.SetReopenAfterRestart();   // keep reopening until it finishes
                 if (openProgress || (job != null && job.Stage == "running")) Get<RadioButton>("NavProgress").IsChecked = true;
+                // Mark installed apps without a click. Read-only; skipped while an install is running.
+                else ScanInstalled(false);
                 new Thread(delegate () { bool online = Engine.HasInternet(); Ui(delegate { Get<TextBlock>("SysNet").Text = online ? "Online" : "No internet connection"; RefreshKit(); }); }) { IsBackground = true }.Start();
             };
         }

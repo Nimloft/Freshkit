@@ -158,6 +158,10 @@ namespace Freshkit
                 var whatsapp = all.Find(a => a.Name == "WhatsApp");
                 Check(whatsapp != null && whatsapp.IsStore && whatsapp.Id == "9NKSQGP7F2NH" && whatsapp.Artwork.Image != null && all.Exists(a => a.Id == "9PKTQ5699M62") && all.Exists(a => a.Id == "9N7JSXC1SJK6"), "WhatsApp, iCloud and Blip come from the Microsoft Store with bundled logos");
                 Check(all.TrueForAll(a => a.Artwork.Image != null || a.Id == "nonexistent"), "Every built-in catalog app has a bundled logo");
+                Check(all.TrueForAll(a => !string.IsNullOrEmpty(a.Description) && a.CardLine == a.Description && a.Tooltip.Contains(a.Description)), "Every built-in app has a one-line description on its card and tooltip: " + string.Join(", ", all.FindAll(a => string.IsNullOrEmpty(a.Description)).Select(a => a.Key).ToArray()));
+                Get<TextBox>(ui, "SearchBox").Text = "monitor brightness";
+                Check(all.Find(a => a.Id == "xanderfrangos.twinkletray").Visibility == Visibility.Visible && all.Find(a => a.Id == "7zip.7zip").Visibility == Visibility.Collapsed, "Search matches what an app does, not only its name");
+                Get<TextBox>(ui, "SearchBox").Text = "";
                 string updateArgs = (string)typeof(MainUi).GetMethod("UpdateArguments", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { new List<UpdateItem> {
                     new UpdateItem { Source = "choco", Id = "vlc", Name = "VLC" }, new UpdateItem { Source = "store", Id = "9NKSQGP7F2NH", Name = "WhatsApp" },
                     new UpdateItem { Source = "github", Id = "minimalhandle/Afterclip", Name = "After;clip" } } });

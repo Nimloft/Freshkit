@@ -44,11 +44,15 @@ namespace Freshkit
             get { foreach (char c in Name) if (char.IsLetterOrDigit(c)) return char.ToUpperInvariant(c).ToString(); return "?"; }
         }
         public string Subtitle { get { return Parameters.Length > 0 ? Id + "  ·  " + Parameters : Id; } }
+        /// One-line description from app-descriptions.txt; empty for apps added from search.
+        public string Description { get; set; }
+        /// Card text: the description when there is one, otherwise the package ID.
+        public string CardLine { get { return string.IsNullOrEmpty(Description) ? Subtitle : Description; } }
         public string Tooltip
         {
             get
             {
-                return Name + (IsGitHub ? "\nLatest GitHub release of: github.com/" : IsStore ? "\nMicrosoft Store app (via winget): " : IsWinget ? "\nwinget package: " : "\nChocolatey package: ") + Id +
+                return Name + (string.IsNullOrEmpty(Description) ? "" : "\n" + Description) + (IsGitHub ? "\nLatest GitHub release of: github.com/" : IsStore ? "\nMicrosoft Store app (via winget): " : IsWinget ? "\nwinget package: " : "\nChocolatey package: ") + Id +
                     (Parameters.Length > 0 ? "\nParameters: " + Parameters : "") + (installed ? "\nAlready installed on this PC" : "") +
                     "\nRight-click for installation options or to remove it from the list.";
             }
