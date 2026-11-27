@@ -1,6 +1,6 @@
 #requires -Version 5.1
 # Freshkit elevated job: one UAC prompt for the whole setup.
-# Order: offline-kit drivers -> Wi-Fi networks -> Windows tweaks (Win11Debloat) -> engine (Chocolatey, drivers, apps).
+# Order: offline-kit drivers -> Wi-Fi networks -> Windows tweaks (Win11Debloat) -> manufacturer/trial app removal -> engine (Chocolatey, drivers, apps).
 # Settings restore runs afterwards from Freshkit itself (no elevation needed).
 param([Parameter(Mandatory=$true)][string]$JobFile)
 $ErrorActionPreference='Stop'
@@ -11,6 +11,31 @@ $env:FRESHKIT_STAGE_PATH=$job.StagePath
 try{Start-Transcript -LiteralPath $job.LogFile -Append|Out-Null}catch{}
 function Step([string]$Name){Write-Host '';Write-Host ('==> '+$Name)}
 function Has([string]$Name){return ($job.PSObject.Properties[$Name] -and $job.$Name)}
+# Manufacturer and trial apps chosen in Freshkit. The uninstall entry is read again here and must still match.
+function Remove-FreshkitOemApp($Item){
+    if($Item.Kind -eq 'appx'){
+        $name=[string]$Item.Target
+        if($name -notmatch '\A[A-Za-z0-9][A-Za-z0-9.-]{0,99}\z'){throw 'Invalid package name.'}
+        $installed=@(Get-AppxPackage -Name $name -ErrorAction SilentlyContinue)
+        foreach($p in $installed){Remove-AppxPackage -Package $p.PackageFullName -ErrorAction Stop}
+        $provisioned=@(Get-AppxProvisionedPackage -Online|Where-Object {$_.DisplayName -eq $name})
+        foreach($p in $provisioned){Remove-AppxProvisionedPackage -Online -PackageName $p.PackageName -ErrorAction Stop|Out-Null}
+        Write-Host ('Removed '+$Item.Name+' ('+$installed.Count+' installed, '+$provisioned.Count+' provisioned)');return
+    }
+    $parts=([string]$Item.Target).Split('|')
+    if($parts.Count -ne 3 -or $parts[2] -match '[\\/]' -or -not $parts[2]){throw 'Invalid uninstall entry.'}
+    $hive=switch($parts[0]){'LocalMachine' {'HKLM'} 'CurrentUser' {'HKCU'} default {throw 'Invalid uninstall entry.'}}
+    $base=if($hive -eq 'HKLM' -and $parts[1] -eq 'Registry32'){'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'}else{'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'}
+    $key=Get-ItemProperty -LiteralPath ($hive+':\'+$base+'\'+$parts[2]) -ErrorAction SilentlyContinue
+    if(-not $key){Write-Host ($Item.Name+' is no longer installed.');return}
+    if([string]$key.DisplayName -ne [string]$Item.Name){throw 'The uninstall entry changed since Freshkit detected it.'}
+    $uninstall=[string]$key.UninstallString
+    if($uninstall -match '(?i)msiexec(\.exe)?"?\s+/[IX]\s*(\{[0-9A-F-]{36}\})'){$p=Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x',$Matches[2],'/qn','/norestart') -Wait -PassThru;$code=$p.ExitCode}
+    elseif($key.PSObject.Properties['QuietUninstallString'] -and $key.QuietUninstallString){$p=Start-Process -FilePath 'cmd.exe' -ArgumentList @('/d','/c',[string]$key.QuietUninstallString) -Wait -PassThru -WindowStyle Hidden;$code=$p.ExitCode}
+    else{throw 'No silent uninstall is registered; remove it in Settings > Apps.'}
+    if($code -notin @(0,1605,1614,1641,3010)){throw ('the uninstaller returned '+$code)}
+    Write-Host ('Removed '+$Item.Name+$(if($code -in @(1641,3010)){' (finishes after a restart)'}else{''}))
+}
 $code=0
 try{
     $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
@@ -52,6 +77,19 @@ try{
             }
         } finally {
             if(-not $w11dExisted -and (Test-Path -LiteralPath $w11dData)){Remove-Item -LiteralPath $w11dData -Recurse -Force -ErrorAction SilentlyContinue}
+        }
+    }
+    if(Has 'OemRemovals'){
+        Step 'Removing manufacturer and trial apps'
+        Invoke-FreshkitStep 'Tweaks' {
+            if((Has 'OemRestorePoint') -and -not (Has 'DebloatRoot')){
+                try{Checkpoint-Computer -Description 'Freshkit: before removing manufacturer apps' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop;Write-Host 'Restore point created.'}
+                catch{Write-Host ('Restore point not created: '+$_.Exception.Message)}
+            }
+            # One app that won't uninstall must not stop drivers and apps from installing: report it and carry on.
+            foreach($item in @($job.OemRemovals)){
+                try{Remove-FreshkitOemApp $item}catch{Write-Host ('Could not remove '+$item.Name+': '+$_.Exception.Message)}
+            }
         }
     }
     if(Has 'Action'){

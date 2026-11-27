@@ -46,7 +46,7 @@ namespace Freshkit
             var preflight = new PreflightSnapshot { SystemFreeBytes = 100L * 1073741824, TempFreeBytes = 100L * 1073741824, RestartPending = false, WingetAvailable = true, RunningProcesses = new HashSet<string>(StringComparer.OrdinalIgnoreCase) };
             foreach (string source in new[] { "Chocolatey", "winget", "Store", "GitHub" }) preflight.Sources[source] = true;
             SetField(ui, "reviewPreflight", preflight);
-            foreach (string name in new[] { "actionControls", "groups", "apps", "picks", "installedKeys", "searchResults", "pickItems", "savedProfiles", "removal", "runItems", "setupItems", "updates", "settingsProfiles", "rail", "driverPreviewCallbacks" })
+            foreach (string name in new[] { "actionControls", "groups", "apps", "picks", "installedKeys", "searchResults", "pickItems", "savedProfiles", "removal", "runItems", "setupItems", "updates", "settingsProfiles", "rail", "driverPreviewCallbacks", "oemApps", "reviewEstimates" })
             {
                 var field = typeof(MainUi).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance);
                 field.SetValue(ui, Activator.CreateInstance(field.FieldType));

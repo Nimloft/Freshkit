@@ -90,6 +90,26 @@ namespace Freshkit
             check(AppOptions.WorkloadArguments(buildTools, "", new string[0], true) == AppOptions.BuildToolsSilent && AppOptions.Validate("winget", buildTools, changed) == null, "No workload means only the silent switches, and generated arguments pass validation");
             check(AppOptions.Help("winget", buildTools).Contains("workloads"), "Build Tools help explains workloads");
 
+            // Manufacturer and trial apps
+            var oemFound = OemApps.Detect(new[] {
+                new OemEntry { Name = "HP Wolf Security", UninstallString = "MsiExec.exe /X{11111111-2222-3333-4444-555555555555}", RegistryPath = "LocalMachine|Registry64|{11111111-2222-3333-4444-555555555555}" },
+                new OemEntry { Name = "McAfee LiveSafe", UninstallString = "\"C:\\Program Files\\McAfee\\MSC\\mcuihost.exe\" /body:misp://MSCJsRes.dll::uninstall.html", RegistryPath = "LocalMachine|Registry64|MSC" },
+                new OemEntry { Name = "Dell SupportAssist", UninstallString = "x.exe", QuietUninstallString = "x.exe /quiet", RegistryPath = "LocalMachine|Registry32|SA" },
+                new OemEntry { Name = "Lenovo Hotkeys", UninstallString = "MsiExec.exe /X{aaaaaaaa-2222-3333-4444-555555555555}", RegistryPath = "LocalMachine|Registry64|HK" },
+                new OemEntry { Name = "Realtek Audio Driver", UninstallString = "MsiExec.exe /X{bbbbbbbb-2222-3333-4444-555555555555}", RegistryPath = "LocalMachine|Registry64|RT" },
+                new OemEntry { Name = "7-Zip 25.01 (x64)", UninstallString = "u.exe", QuietUninstallString = "u.exe /S", RegistryPath = "LocalMachine|Registry64|7z" } },
+                new[] { "E046963F.LenovoCompanion_10.2401.29.0_x64__k1h2ywk1493x8", "AD2F1837.HPPrinterControl_1.0.0.0_x64__v10z8vjag6ke6", "AD2F1837.myHP_26.0.0.0_x64__v10z8vjag6ke6", "Microsoft.WindowsCalculator_11.0_x64__8wekyb3d8bbwe" });
+            Func<string, OemApp> oemNamed = n => oemFound.Find(a => a.Name == n);
+            check(oemFound.Count == 5 && oemNamed("HP Wolf Security").CanRemove && oemNamed("Dell SupportAssist").CanRemove && !oemNamed("McAfee LiveSafe").CanRemove, "Manufacturer apps are found; MSI or quiet uninstallers are removable, others are listed but can't be ticked");
+            check(oemNamed("Lenovo Hotkeys") == null && oemNamed("Realtek Audio Driver") == null && oemNamed("AD2F1837.HPPrinterControl") == null && oemNamed("7-Zip 25.01 (x64)") == null, "Drivers, Fn-key utilities, HP Smart and ordinary apps are never listed");
+            check(oemNamed("E046963F.LenovoCompanion").Kind == "appx" && oemNamed("E046963F.LenovoCompanion").Note.Contains("battery") && oemNamed("AD2F1837.myHP") != null, "Store-style manufacturer apps are matched by package name, with notes where they control hardware");
+            var mcafee = oemNamed("McAfee LiveSafe"); mcafee.IsSelected = true; oemNamed("HP Wolf Security").IsSelected = true;
+            var oemJob = OemApps.JobEntries(oemFound);
+            check(!mcafee.IsSelected && oemJob.Count == 1 && (string)oemJob[0]["Target"] == "LocalMachine|Registry64|{11111111-2222-3333-4444-555555555555}" && (string)oemJob[0]["Name"] == "HP Wolf Security", "Only selected, silently removable apps reach the job");
+            check(!oemFound.Exists(a => a.IsSelected && a.Name != "HP Wolf Security") && OemApps.Detect(new OemEntry[0], new string[0]).Count == 0, "Detection selects nothing by itself");
+            var oemSpec = new JobSpec { OemRemovals = oemJob };
+            check(SetupProgress.Create(oemSpec).Find(s => s.Id == "Tweaks").Status == "Pending" && SetupProgress.Create(new JobSpec()).Find(s => s.Id == "Tweaks").Status == "Skipped", "Manufacturer app removal runs in the Windows tweaks stage");
+
             // Light theme
             Func<string, double> lum = hex =>
             {

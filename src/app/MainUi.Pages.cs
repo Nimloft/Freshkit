@@ -121,12 +121,21 @@ namespace Freshkit
             Act("BtnApplyTweaks", delegate
             {
                 List<string> args = debloat.BuildArguments(Get<CheckBox>("RestorePointSwitch").IsChecked == true, Get<CheckBox>("ForceEdgeSwitch").IsChecked == true);
+                var oem = SelectedOemApps();
+                if (args == null && oem.Count > 0)
+                {
+                    Confirm("Remove manufacturer apps now?", oem.Count + " app" + (oem.Count == 1 ? "" : "s") + " will be uninstalled silently. Windows asks for administrator permission." + (Get<CheckBox>("RestorePointSwitch").IsChecked == true ? " A restore point is created first." : ""), "Remove", delegate
+                    {
+                        RunJob(new JobSpec { Title = "Removing manufacturer apps", OemRemovals = OemApps.JobEntries(oem), OemRestorePoint = Get<CheckBox>("RestorePointSwitch").IsChecked == true }, null);
+                    });
+                    return;
+                }
                 if (args == null) { Info("No changes to apply", debloat.SelectedFeatures().Count > 0 ? "The selected settings are already applied on this PC. Select a different setting or an app removal to make a change." : "Choose changes for the next setup or pick apps to remove first."); return; }
                 int f = debloat.PendingFeatures().Count, a = debloat.SelectedApps().Count;
-                Confirm("Apply Windows tweaks now?", f + " tweak" + (f == 1 ? "" : "s") + " and " + a + " app removal" + (a == 1 ? "" : "s") + " via Win11Debloat. Windows asks for administrator permission; File Explorer restarts at the end. Some changes need a sign-out or restart to show." +
+                Confirm("Apply Windows tweaks now?", f + " tweak" + (f == 1 ? "" : "s") + " and " + a + " app removal" + (a == 1 ? "" : "s") + " via Win11Debloat" + (oem.Count > 0 ? ", then " + oem.Count + " manufacturer app" + (oem.Count == 1 ? "" : "s") + " removed silently" : "") + ". Windows asks for administrator permission; File Explorer restarts at the end. Some changes need a sign-out or restart to show." +
                     (Get<CheckBox>("RestorePointSwitch").IsChecked == true ? " A restore point is created first." : ""), "Apply", delegate
                     {
-                        RunJob(new JobSpec { Title = "Applying Windows tweaks", DebloatArgs = args }, null);
+                        RunJob(new JobSpec { Title = "Applying Windows tweaks", DebloatArgs = args, OemRemovals = oem.Count > 0 ? OemApps.JobEntries(oem) : null }, null);
                     });
             });
             Act("BtnDebloatGui", delegate { OpenDebloatGui(); });
@@ -136,14 +145,15 @@ namespace Freshkit
         void RefreshTweakCounts()
         {
             if (debloat == null) return;
-            int selected = debloat.SelectedFeatures().Count, f = debloat.PendingFeatures().Count, a = debloat.SelectedApps().Count;
+            int selected = debloat.SelectedFeatures().Count, f = debloat.PendingFeatures().Count, a = debloat.SelectedApps().Count, o = oemApps == null ? 0 : SelectedOemApps().Count;
+            if (oemApps != null) Get<TextBlock>("OemCount").Text = oemScanned && oemApps.Count > 0 ? o + " of " + oemApps.Count + " selected" : "";
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             foreach (TweakCategory c in debloat.Categories) c.Refresh();
             int hidden = 0; foreach (var item in debloat.Apps) if (item.IsSelected && item.Visibility != Visibility.Visible) hidden++;
             Get<TextBlock>("RemovalCount").Text = a + " of " + debloat.Apps.Count + " selected" + (hidden > 0 ? " (" + hidden + " hidden)" : "");
-            Get<TextBlock>("TweakCount").Text = f + " tweak" + (f == 1 ? "" : "s") + " to apply · " + (selected - f) + " already current · " + (a + (edge ? 1 : 0)) + " app" + (a + (edge ? 1 : 0) == 1 ? "" : "s") + " to remove";
+            Get<TextBlock>("TweakCount").Text = f + " tweak" + (f == 1 ? "" : "s") + " to apply · " + (selected - f) + " already current · " + (a + o + (edge ? 1 : 0)) + " app" + (a + o + (edge ? 1 : 0) == 1 ? "" : "s") + " to remove";
             Get<TextBlock>("TweakCount").ToolTip = selected + " settings selected for this session. Only pending changes run. Win11Debloat " + debloat.Version;
-            Get<Button>("BtnApplyTweaks").IsEnabled = !running && f + a + (edge ? 1 : 0) > 0;
+            Get<Button>("BtnApplyTweaks").IsEnabled = !running && f + a + o + (edge ? 1 : 0) > 0;
             UpdateCount();
         }
 

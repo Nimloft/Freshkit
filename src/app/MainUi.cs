@@ -28,6 +28,8 @@ namespace Freshkit
         public string DriverKit, WifiKit, RunId;
         public string DriverIds;
         public List<string> DebloatArgs;   // Win11Debloat switches, or null
+        public List<Dictionary<string, object>> OemRemovals; // manufacturer/trial apps to uninstall (Kind, Target, Name), or null
+        public bool OemRestorePoint;       // restore point before OEM removals when Win11Debloat is not running
         public string RestoreZip;
         public bool AllowMismatch;
         public string ListText;
@@ -88,6 +90,7 @@ namespace Freshkit
             InitUpdates();
             InitSettings();
             InitExtras();
+            InitOem();
 
             LoadList(false);
             RefreshSystem();
@@ -133,6 +136,7 @@ namespace Freshkit
             if (page == "PageProgress") PollProgress();
             if (page == "PageDrivers") RefreshKit();
             if (page == "PageTweaks" && !tweaksScanned) RefreshTweakState();
+            if (page == "PageTweaks" && oemApps != null) RefreshOemApps();
             if (page == "PageUpdates") RefreshSchedule();
             if (page == "PageSettings") RefreshSettingsAvailability();
         }
@@ -318,6 +322,7 @@ namespace Freshkit
                         job["DebloatRoot"] = Engine.ExtractDebloat(work);
                         job["DebloatArgs"] = spec.DebloatArgs.ToArray();
                     }
+                    if (spec.OemRemovals != null && spec.OemRemovals.Count > 0) { job["OemRemovals"] = spec.OemRemovals.ToArray(); if (spec.OemRestorePoint) job["OemRestorePoint"] = true; }
                     string jobFile = Path.Combine(work, "job.json");
                     File.WriteAllText(jobFile, Engine.Json.Serialize(job), new UTF8Encoding(false));
                     rc = Proc.Elevated(Path.Combine(work, "Job.ps1"), "-JobFile " + Engine.Q(jobFile), logFile, Log, delegate (Process p)

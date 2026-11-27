@@ -95,7 +95,7 @@ namespace Freshkit
                 appText.AppendLine().Append(app.Subtitle);
             }
             int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count;
-            int removals = debloat == null ? 0 : debloat.SelectedApps().Count;
+            int removals = (debloat == null ? 0 : debloat.SelectedApps().Count) + (oemApps == null ? 0 : SelectedOemApps().Count);
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             if (n == 0 && tweaks + removals == 0 && !edge)
             {
@@ -162,7 +162,7 @@ namespace Freshkit
             reviewedPendingTweaks = new HashSet<string>(pendingFeatures, StringComparer.OrdinalIgnoreCase);
             int pending = pendingFeatures.Count;
             int selected = debloat == null ? 0 : debloat.SelectedFeatures().Count;
-            int removals = debloat == null ? 0 : debloat.SelectedApps().Count;
+            int removals = (debloat == null ? 0 : debloat.SelectedApps().Count) + (oemApps == null ? 0 : SelectedOemApps().Count);
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             var details = new StringBuilder();
             if (debloat != null)
@@ -172,7 +172,9 @@ namespace Freshkit
                 foreach (var app in debloat.Apps) if (app.IsSelected) details.AppendLine("Remove: " + app.Name);
             }
             if (edge) details.AppendLine("Remove: Microsoft Edge (force removal; some Windows features rely on it)");
-            bool hasChanges = pending + removals > 0 || edge;
+            var oem = oemApps == null ? new List<OemApp>() : SelectedOemApps();
+            foreach (var app in oem) details.AppendLine("Remove: " + app.Name + " (" + app.Maker + ")");
+            bool hasChanges = pending + removals + oem.Count > 0 || edge;
             Get<TextBlock>("ReviewTweaksDetail").Text = selected + " selected · " + pending + " pending · " + (selected - pending) + " already current\n" + (details.Length > 0 ? details.ToString().TrimEnd() : "No Windows changes selected.");
             var option = Get<CheckBox>("ReviewTweaks");
             option.IsEnabled = hasChanges;
@@ -234,7 +236,9 @@ namespace Freshkit
             }
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && debloat != null)
                 spec.DebloatArgs = debloat.BuildArguments(Get<CheckBox>("ReviewRestorePoint").IsChecked == true, Get<CheckBox>("ForceEdgeSwitch").IsChecked == true);
-            if (spec.Action == null && spec.DebloatArgs == null && spec.DriverKit == null && spec.WifiKit == null)
+            if (Get<CheckBox>("ReviewTweaks").IsChecked == true && oemApps != null && SelectedOemApps().Count > 0)
+            { spec.OemRemovals = OemApps.JobEntries(SelectedOemApps()); spec.OemRestorePoint = spec.DebloatArgs == null && Get<CheckBox>("ReviewRestorePoint").IsChecked == true; }
+            if (spec.Action == null && spec.DebloatArgs == null && spec.OemRemovals == null && spec.DriverKit == null && spec.WifiKit == null)
             {
                 Get<TextBlock>("ReviewValidation").Text = "Enable a section or go back and select apps to set up."; return null;
             }

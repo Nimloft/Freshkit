@@ -49,7 +49,7 @@ namespace Freshkit
             {
                 case "OfflineDrivers": return !string.IsNullOrEmpty(s.DriverKit);
                 case "Wifi": return !string.IsNullOrEmpty(s.WifiKit);
-                case "Tweaks": return s.DebloatArgs != null && s.DebloatArgs.Count > 0;
+                case "Tweaks": return (s.DebloatArgs != null && s.DebloatArgs.Count > 0) || (s.OemRemovals != null && s.OemRemovals.Count > 0);
                 case "Bootstrap": return s.Action != null && s.Action != "CancelResume";
                 case "Drivers": return (s.Action == "Install" && !s.SkipDrivers) || s.Action == "Drivers" || s.Action == "Resume";
                 case "Apps": return s.Action == "Install" || s.Action == "Resume";
@@ -99,7 +99,7 @@ namespace Freshkit
             Func<string, bool> needed = id => steps.Exists(s => s.Id == id && (s.Status == "Failed" || s.Status == "Blocked" || s.Status == "Pending" || s.Status == "Running"));
             if (!needed("OfflineDrivers")) retry.DriverKit = null;
             if (!needed("Wifi")) retry.WifiKit = null;
-            if (!needed("Tweaks")) retry.DebloatArgs = null;
+            if (!needed("Tweaks")) { retry.DebloatArgs = null; retry.OemRemovals = null; }
             if (!needed("Settings")) retry.RestoreZip = null;
             bool apps = needed("Apps"), drivers = needed("Drivers");
             retry.Action = apps ? "Install" : drivers ? "Drivers" : needed("Bootstrap") ? "Bootstrap" : null;
