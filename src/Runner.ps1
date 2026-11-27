@@ -18,6 +18,7 @@ param(
     [switch]$Ui,                   # Freshkit in-app install (no extra console windows)
     [string]$LogDir='',            # transcript folder for Freshkit's live log
     [switch]$SkipDrivers,          # install apps without the driver stage
+    [string]$AppKit='',            # offline kit Apps folder: winget installers saved by winget download
     [string]$Time='',              # ScheduleBackup: daily time (HH:mm)
     [int]$Keep=0                   # ScheduleBackup: automatic backups to keep
 )
@@ -78,6 +79,8 @@ try {
             $parameters='';if($parts.Count -gt 2){$parameters=$parts[2].Trim()}
             $entry=[pscustomobject]@{id=$key;name=$name;packageId=$key;wingetId=$id;status='Chocolatey';packageParameters=$parameters;phase=2;note='winget package selected in Freshkit.'}
             if($Upgrade){$entry|Add-Member -NotePropertyName upgrade -NotePropertyValue $true}
+            # Offline app kit: an installer and manifest saved by winget download. Kept in the plan so it survives restarts.
+            if($AppKit){$kitApp=Join-Path $AppKit $id;if(Test-Path -LiteralPath $kitApp -PathType Container){$entry|Add-Member -NotePropertyName kitPath -NotePropertyValue $kitApp}}
             $entry
         })
     }

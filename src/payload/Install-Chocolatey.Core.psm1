@@ -274,6 +274,53 @@ function Install-SetupDiscordHelper {
         }
     }catch{return (' The Discord System Helper could not be registered ('+$_.Exception.Message+'); Discord may ask for administrator rights the first time it opens.')}
 }
+# ---- Offline app kit (Freshkit): an installer and manifest saved by 'winget download' ----
+function Get-SetupKitInstaller {
+    param([string]$Path)
+    if(-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Container)){return $null}
+    $manifest=@(Get-ChildItem -LiteralPath $Path -File -Filter *.yaml|Select-Object -First 1)
+    $installer=@(Get-ChildItem -LiteralPath $Path -File|Where-Object {$_.Extension -match '^\.(exe|msi|msix|msixbundle|appx|appxbundle)$'}|Sort-Object Length -Descending|Select-Object -First 1)
+    if(-not $manifest.Count -or -not $installer.Count){return $null}
+    $yaml=[IO.File]::ReadAllText($manifest[0].FullName)
+    # Top-level fields and list items ("- InstallerType: inno") alike; the first occurrence wins.
+    $field={param($Name) $m=[regex]::Match($yaml,'(?m)^[\s-]*'+$Name+':\s*(.+?)\s*$');if($m.Success){$m.Groups[1].Value.Trim() -replace '^["'']|["'']$',''}else{''}}
+    return [pscustomobject]@{Path=$installer[0].FullName;Extension=$installer[0].Extension.ToLowerInvariant();Type=([string](& $field 'InstallerType')).ToLowerInvariant();Silent=[string](& $field 'Silent');PackageName=[string](& $field 'PackageName')}
+}
+function Get-SetupKitCommand {
+    # Silent install for a kit installer: the app's own override, then the manifest's silent switch, then the
+    # installer type's standard switch. $null means no safe silent install is known (setup installs online).
+    param($Kit,[string]$Override='')
+    $type=$Kit.Type;if(-not $type -and $Kit.Extension -eq '.msi'){$type='msi'}
+    if($type -in @('msi','wix') -or $Kit.Extension -eq '.msi'){return [pscustomobject]@{Appx=$false;File='msiexec.exe';Arguments=('/i "'+$Kit.Path+'" /qn /norestart'+$(if($Override){' '+$Override}else{''}))}}
+    if($type -in @('msix','appx') -or $Kit.Extension -match '^\.(msix|msixbundle|appx|appxbundle)$'){return [pscustomobject]@{Appx=$true;File=$Kit.Path;Arguments=''}}
+    if($Kit.Extension -ne '.exe'){return $null}
+    $switches=if($Override){$Override}elseif($Kit.Silent){$Kit.Silent}else{switch($type){'nullsoft' {'/S'} 'inno' {'/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'} 'burn' {'/quiet /norestart'} default {''}}}
+    if(-not $switches){return $null}
+    return [pscustomobject]@{Appx=$false;File=$Kit.Path;Arguments=$switches}
+}
+function Test-SetupUninstallName {
+    param([string]$Name)
+    if(-not $Name){return $false}
+    foreach($root in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')){
+        foreach($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)){
+            $display=[string](Get-ItemProperty -LiteralPath $key.PSPath -Name DisplayName -ErrorAction SilentlyContinue).DisplayName
+            if($display -and $display.StartsWith($Name,[StringComparison]::OrdinalIgnoreCase)){return $true}
+        }
+    }
+    return $false
+}
+function Install-SetupWingetFromKit {
+    param($App,[string]$Id)
+    $kit=Get-SetupKitInstaller ([string]$App.kitPath)
+    if(-not $kit){return $null}
+    $command=Get-SetupKitCommand $kit ([string]$App.packageParameters)
+    if(-not $command){Write-Host ('Offline kit: no silent install is known for '+$Id+'; installing online.');return $null}
+    Write-Host ('Installing '+$Id+' from the offline kit ('+[IO.Path]::GetFileName($kit.Path)+')')
+    if($command.Appx){Add-AppxPackage -Path $command.File -ErrorAction Stop;$code=0}
+    else{$process=Start-Process -FilePath $command.File -ArgumentList $command.Arguments -Wait -PassThru -WindowStyle Hidden;$code=$process.ExitCode}
+    if($code -notin @(0,1641,3010)){throw ('the kit installer returned '+$code)}
+    return [pscustomobject]@{ExitCode=$code;PackageName=$kit.PackageName}
+}
 function Invoke-SetupWingetApp {
     param($App)
     $winget=Get-SetupWingetPath;$id=[string]$App.wingetId
@@ -282,6 +329,22 @@ function Invoke-SetupWingetApp {
     $before=Test-SetupWingetInstalled $id
     if($before.Installed -and -not $upgrade){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already installed (winget); not reinstalled.'}}
     $verb=if($before.Installed){'upgrade'}else{'install'}
+    if($verb -eq 'install' -and $App.PSObject.Properties['kitPath'] -and $App.kitPath){
+        try{
+            $offline=Install-SetupWingetFromKit $App $id
+            if($offline){
+                # Counted as installed only with evidence: winget's installed list, or the manifest's package name in Windows' uninstall list.
+                $name=$offline.PackageName
+                $probe={param($i) $r=Test-SetupWingetInstalled $i;if($r.Installed){$r}elseif(Test-SetupUninstallName $name){[pscustomobject]@{Installed=$true;Version=''}}else{$r}}.GetNewClosure()
+                $after=Wait-SetupWingetInstalled $id -Probe $probe
+                if($after.Installed){
+                    $status=if($offline.ExitCode -in @(1641,3010)){'RebootRequired'}else{'PackageInstalled'}
+                    return [pscustomobject]@{Status=$status;ExitCode=$offline.ExitCode;Version=$after.Version;Detail=('Installed from the offline kit ('+$id+'); application function has not been tested.')}
+                }
+                Write-Host ('The kit installer finished but '+$id+' was not found in the installed list; installing online.')
+            }
+        }catch{Write-Host ('Offline kit install of '+$id+' failed ('+$_.Exception.Message+'); installing online.')}
+    }
     $arguments=@($verb,'--id',$id,'--exact','--source',(Get-SetupWingetSource $id),'--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
     if($App.packageParameters){$arguments+=@('--override',[string]$App.packageParameters)}
     Write-Host ('winget '+($arguments -join ' '))

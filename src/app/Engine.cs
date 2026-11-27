@@ -314,6 +314,19 @@ namespace Freshkit
             try { string d = Path.Combine(KitDir, "Drivers"); return Directory.Exists(d) ? Directory.GetFiles(d, "*.inf", SearchOption.AllDirectories).Length : 0; }
             catch { return 0; }
         }
+        /// App installers saved by winget download: one folder per winget ID with an installer manifest.
+        public static int KitAppCount()
+        {
+            if (string.IsNullOrEmpty(KitDir)) return 0;
+            try
+            {
+                string d = Path.Combine(KitDir, "Apps"); int n = 0;
+                if (Directory.Exists(d)) foreach (string app in Directory.GetDirectories(d)) if (Directory.GetFiles(app, "*.yaml").Length > 0) n++;
+                return n;
+            }
+            catch { return 0; }
+        }
+        public static string KitAppsDir { get { return string.IsNullOrEmpty(KitDir) ? null : Path.Combine(KitDir, "Apps"); } }
         public static int KitWifiCount()
         {
             if (string.IsNullOrEmpty(KitDir)) return 0;

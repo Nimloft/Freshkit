@@ -979,7 +979,8 @@
                   <ComboBoxItem Content="Network drivers only (small, recommended)" IsSelected="True"/>
                   <ComboBoxItem Content="All third-party drivers (can be several GB)"/>
                 </ComboBox>
-                <CheckBox x:Name="KitWifiSwitch" Style="{StaticResource Switch}" Margin="0,0,0,16"><TextBlock Text="Include saved Wi-Fi networks (passwords are stored in plain text)" TextWrapping="Wrap"/></CheckBox>
+                <CheckBox x:Name="KitWifiSwitch" Style="{StaticResource Switch}" Margin="0,0,0,10"><TextBlock Text="Include saved Wi-Fi networks (passwords are stored in plain text)" TextWrapping="Wrap"/></CheckBox>
+                <CheckBox x:Name="KitAppsSwitch" Style="{StaticResource Switch}" Margin="0,0,0,16" ToolTip="Uses winget download. Setup installs these from the kit and downloads any that don't work. Store apps always install online."><TextBlock x:Name="KitAppsText" Text="Include installers for the ticked winget apps" TextWrapping="Wrap"/></CheckBox>
                 <Button x:Name="BtnKitCreate" Style="{StaticResource Secondary}" Content="Create offline kit" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>

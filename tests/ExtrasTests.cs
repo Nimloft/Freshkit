@@ -90,6 +90,18 @@ namespace Freshkit
             check(AppOptions.WorkloadArguments(buildTools, "", new string[0], true) == AppOptions.BuildToolsSilent && AppOptions.Validate("winget", buildTools, changed) == null, "No workload means only the silent switches, and generated arguments pass validation");
             check(AppOptions.Help("winget", buildTools).Contains("workloads"), "Build Tools help explains workloads");
 
+            // Offline app kit
+            string kitDir = Path.Combine(Path.GetTempPath(), "freshkit-kit-" + Guid.NewGuid().ToString("N")), savedKit = Engine.KitDir;
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(kitDir, @"Apps\7zip.7zip")); File.WriteAllText(Path.Combine(kitDir, @"Apps\7zip.7zip\7-Zip.yaml"), "InstallerType: nullsoft");
+                Directory.CreateDirectory(Path.Combine(kitDir, @"Apps\Broken.App"));
+                Engine.KitDir = kitDir;
+                check(Engine.KitAppCount() == 1 && Engine.KitAppsDir == Path.Combine(kitDir, "Apps"), "Only kit app folders with a winget manifest count as app installers");
+                Engine.KitDir = ""; check(Engine.KitAppCount() == 0 && Engine.KitAppsDir == null, "Without a kit there are no app installers");
+            }
+            finally { Engine.KitDir = savedKit; try { Directory.Delete(kitDir, true); } catch { } }
+
             // Manufacturer and trial apps
             var oemFound = OemApps.Detect(new[] {
                 new OemEntry { Name = "HP Wolf Security", UninstallString = "MsiExec.exe /X{11111111-2222-3333-4444-555555555555}", RegistryPath = "LocalMachine|Registry64|{11111111-2222-3333-4444-555555555555}" },

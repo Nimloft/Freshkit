@@ -26,6 +26,7 @@ namespace Freshkit
         public string Apps;                // selection keys
         public bool Upgrade, SkipDrivers, TrackAsInstall;
         public string DriverKit, WifiKit, RunId;
+        public string AppKit;              // offline kit Apps folder (installers from winget download), or null
         public string DriverIds;
         public List<string> DebloatArgs;   // Win11Debloat switches, or null
         public List<Dictionary<string, object>> OemRemovals; // manufacturer/trial apps to uninstall (Kind, Target, Name), or null
@@ -314,6 +315,7 @@ namespace Freshkit
                         if (spec.SkipDrivers) job["SkipDrivers"] = true;
                         if (!string.IsNullOrEmpty(spec.RunId)) job["RunId"] = spec.RunId;
                         if (!string.IsNullOrEmpty(spec.DriverIds)) job["DriverIds"] = spec.DriverIds;
+                        if (!string.IsNullOrEmpty(spec.AppKit)) job["AppKit"] = spec.AppKit;
                     }
                     if (!string.IsNullOrEmpty(spec.DriverKit)) job["DriverKit"] = spec.DriverKit;
                     if (!string.IsNullOrEmpty(spec.WifiKit)) job["WifiKit"] = spec.WifiKit;

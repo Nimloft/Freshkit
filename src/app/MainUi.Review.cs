@@ -120,10 +120,10 @@ namespace Freshkit
             Get<CheckBox>("ReviewRestorePoint").IsChecked = Get<CheckBox>("RestorePointSwitch").IsChecked;
 
 
-            int kitDrivers = Engine.KitDriverCount(), kitWifi = Engine.KitWifiCount();
-            Get<TextBlock>("ReviewKitDetail").Text = kitDrivers + " driver files · " + kitWifi + " saved Wi-Fi networks";
-            Get<Border>("ReviewKitCard").Visibility = kitDrivers + kitWifi > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Get<CheckBox>("ReviewKit").IsChecked = kitDrivers + kitWifi > 0 && !online;
+            int kitDrivers = Engine.KitDriverCount(), kitWifi = Engine.KitWifiCount(), kitApps = Engine.KitAppCount();
+            Get<TextBlock>("ReviewKitDetail").Text = kitDrivers + " driver files · " + kitWifi + " saved Wi-Fi networks" + (kitApps > 0 ? " · " + kitApps + " app installers (installed from the kit, online if that fails)" : "");
+            Get<Border>("ReviewKitCard").Visibility = kitDrivers + kitWifi + kitApps > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Get<CheckBox>("ReviewKit").IsChecked = kitDrivers + kitWifi + kitApps > 0 && !online;
 
             string zip = n > 0 ? RestoreCandidate() : null;
             Get<Border>("ReviewRestoreCard").Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -187,7 +187,7 @@ namespace Freshkit
         void UpdateReviewStart()
         {
             bool hasApps = Selection(false) != null;
-            bool hasKit = Get<CheckBox>("ReviewKit").IsChecked == true && Engine.KitDriverCount() + Engine.KitWifiCount() > 0;
+            bool hasKit = Get<CheckBox>("ReviewKit").IsChecked == true && Engine.KitDriverCount() + Engine.KitWifiCount() + Engine.KitAppCount() > 0;
             bool hasTweaks = Get<CheckBox>("ReviewTweaks").IsEnabled && Get<CheckBox>("ReviewTweaks").IsChecked == true;
             int count = 0; foreach (AppItem app in apps) if (app.IsSelected) count++;
             int tweaks = hasTweaks && debloat != null ? debloat.PendingFeatures().Count : 0;
@@ -233,6 +233,7 @@ namespace Freshkit
             {
                 if (Engine.KitDriverCount() > 0) spec.DriverKit = Path.Combine(Engine.KitDir, "Drivers");
                 if (Engine.KitWifiCount() > 0) spec.WifiKit = Path.Combine(Engine.KitDir, "WiFi");
+                if (Engine.KitAppCount() > 0 && spec.Action != null) spec.AppKit = Engine.KitAppsDir;
             }
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && debloat != null)
                 spec.DebloatArgs = debloat.BuildArguments(Get<CheckBox>("ReviewRestorePoint").IsChecked == true, Get<CheckBox>("ForceEdgeSwitch").IsChecked == true);

@@ -101,6 +101,7 @@ try{
         if(Has 'SkipDrivers'){$params.SkipDrivers=$true}
         if(Has 'RunId'){$params.RunId=$job.RunId}
         if(Has 'DriverIds'){$params.DriverIds=$job.DriverIds}
+        if(Has 'AppKit'){$params.AppKit=$job.AppKit}
         if(Has 'SelfPath'){$params.SelfPath=$job.SelfPath}
         $global:LASTEXITCODE=0
         & $job.RunnerPath @params

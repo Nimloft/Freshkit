@@ -212,10 +212,13 @@ namespace Freshkit
             {
                 if (!ChooseKitFolder("Choose a folder for this optional driver export. Freshkit itself needs only its EXE.")) return;
                 bool all = Get<ComboBox>("KitModeBox").SelectedIndex == 1, wifi = Get<CheckBox>("KitWifiSwitch").IsChecked == true;
-                Confirm("Create the offline kit?", "Saves " + (all ? "all third-party drivers" : "network drivers") + (wifi ? " and saved Wi-Fi networks (with their passwords, in plain text)" : "") +
+                var kitApps = new List<string>();
+                if (Get<CheckBox>("KitAppsSwitch").IsChecked == true) foreach (AppItem a in apps) if (a.IsSelected && a.IsWinget && !a.IsStore) kitApps.Add(a.Id);
+                Confirm("Create the offline kit?", "Saves " + (all ? "all third-party drivers" : "network drivers") + (wifi ? ", saved Wi-Fi networks (with their passwords, in plain text)" : "") +
+                    (kitApps.Count > 0 ? " and installers for " + kitApps.Count + " winget app" + (kitApps.Count == 1 ? "" : "s") + " (this can take a while and several GB)" : "") +
                     " to " + Engine.KitDir + ". Windows asks for administrator permission.", "Create kit", delegate
                     {
-                        RunScript("Creating offline kit", "KitExport.ps1", "-KitDir " + Engine.Q(Engine.KitDir) + " -Mode " + (all ? "All" : "Network") + (wifi ? " -Wifi" : ""), delegate { RefreshKit(); });
+                        RunScript("Creating offline kit", "KitExport.ps1", "-KitDir " + Engine.Q(Engine.KitDir) + " -Mode " + (all ? "All" : "Network") + (wifi ? " -Wifi" : "") + (kitApps.Count > 0 ? " -Apps " + Engine.Q(string.Join(",", kitApps.ToArray())) : ""), delegate { RefreshKit(); });
                     });
             });
             Act("BtnKitInstall", delegate
@@ -233,13 +236,13 @@ namespace Freshkit
 
         void RefreshKit()
         {
-            int d = Engine.KitDriverCount(), w = Engine.KitWifiCount();
-            Get<TextBlock>("KitStatus").Text = d + w > 0 ? "Kit found" : "No kit found";
-            Get<TextBlock>("KitGlyph").Text = d + w > 0 ? "" : "";
-            Get<TextBlock>("KitDetail").Text = d + w > 0
-                ? d + " driver file" + (d == 1 ? "" : "s") + (w > 0 ? " and " + w + " Wi-Fi network" + (w == 1 ? "" : "s") : "") + " in " + Engine.KitDir + "." + (online ? "" : " This PC is offline: install from the kit to get connected.")
+            int d = Engine.KitDriverCount(), w = Engine.KitWifiCount(), k = Engine.KitAppCount();
+            Get<TextBlock>("KitStatus").Text = d + w + k > 0 ? "Kit found" : "No kit found";
+            Get<TextBlock>("KitGlyph").Text = d + w + k > 0 ? "" : "";
+            Get<TextBlock>("KitDetail").Text = d + w + k > 0
+                ? d + " driver file" + (d == 1 ? "" : "s") + (w > 0 ? ", " + w + " Wi-Fi network" + (w == 1 ? "" : "s") : "") + (k > 0 ? ", " + k + " app installer" + (k == 1 ? "" : "s") + " (setup uses them for those apps)" : "") + " in " + Engine.KitDir + "." + (online ? "" : " This PC is offline: install from the kit to get connected.")
                 : "No kit selected. Choose an existing export, or create one in a folder you choose. The EXE works without a kit.";
-            Get<Button>("BtnKitInstall").IsEnabled = d + w > 0 && !running;
+            Get<Button>("BtnKitInstall").IsEnabled = d + w > 0 && !running;   // app installers are used by setup, not here
         }
 
         /// Runs one of the elevated helper scripts with its transcript streamed into the activity log.
