@@ -6,6 +6,11 @@ Import-Module (Join-Path $root 'src\payload\Settings.Core.psm1') -Force -Disable
 function Assert([bool]$Condition,[string]$Name){if(-not $Condition){throw "FAIL: $Name"}}
 
 $profiles=@(Get-SettingsProfiles (Join-Path $root 'src\payload\Settings.Profiles.json'))
+# Settings for newer catalog apps keep credentials out (ShareX upload tokens).
+foreach($id in 'sharex','qbittorrent','flow-launcher','powershell7','flux','twinkle-tray'){Assert ($id -in @($profiles.id)) "built-in profile $id"}
+$sharex=@($profiles|Where-Object id -eq 'sharex')[0]
+Assert (@($sharex.rules).Count -eq 2 -and -not @($sharex.rules|Where-Object {$_.path -match 'Uploaders'}).Count) 'ShareX backs up settings and hotkeys but never upload credentials'
+Assert (@($profiles|Where-Object id -eq 'flux')[0].rules[0].root -eq 'HKCU') 'f.lux preferences come from HKCU'
 foreach($id in 'firefox','streamdeck','voicemeeter','playnite','elgato-studio','windows-terminal'){Assert ($id -in @($profiles.id)) "built-in profile $id"}
 $firefox=@($profiles|Where-Object id -eq 'firefox')[0]
 foreach($path in 'Profiles\a.default\logins.json','Profiles\a.default\key4.db','Profiles\a.default\cookies.sqlite','Profiles\a.default\cache2','Profiles\a.default\storage\temporary'){
@@ -36,4 +41,4 @@ try{
     $zeroKeep=$false;try{$null=Remove-SettingsOldAutoBackups $work 0}catch{$zeroKeep=$true}
     Assert $zeroKeep 'keeping zero backups is refused'
 }finally{Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}
-Write-Host 'PASS new backup profiles (Firefox exclusions, Store detection fields) and daily-backup pruning (temp folder only)'
+Write-Host 'PASS new backup profiles (Firefox exclusions, Store detection fields, ShareX/qBittorrent/Flow Launcher/PowerShell 7/f.lux/Twinkle Tray) and daily-backup pruning (temp folder only)'

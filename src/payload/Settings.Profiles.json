@@ -427,6 +427,112 @@
                                    ],
                          "exclude":  [],
                          "evidence":  "https://learn.microsoft.com/windows/terminal/install#settings-json-file"
+                     },
+                     {
+                         "id":  "sharex",
+                         "name":  "ShareX (settings and hotkeys; no upload credentials)",
+                         "packageId":  "sharex",
+                         "versionPattern":  "^ShareX",
+                         "processes":  ["ShareX"],
+                         "rules":  [
+                                       {
+                                           "root":  "DOCUMENTS",
+                                           "path":  "ShareX\\ApplicationConfig.json"
+                                       },
+                                       {
+                                           "root":  "DOCUMENTS",
+                                           "path":  "ShareX\\HotkeysConfig.json"
+                                       }
+                                   ],
+                         "exclude":  [],
+                         "evidence":  "ShareX keeps its settings in Documents\\ShareX by default. UploadersConfig.json holds upload service tokens and is deliberately left out; sign in to those services again."
+                     },
+                     {
+                         "id":  "qbittorrent",
+                         "name":  "qBittorrent (preferences, categories, RSS rules)",
+                         "packageId":  "qbittorrent",
+                         "versionPattern":  "^qBittorrent",
+                         "processes":  ["qbittorrent"],
+                         "rules":  [
+                                       {
+                                           "root":  "APPDATA",
+                                           "path":  "qBittorrent\\qBittorrent.ini"
+                                       },
+                                       {
+                                           "root":  "APPDATA",
+                                           "path":  "qBittorrent\\categories.json"
+                                       },
+                                       {
+                                           "root":  "APPDATA",
+                                           "path":  "qBittorrent\\rss\\download_rules.json"
+                                       }
+                                   ],
+                         "exclude":  [],
+                         "evidence":  "qBittorrent stores its configuration in %APPDATA%\\qBittorrent. Torrents in progress (%LOCALAPPDATA%\\qBittorrent\\BT_backup) are not included. qBittorrent.ini can contain a Web UI password hash when the Web UI is enabled."
+                     },
+                     {
+                         "id":  "flow-launcher",
+                         "name":  "Flow Launcher (settings and plugin settings)",
+                         "packageId":  "flow-launcher",
+                         "versionPattern":  "^Flow Launcher",
+                         "processes":  ["Flow.Launcher"],
+                         "rules":  [
+                                       {
+                                           "root":  "APPDATA",
+                                           "path":  "FlowLauncher\\Settings"
+                                       }
+                                   ],
+                         "exclude":  ["*.log", "*.tmp"],
+                         "evidence":  "Flow Launcher keeps user data in %APPDATA%\\FlowLauncher; Settings holds Settings.json and per-plugin settings. Installed plugins and logs are not included. Some plugin settings can contain API keys."
+                     },
+                     {
+                         "id":  "powershell7",
+                         "name":  "PowerShell 7 profile scripts",
+                         "packageId":  "powershell-core",
+                         "versionPattern":  "^PowerShell 7",
+                         "processes":  [],
+                         "rules":  [
+                                       {
+                                           "root":  "DOCUMENTS",
+                                           "path":  "PowerShell\\Microsoft.PowerShell_profile.ps1"
+                                       },
+                                       {
+                                           "root":  "DOCUMENTS",
+                                           "path":  "PowerShell\\profile.ps1"
+                                       }
+                                   ],
+                         "exclude":  [],
+                         "evidence":  "about_Profiles: the current-user profiles are Documents\\PowerShell\\Microsoft.PowerShell_profile.ps1 and profile.ps1. Modules are not included."
+                     },
+                     {
+                         "id":  "flux",
+                         "name":  "f.lux (colour and schedule preferences)",
+                         "packageId":  "f.lux",
+                         "versionPattern":  "^f\\.lux",
+                         "processes":  ["flux"],
+                         "rules":  [
+                                       {
+                                           "root":  "HKCU",
+                                           "path":  "Software\\Michael Herf\\flux\\Preferences"
+                                       }
+                                   ],
+                         "exclude":  [],
+                         "evidence":  "f.lux stores its preferences in the registry under HKCU\\Software\\Michael Herf\\flux\\Preferences."
+                     },
+                     {
+                         "id":  "twinkle-tray",
+                         "name":  "Twinkle Tray (monitor names, brightness schedules, hotkeys)",
+                         "packageId":  "twinkle-tray",
+                         "versionPattern":  "^Twinkle Tray",
+                         "processes":  ["Twinkle Tray"],
+                         "rules":  [
+                                       {
+                                           "root":  "APPDATA",
+                                           "path":  "twinkle-tray\\settings.json"
+                                       }
+                                   ],
+                         "exclude":  [],
+                         "evidence":  "Twinkle Tray saves its settings to %APPDATA%\\twinkle-tray\\settings.json."
                      }
                  ]
 }
