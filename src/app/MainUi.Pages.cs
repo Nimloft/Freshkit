@@ -342,6 +342,7 @@ namespace Freshkit
             bool logs = Engine.HasLogs();
             Get<Button>("BtnDeleteLogs").Visibility = !busy && !running && logs ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("BtnOpenLogs").Visibility = logs ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("BtnSaveReport").Visibility = !busy && lastSnapshot != null && lastSnapshot.Done > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void RecoverInterruptedRestore()

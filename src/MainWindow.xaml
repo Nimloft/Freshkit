@@ -1028,6 +1028,7 @@
               <Button x:Name="BtnRetryFailed" Style="{StaticResource Primary}" Content="Retry failed" Margin="0,0,10,0"/>
               <Button x:Name="BtnResume" Style="{StaticResource Secondary}" Content="Continue saved install" Margin="0,0,10,0"/>
               <Button x:Name="BtnCancelResume" Style="{StaticResource Secondary}" Content="Cancel saved install" Margin="0,0,10,0"/>
+              <Button x:Name="BtnSaveReport" Style="{StaticResource Secondary}" Content="Save report…" Margin="0,0,10,0" Visibility="Collapsed" ToolTip="Save a one-page summary of this setup (HTML) to keep or share. It leaves out your user name, PC name and user folder."/>
               <Button x:Name="BtnOpenLogs" Style="{StaticResource Ghost}" Content="Open log folder"/>
               <Button x:Name="BtnDeleteLogs" Style="{StaticResource Ghost}" Content="Delete logs" Visibility="Collapsed" ToolTip="Removes Freshkit's logs and install reports from this PC."/>
             </WrapPanel>

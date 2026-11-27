@@ -20,6 +20,24 @@ namespace Freshkit
         {
             Click("BtnStarterDismiss", delegate { starterDismissed = true; UpdateCount(); });
             Click("BtnReviewSizes", delegate { CheckDownloadSizes(); });
+            Click("BtnSaveReport", delegate { SaveSetupReport(); });
+        }
+
+        // ---------------------------------------------------------------- setup report
+        string SetupReportHtml(DateTime when)
+        {
+            string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), user = Environment.UserName, machine = Environment.MachineName;
+            string version = typeof(MainUi).Assembly.GetName().Version.ToString(3);
+            return SetupReport.Html(lastSnapshot, sessionSetup == null ? null : sessionSetup.Steps, postAuditReport, when, version, s => SetupReport.Redact(s, profile, user, machine));
+        }
+
+        void SaveSetupReport()
+        {
+            if (lastSnapshot == null) return;
+            var picker = new Microsoft.Win32.SaveFileDialog { Filter = "Web page (*.html)|*.html", FileName = "freshkit-setup-report-" + DateTime.Now.ToString("yyyyMMdd") + ".html", OverwritePrompt = true, Title = "Save setup report" };
+            if (picker.ShowDialog(Window) != true) return;
+            try { File.WriteAllText(picker.FileName, SetupReportHtml(DateTime.Now), new UTF8Encoding(false)); Log("Saved the setup report."); }
+            catch (Exception ex) { Info("Couldn't save the report", ex.Message); }
         }
 
         // ---------------------------------------------------------------- starter profiles while nothing is ticked

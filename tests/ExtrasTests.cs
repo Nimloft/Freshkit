@@ -90,6 +90,19 @@ namespace Freshkit
             check(AppOptions.WorkloadArguments(buildTools, "", new string[0], true) == AppOptions.BuildToolsSilent && AppOptions.Validate("winget", buildTools, changed) == null, "No workload means only the silent switches, and generated arguments pass validation");
             check(AppOptions.Help("winget", buildTools).Contains("workloads"), "Build Tools help explains workloads");
 
+            // Setup report
+            check(SetupReport.Redact(@"Log at C:\Users\Sam Doe\AppData\Local\Freshkit\logs on SAMS-PC for sam doe", @"C:\Users\Sam Doe", "Sam Doe", "SAMS-PC") == @"Log at %USERPROFILE%\AppData\Local\Freshkit\logs on <this PC> for <user>", "The report replaces the user folder, user name and PC name");
+            var reportRun = new RunSnapshot { Ok = 1, Bad = 1, Failure = @"Stopped in C:\Users\Sam Doe\x" };
+            reportRun.Rows.Add(new RunRow { Name = "7-Zip", Outcome = "Installed", Detail = "Installed with winget" });
+            reportRun.Rows.Add(new RunRow { Name = "Bad <App>", Outcome = "Failed", Detail = @"See C:\Users\Sam Doe\log.txt" });
+            var reportAudit = new AuditReport(); reportAudit.Rows.Add(new AuditRow { Category = "Apps", Name = "Bad <App>", Status = "Missing", Detail = "Not found" }); reportAudit.Rows.Add(new AuditRow { Category = "Apps", Name = "7-Zip", Status = "Verified", Detail = "ok" });
+            string html = SetupReport.Html(reportRun, new List<SetupStage> { new SetupStage { Name = "Apps and runtimes", Status = "Failed", Detail = "1 app failed" } }, reportAudit, new DateTime(2026, 11, 27, 18, 5, 0), "1.1.0", s => SetupReport.Redact(s, @"C:\Users\Sam Doe", "Sam Doe", "SAMS-PC"));
+            check(html.StartsWith("<!DOCTYPE html>") && html.Contains("1 installed · 1 failed · 0 skipped") && html.Contains("Freshkit 1.1.0") && html.Contains("Apps and runtimes"), "The report summarises results, stages and the Freshkit version");
+            check(html.Contains("Bad &lt;App&gt;") && !html.Contains("Bad <App>") && !html.Contains("Sam Doe") && html.Contains("%USERPROFILE%"), "The report escapes HTML and contains no user name or user folder");
+            int appsTable = html.IndexOf("<h2>Apps and drivers</h2>", StringComparison.Ordinal);
+            check(appsTable > 0 && html.IndexOf("Bad &lt;App&gt;", appsTable, StringComparison.Ordinal) < html.IndexOf("7-Zip", appsTable, StringComparison.Ordinal), "Failed apps are listed first");
+            check(html.Contains("1 verified &#183; 1 need attention") && html.Contains(">Missing<"), "Verification issues are included in the report");
+
             // Versions
             var btVersions = AppOptions.Versions("winget", "Microsoft.VisualStudio.2022.BuildTools");
             check(btVersions.Count == 3 && btVersions[0].PackageId == buildTools && btVersions[1].DisplayName == "Visual Studio Build Tools 2022" && AppOptions.Versions("choco", "python313").Count == 5 && AppOptions.Versions("winget", "7zip.7zip").Count == 0, "Build Tools and Python 3 offer version choices; other apps don't");
