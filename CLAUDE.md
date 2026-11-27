@@ -31,3 +31,5 @@ This builds the EXE, runs every `tests\run-*.ps1` runner and every standalone `t
 - Work on a feature branch and commit each finished, tested batch. Don't leave work uncommitted across sessions. Never push unless asked.
 - Before claiming a batch is done, run `tests\run-all.ps1` and `git diff --check`. If something couldn't be verified (for example, what Explorer shows), say so.
 - Keep `README.md` short and user-facing (features, where things are, screenshots in `docs/screenshots`, regenerated with `testsun-ui.ps1 -Render`). Put detailed behaviour, formats and limits in `docs/technical-reference.md`.
+- Every built-in catalog app needs a line in `src/app-descriptions.txt` (the UI tests check this). Embed new resources in `build.ps1` and in `tests/run-ui.ps1`, which pass arguments through a response file.
+- Release with `tools\release.ps1 -Version x.y.z` (dry run) and `-Publish`; write `docs\releases\vx.y.z.md` and bump `src\app\Program.cs` first.

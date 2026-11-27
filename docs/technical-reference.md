@@ -66,6 +66,19 @@ Large weekly-update payloads are compressed inside the scheduled command, retain
 
 **Background progress:** while a setup runs, the Freshkit taskbar button shows its progress. The bar is green with the share of apps and drivers finished, moves continuously during preparation stages, turns yellow while waiting for a restart and red if the install stops. Once at least two packages have finished and 30 seconds have passed, Progress adds a rough time left (for example *about 6 minutes left*). The estimate uses the pace of the current run, so it starts again after a restart or retry. When a setup finishes while Freshkit isn't the active window, the taskbar button flashes and a Windows notification gives the result (installed/failed/skipped, or that it needs attention). Clicking the notification opens Progress. No notice is shown for a restart that continues setup or for a declined administrator prompt. The notification icon is temporary and is removed when the notification closes.
 
+**Installed apps on start:** when Freshkit opens (and no install is running) it runs the same read-only check as **Scan this PC** in the background and marks installed apps. It never changes the selection; **Scan this PC** still offers to copy this PC's apps.
+
+**App descriptions:** `src/app-descriptions.txt` (embedded) holds one line per built-in app as `selection-key|description`, using the same keys as profiles (`choco-id`, `winget:Id`, `github:owner/repo`). Cards show the description (the package ID moves to the tooltip) and search matches it. Apps added from search have no description and show their ID.
+
+**Manufacturer and trial apps:** Windows tweaks lists HP, Dell, Lenovo, Acer and ASUS utilities and preinstalled McAfee, Norton, WildTangent and similar offers that are installed on this PC (uninstall entries and this user's Store-style packages, matched against rules in `src/app/OemApps.cs`). Detection is read-only and ticks nothing. Drivers, Fn-key utilities and printer apps such as HP Smart are never listed, and tools that set battery or fan behaviour carry a note. Ticked apps are removed in the Windows tweaks stage of setup (or with **Apply now**): MSI products with `msiexec /x {code} /qn`, other uninstall entries only through a registered `QuietUninstallString`, and Store-style packages for this user and as provisioned packages for new users. The elevated job re-reads each uninstall entry and refuses one whose name changed. A removal that fails is logged and setup carries on. Apps with no silent uninstaller are listed but can't be ticked; remove those in Settings › Apps. When only these removals run, a restore point is created first if **Create a restore point** is on.
+
+**Offline app kit:** **Create offline kit** can also include installers for the ticked winget apps. It runs `winget download` for each into `<kit>\Apps\<winget ID>`, which saves the installer and its manifest. Store apps can't be downloaded and always install online. When setup uses the kit (**Use offline kit** in the review), each of those apps installs from the kit first. The silent switches come from the app's installation options, then the manifest's `Silent` switch, then the installer type (NSIS `/S`, Inno `/VERYSILENT …`, Burn `/quiet`, MSI `/qn`, MSIX via Add-AppxPackage). The install counts only when winget's installed list or Windows' uninstall list shows the app. If there's no known silent switch, the installer fails or the app isn't confirmed, setup falls back to the normal online install. The kit path is part of the saved plan, so it still applies after a restart.
+
+**Setup report:** **Progress → Save report…** writes a single HTML page with the result counts, stages, every app and driver (failures first) and verification issues. The user folder path, user name and computer name are replaced with placeholders. Detailed logs stay in `%LOCALAPPDATA%\Freshkit\logs`.
+
+**Recipe from a link:** **Apps → ⋯ → Import setup recipe from link…** accepts `https` links only (no credentials in the link, no localhost). GitHub gist pages become `gist.githubusercontent.com/…/raw` and GitHub file pages become `raw.githubusercontent.com` links. Downloads are limited to 4 MB, 20 seconds and https-only redirects, and the usual preview appears before anything changes.
+
+**Light and dark:** Freshkit follows Windows' app mode (`AppsUseLightTheme`) at start-up and stores nothing. The light palette is derived from the dark one in `src/app/Theme.cs`; tests keep text, accents and button labels at 4.5:1 contrast or better. App cards expose their name and description to screen readers, and icon-only buttons have accessible names.
 ## Pages
 
 | Page | Features |
@@ -112,6 +125,13 @@ Use **Edit list** to add session rules between `::BEGIN_CONFIG` and `::END_CONFI
 Roots: `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `DOCUMENTS` or app-specific `HKCU` keys. Paths must remain within their root and cannot follow links. Display names should match Windows Installed Apps; metadata uses Chocolatey registration where available. Running apps are skipped, not force-closed. Restore validates the archive and its checksums, saves existing settings to a safety ZIP and skips incompatible major versions unless explicitly allowed.
 
 Included profiles cover 7-Zip, Git, GitHub CLI preferences, Notepad++, OBS Studio, OpenRGB, PuTTY, VLC, WinSCP, Chatterino, Streamlink and:
+
+- ShareX: `ApplicationConfig.json` and `HotkeysConfig.json` from `Documents\ShareX`. `UploadersConfig.json`, which holds upload service tokens, is left out.
+- qBittorrent: `qBittorrent.ini`, categories and RSS download rules. Torrents in progress are not included, and the ini can hold a Web UI password hash when the Web UI is on.
+- Flow Launcher: `%APPDATA%\FlowLauncher\Settings` (settings and plugin settings, which can contain API keys); plugins and logs are not included.
+- PowerShell 7: the current-user profile scripts in `Documents\PowerShell`.
+- f.lux: `HKCU\Software\Michael Herf\flux\Preferences`.
+- Twinkle Tray: `%APPDATA%\twinkle-tray\settings.json`.
 
 - Logitech G HUB: settings database plus WAL/SHM files, Lua scripts and window state. Quit G HUB from its tray icon first.
 - Afterclip: settings and library metadata; excludes API token files.
@@ -179,6 +199,15 @@ powershell -ExecutionPolicy Bypass -File tests\tweak-state.ps1
 The tests cover session isolation, catalog merging, settings discovery/exclusions, stage failure/retry handling, report binding, interrupted restore and a synthetic backup/restore round trip. Real installer/reboot behaviour should additionally be exercised in a disposable Windows VM.
 
 UI checks use synthetic search completions and build job specifications without running installers. Add `-Render` to `tests\run-ui.ps1` to save WPF screen previews in `obj\ui-previews`, including the minimum-size layout.
+
+### Releasing
+
+```
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 1.2.0            # dry run: checks, tests, build, SHA-256
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Version 1.2.0 -Publish   # tags, pushes the tag, publishes the release
+```
+
+Update `AssemblyVersion`/`AssemblyFileVersion` in `src/app/Program.cs` and write `docs/releases/v<version>.md` first; release from an up-to-date `main` with no local changes. The script builds into `obj\release`, so a running `dist\Freshkit.exe` doesn't block it. `.github/workflows/release.yml` runs the same script on GitHub when a `v*.*.*` tag is pushed, and does nothing if the release was already published from a PC.
 
 ### Catalog health check
 
