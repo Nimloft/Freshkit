@@ -41,7 +41,11 @@ $refs = @(
 )
 $sources = @(Get-ChildItem "$src\app\*.cs" | ForEach-Object { $_.FullName })
 $refs += @(& "$PSScriptRoot\tools\icon-build.ps1")
-& "$fw\csc.exe" /nologo /target:winexe /platform:anycpu /optimize+ /warn:4 /out:"$out\Freshkit.exe" /win32manifest:"$src\app.manifest" /win32icon:"$src\app.ico" $refs $res $sources
+# Arguments go through a response file: one /resource per logo exceeds Windows' 32,767-character command line.
+$rsp = Join-Path $obj 'Freshkit.rsp'
+$cscArgs = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/warn:4', "/out:$out\Freshkit.exe", "/win32manifest:$src\app.manifest", "/win32icon:$src\app.ico") + $refs + $res + $sources
+[IO.File]::WriteAllLines($rsp, [string[]]($cscArgs | ForEach-Object { '"' + $_ + '"' }))
+& "$fw\csc.exe" "@$rsp"
 if ($LASTEXITCODE) { throw "csc failed ($LASTEXITCODE)" }
 # Tell Explorer that this file's icon may have changed when rebuilding in place.
 # The explicit cache refresh is useful when an older icon is already cached.

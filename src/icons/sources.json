@@ -718,5 +718,273 @@
     {
         "package":  "winget-microsoft.visualstudio.buildtools",
         "url":  "https://rawcdn.githack.com/jberezanski/ChocolateyPackages/0e962f3d7328af29a6382130db5f0b5239970a4d/icons/vs2026.png"
+    },
+    {
+        "package":  "winget-opera.operagx",
+        "url":  "https://cdn.statically.io/gh/Verbalinsurection/Chocolatey-Opera-GX/f568d1c2/icon.png"
+    },
+    {
+        "package":  "winget-torproject.torbrowser",
+        "url":  "https://cdn.jsdelivr.net/gh/chocolatey-community/chocolatey-packages@edba4a5849ff756e767cba86641bea97ff5721fe/icons/tor-browser.png"
+    },
+    {
+        "package":  "winget-zen-team.zen-browser",
+        "url":  "https://github.com/zen-browser.png?size=256"
+    },
+    {
+        "package":  "winget-librewolf.librewolf",
+        "url":  "https://librewolf.dev/librewolf/branding/raw/branch/master/icon/icon.svg"
+    },
+    {
+        "package":  "winget-openwhispersystems.signal",
+        "url":  "https://cdn.jsdelivr.net/gh/mkevenaar/chocolatey-packages@611b500941a16ba0195a925ea04d6d8c695b6fa3/icons/signal.png"
+    },
+    {
+        "package":  "winget-element.element",
+        "url":  "https://cdn.statically.io/gh/TheCakeIsNaOH/chocolatey-packages/775ac37179c4c8bc14ed55d62af30795eba9d3e2/Icons/element-desktop.png"
+    },
+    {
+        "package":  "winget-plex.plex",
+        "url":  "https://static.plex.tv/assets/img/googleplus-photo-7fb74a6ebc8a0712691c5592f9de281d1a166d8ece89cf9e5fe662d56f6252be.png"
+    },
+    {
+        "package":  "winget-xbmcfoundation.kodi",
+        "url":  "https://cdn.jsdelivr.net/gh/Thilas/chocolatey-packages@82f4f776a22eba1824666293707a33eef623d12c/kodi/icon.png"
+    },
+    {
+        "package":  "winget-jellyfin.jellyfinmediaplayer",
+        "url":  "https://cdn.jsdelivr.net/gh/jellyfin/jellyfin-media-player@da6f4878357ba60a4e36883c0b3368840358a372/resources/images/icon.png"
+    },
+    {
+        "package":  "winget-daum.potplayer",
+        "url":  "https://cdn.jsdelivr.net/gh/shengzhiheng/chocolatey-packages@latest/potplayer/icon.png"
+    },
+    {
+        "package":  "winget-clsid2.mpc-hc",
+        "url":  "https://cdn.jsdelivr.net/gh/chocolatey-community/chocolatey-packages@18bc5fef22a657d3632d88b1366126201b3b39bc/icons/mpc-hc.png"
+    },
+    {
+        "package":  "winget-meltytech.shotcut",
+        "url":  "https://cdn.jsdelivr.net/gh/Summerspecial/ChocoCont@5fdddf143e28339f45a5289d96751b0d5611a5c6/Shotcut/shotcut_Logo.png"
+    },
+    {
+        "package":  "winget-kde.kdenlive",
+        "url":  "https://cdn.jsdelivr.net/gh/nathanielwarner/kdenlive-chocolatey/icon.png"
+    },
+    {
+        "package":  "winget-figma.figma",
+        "url":  "https://cdn.jsdelivr.net/gh/criography/chocolatey-packages@2.1.0/packages/figma/icon.png"
+    },
+    {
+        "package":  "winget-darktable.darktable",
+        "url":  "https://cdn.jsdelivr.net/gh/aeliussaionji/chocopkgs@9769079858623fbe5144976d3d6834ab0cae5277/icons/darktable.png"
+    },
+    {
+        "package":  "winget-notion.notion",
+        "url":  "https://cdn.jsdelivr.net/gh/shengzhiheng/chocolatey-packages@latest/notion/icon.png"
+    },
+    {
+        "package":  "winget-obsidian.obsidian",
+        "url":  "https://cdn.statically.io/gh/jonasw234/au-packages/master/obsidian/favicon.ico"
+    },
+    {
+        "package":  "winget-joplin.joplin",
+        "url":  "https://raw.githubusercontent.com/afischer211/my-chocolatey/master/icons/joplin.png"
+    },
+    {
+        "package":  "winget-onlyoffice.desktopeditors",
+        "url":  "https://cdn.statically.io/gh/TheCakeIsNaOH/chocolatey-packages/775ac37179c4c8bc14ed55d62af30795eba9d3e2/Icons/onlyoffice.png"
+    },
+    {
+        "package":  "winget-calibre.calibre",
+        "url":  "https://cdn.jsdelivr.net/gh/chocolatey-community/chocolatey-packages@c8d48758cdc18d43e6c1525824720377c8b9ba24/icons/calibre.png"
+    },
+    {
+        "package":  "winget-amazon.kindle",
+        "url":  "https://cdn.jsdelivr.net/gh/dgalbraith/chocolatey-packages@358006820854a3d17ec7aaa3cf00d3968618bb1b/icons/kindle.png"
+    },
+    {
+        "package":  "winget-gog.galaxy",
+        "url":  "https://github.com/gogcom.png?size=256"
+    },
+    {
+        "package":  "winget-electronicarts.eadesktop",
+        "url":  "https://cdn.jsdelivr.net/gh/Zoullx/chocolatey-packages/ea-app/ea-app.png"
+    },
+    {
+        "package":  "winget-ubisoft.connect",
+        "url":  "https://cdn.jsdelivr.net/gh/AdmiringWorm/chocolatey-packages@c83e5c78e07916aca67a4eabb48fc5b81f17cef7/automatic/ubisoft-connect/icons/128x128.png"
+    },
+    {
+        "package":  "winget-blizzard.battlenet",
+        "url":  "https://us.shop.battle.net/favicon.ico"
+    },
+    {
+        "package":  "winget-9mv0b5hzvk9z",
+        "url":  "https://github.com/xbox.png?size=256"
+    },
+    {
+        "package":  "winget-mojang.minecraftlauncher",
+        "url":  "https://cdn.statically.io/gh/TheCakeIsNaOH/chocolatey-packages/97fc87d57673255d9490a64e54bea94a3db79616/Icons/minecraft.png"
+    },
+    {
+        "package":  "winget-prismlauncher.prismlauncher",
+        "url":  "https://cdn.jsdelivr.net/gh/PrismLauncher/PrismLauncher@develop/program_info/org.prismlauncher.PrismLauncher_256.png"
+    },
+    {
+        "package":  "winget-overwolf.curseforge",
+        "url":  "https://github.com/CurseForgeCommunity.png?size=256"
+    },
+    {
+        "package":  "winget-parsec.parsec",
+        "url":  "https://raw.githubusercontent.com/fabricemrchl/chocolatey-packages/6e3f9556bf09d31d6ca48e57048a81f3c0604dbc/icons/parsec.png"
+    },
+    {
+        "package":  "winget-moonlightgamestreamingproject.moonlight",
+        "url":  "https://cdn.jsdelivr.net/gh/chtof/chocolatey-packages/automatic/moonlight-qt/moonlight-qt.png"
+    },
+    {
+        "package":  "winget-heroicgameslauncher.heroicgameslauncher",
+        "url":  "https://cdn.jsdelivr.net/gh/Heroic-Games-Launcher/HeroicGamesLauncher@ae41da5c087c3930ac717785328bf4753fd21b9a/public/icon.png"
+    },
+    {
+        "package":  "winget-corsair.icue.5",
+        "url":  "https://cdn.jsdelivr.net/gh/mikeee/ChocoPackages/icons/icue.png"
+    },
+    {
+        "package":  "winget-steelseries.gg",
+        "url":  "https://github.com/SteelSeries.png?size=256 (recoloured white for dark cards)"
+    },
+    {
+        "package":  "winget-logitech.optionsplus",
+        "url":  "https://cdn.jsdelivr.net/gh/virtualex-itv/chocolatey-packages@6e0ab2474d0021afcfdc4ae12e4561efc3cd54e8/icons/logioptionsplus.png"
+    },
+    {
+        "package":  "winget-cpuid.cpu-z",
+        "url":  "https://cdn.jsdelivr.net/gh/mkevenaar/chocolatey-packages@a2d2b28de250105f84f6a2d0123c435ba7667f57/icons/cpu-z.png"
+    },
+    {
+        "package":  "winget-techpowerup.gpu-z",
+        "url":  "https://cdn.statically.io/gh/TheCakeIsNaOH/chocolatey-packages/76473405f9bd2f91c67e23610608f11d87a50fc8/Icons/gpu-z.png"
+    },
+    {
+        "package":  "winget-realix.hwinfo",
+        "url":  "https://cdn.jsdelivr.net/gh/aeliussaionji/chocopkgs@fad605e78a28a3a84f3abf5e38b0601fe7a32d90/icons/HWiNFO.png"
+    },
+    {
+        "package":  "winget-crystaldewworld.crystaldiskinfo",
+        "url":  "https://cdn.jsdelivr.net/gh/mkevenaar/chocolatey-packages@4d349e0b09441183caae77f7edd748f216ab7d21/icons/crystaldiskinfo.png"
+    },
+    {
+        "package":  "winget-crystaldewworld.crystaldiskmark",
+        "url":  "https://cdn.jsdelivr.net/gh/mikeee/ChocoPackages/icons/crystaldiskmark.png"
+    },
+    {
+        "package":  "winget-rufus.rufus",
+        "url":  "https://cdn.jsdelivr.net/gh/chocolatey-community/chocolatey-packages@5ba787e7d8a8accea514b0d3142c74dcae87f4b7/icons/rufus.png"
+    },
+    {
+        "package":  "winget-ventoy.ventoy",
+        "url":  "https://cdn.statically.io/gh/asheroto/ChocolateyPackages/d8da4fbc2df61bf7e9bc2dd63b39571b93f3fe4d/ventoy/icon.png"
+    },
+    {
+        "package":  "winget-ql-win.quicklook",
+        "url":  "https://github.com/QL-Win.png?size=256"
+    },
+    {
+        "package":  "winget-file-new-project.eartrumpet",
+        "url":  "https://raw.githubusercontent.com/File-New-Project/EarTrumpet/master/.chocolatey/logo.png"
+    },
+    {
+        "package":  "winget-xanderfrangos.twinkletray",
+        "url":  "https://cdn.jsdelivr.net/gh/brogers5/chocolatey-package-twinkle-tray@800782d6afb5b6ab2e4dcefdb879bea194f0fef8/twinkle-tray.png"
+    },
+    {
+        "package":  "winget-localsend.localsend",
+        "url":  "https://cdn.jsdelivr.net/gh/brogers5/chocolatey-package-localsend@6414b40023c2c8fa002621c682a5dc6dd92e3f14/localsend.png"
+    },
+    {
+        "package":  "winget-flow-launcher.flow-launcher",
+        "url":  "https://cdn.jsdelivr.net/gh/flow-launcher/flow.launcher@dev/Flow.Launcher/Images/app.png"
+    },
+    {
+        "package":  "winget-klocman.bulkcrapuninstaller",
+        "url":  "https://cdn.jsdelivr.net/gh/chocolatey-community/chocolatey-packages@11b6ffab0e41ca0e687b1202046aa0248682e8be/icons/bulk-crap-uninstaller.png"
+    },
+    {
+        "package":  "winget-ditto.ditto",
+        "url":  "https://ditto-cp.sourceforge.io/Ditto2.png"
+    },
+    {
+        "package":  "winget-m2team.nanazip",
+        "url":  "https://raw.githubusercontent.com/M2Team/NanaZip/main/Assets/NanaZip.png"
+    },
+    {
+        "package":  "winget-flux.flux",
+        "url":  "https://cdn.jsdelivr.net/gh/pauby/ChocoPackages@cc266fa2/icons/flux.png"
+    },
+    {
+        "package":  "winget-microsoft.powershell",
+        "url":  "https://github.com/PowerShell.png?size=256"
+    },
+    {
+        "package":  "winget-jetbrains.toolbox",
+        "url":  "https://cdn.jsdelivr.net/gh/mkevenaar/chocolatey-packages@fe58b3eef131f858f8ac788a44cf8bde8d9b1fe4/icons/jetbrainstoolbox.png"
+    },
+    {
+        "package":  "winget-postman.postman",
+        "url":  "https://raw.githubusercontent.com/kendaleiv/chocolatey-postman/main/postman-logo.png"
+    },
+    {
+        "package":  "winget-microsoft.visualstudio.community",
+        "url":  "https://raw.githubusercontent.com/jberezanski/ChocolateyPackages/0e962f3d7328af29a6382130db5f0b5239970a4d/icons/vs2026.png"
+    },
+    {
+        "package":  "winget-google.androidstudio",
+        "url":  "https://cdn.jsdelivr.net/gh/dgalbraith/chocolatey-packages@9cba6e3678771538f289e2459ce02c96de9ea842/icons/androidstudio.png"
+    },
+    {
+        "package":  "winget-golang.go",
+        "url":  "https://cdn.jsdelivr.net/gh/mikeee/ChocoPackages/icons/golang.png"
+    },
+    {
+        "package":  "winget-vscodium.vscodium",
+        "url":  "https://cdn.jsdelivr.net/gh/Thilas/chocolatey-packages@c6bc7188363aecd38726935a305d586a594b0525/vscodium/icon.png"
+    },
+    {
+        "package":  "winget-proton.protonvpn",
+        "url":  "https://github.com/ProtonVPN.png?size=256"
+    },
+    {
+        "package":  "winget-nordsecurity.nordvpn",
+        "url":  "https://cdn.jsdelivr.net/gh/arrrghhh/ChocolateyPackages/nordvpn/nordvpn_icon.png"
+    },
+    {
+        "package":  "winget-mullvadvpn.mullvadvpn",
+        "url":  "https://cdn.jsdelivr.net/gh/Smart123s/chocolatey-packages@daff248d0f29c6d27f50f41b6256bb0a4c5f99f1/icons/mullvad-app.png"
+    },
+    {
+        "package":  "winget-proton.protonpass",
+        "url":  "https://cdn.jsdelivr.net/gh/tunisiano187/Chocolatey-packages@13930f88753e040df726d2aa2e2274ae1ee6c8e8/icons/protonpass.png"
+    },
+    {
+        "package":  "winget-proton.protondrive",
+        "url":  "https://cdn.statically.io/gh/artfulbodger/chocolatey-packages@master/icons/protondrive.png"
+    },
+    {
+        "package":  "winget-mega.megasync",
+        "url":  "https://cdn.jsdelivr.net/gh/meganz/MEGAsync@9239cbfe89a01d68e4be2b9a6a89511117d063f4/installer/app_ico.ico"
+    },
+    {
+        "package":  "winget-nextcloud.nextclouddesktop",
+        "url":  "https://cdn.statically.io/gh/TheCakeIsNaOH/chocolatey-packages/ecc76f94/Icons/nextcloud.png"
+    },
+    {
+        "package":  "winget-softdeluxe.freedownloadmanager",
+        "url":  "https://raw.githubusercontent.com/wanwanvxt/chocolatey-packages/main/icons/FreeDownloadManager.png"
+    },
+    {
+        "package":  "winget-microsoft.directx",
+        "url":  "https://github.com/microsoft.png?size=256"
     }
 ]

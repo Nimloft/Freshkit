@@ -710,7 +710,7 @@
         <Grid Grid.Row="1" Margin="0,18,8,14">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="360"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <Grid>
-            <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Tag="Search 160+ apps" Padding="32,7,10,7"/>
+            <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Tag="Search 240+ apps" Padding="32,7,10,7"/>
             <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" FontSize="12"/>
           </Grid>
           <TextBlock x:Name="ScanSummary" Grid.Column="1" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" FontSize="12" Margin="14,0,10,0" TextTrimming="CharacterEllipsis"/>

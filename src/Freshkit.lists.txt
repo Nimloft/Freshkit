@@ -241,6 +241,86 @@
 ::DISABLED Microsoft.WindowsTerminal|Windows Terminal|
 ::DISABLED Rustlang.Rustup|Rustup|
 ::DISABLED Microsoft.VisualStudio.BuildTools|Visual Studio Build Tools 2026|--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended
+:: Common new-PC apps added for 1.1 (winget publisher packages; Xbox is Store-only).
+::GROUP Browsers
+::DISABLED Opera.OperaGX|Opera GX|
+::DISABLED TorProject.TorBrowser|Tor Browser|
+::DISABLED Zen-Team.Zen-Browser|Zen Browser|
+::DISABLED LibreWolf.LibreWolf|LibreWolf|
+::GROUP Messaging
+::DISABLED OpenWhisperSystems.Signal|Signal|
+::DISABLED Element.Element|Element|
+::GROUP Media
+::DISABLED Plex.Plex|Plex|
+::DISABLED XBMCFoundation.Kodi|Kodi|
+::DISABLED Jellyfin.JellyfinMediaPlayer|Jellyfin Media Player|
+::DISABLED Daum.PotPlayer|PotPlayer|
+::DISABLED clsid2.mpc-hc|MPC-HC|
+::DISABLED Meltytech.Shotcut|Shotcut|
+::DISABLED KDE.Kdenlive|Kdenlive|
+::GROUP Imaging & 3D
+::DISABLED Figma.Figma|Figma|
+::DISABLED darktable.darktable|darktable|
+::GROUP Documents & AI
+::DISABLED Notion.Notion|Notion|
+::DISABLED Obsidian.Obsidian|Obsidian|
+::DISABLED Joplin.Joplin|Joplin|
+::DISABLED ONLYOFFICE.DesktopEditors|ONLYOFFICE Desktop Editors|
+::DISABLED calibre.calibre|calibre|
+::DISABLED Amazon.Kindle|Kindle|
+::GROUP Gaming & devices
+::DISABLED GOG.Galaxy|GOG GALAXY|
+::DISABLED ElectronicArts.EADesktop|EA app|
+::DISABLED Ubisoft.Connect|Ubisoft Connect|
+::DISABLED Blizzard.BattleNet|Battle.net|
+::DISABLED 9MV0B5HZVK9Z|Xbox|
+::DISABLED Mojang.MinecraftLauncher|Minecraft Launcher|
+::DISABLED PrismLauncher.PrismLauncher|Prism Launcher|
+::DISABLED Overwolf.CurseForge|CurseForge|
+::DISABLED Parsec.Parsec|Parsec|
+::DISABLED MoonlightGameStreamingProject.Moonlight|Moonlight|
+::DISABLED HeroicGamesLauncher.HeroicGamesLauncher|Heroic Games Launcher|
+::DISABLED Corsair.iCUE.5|Corsair iCUE|
+::DISABLED SteelSeries.GG|SteelSeries GG|
+::DISABLED Logitech.OptionsPlus|Logi Options+|
+::GROUP Utilities
+::DISABLED CPUID.CPU-Z|CPU-Z|
+::DISABLED TechPowerUp.GPU-Z|GPU-Z|
+::DISABLED REALiX.HWiNFO|HWiNFO|
+::DISABLED CrystalDewWorld.CrystalDiskInfo|CrystalDiskInfo|
+::DISABLED CrystalDewWorld.CrystalDiskMark|CrystalDiskMark|
+::DISABLED Rufus.Rufus|Rufus|
+::DISABLED Ventoy.Ventoy|Ventoy|
+::DISABLED QL-Win.QuickLook|QuickLook|
+::DISABLED File-New-Project.EarTrumpet|EarTrumpet|
+::DISABLED xanderfrangos.twinkletray|Twinkle Tray|
+::DISABLED LocalSend.LocalSend|LocalSend|
+::DISABLED Flow-Launcher.Flow-Launcher|Flow Launcher|
+::DISABLED Klocman.BulkCrapUninstaller|Bulk Crap Uninstaller|
+::DISABLED Ditto.Ditto|Ditto|
+::DISABLED M2Team.NanaZip|NanaZip|
+::DISABLED flux.flux|f.lux|
+::GROUP Developer
+::DISABLED Microsoft.PowerShell|PowerShell 7|
+::DISABLED JetBrains.Toolbox|JetBrains Toolbox|
+::DISABLED Postman.Postman|Postman|
+::DISABLED Microsoft.VisualStudio.Community|Visual Studio Community 2026|
+::DISABLED Google.AndroidStudio|Android Studio|
+::DISABLED GoLang.Go|Go|
+::DISABLED VSCodium.VSCodium|VSCodium|
+::GROUP Remote & network
+::DISABLED Proton.ProtonVPN|Proton VPN|
+::DISABLED NordSecurity.NordVPN|NordVPN|
+::DISABLED MullvadVPN.MullvadVPN|Mullvad VPN|
+::GROUP Security
+::DISABLED Proton.ProtonPass|Proton Pass|
+::GROUP Cloud & downloads
+::DISABLED Proton.ProtonDrive|Proton Drive|
+::DISABLED Mega.MEGASync|MEGA|
+::DISABLED Nextcloud.NextcloudDesktop|Nextcloud|
+::DISABLED SoftDeluxe.FreeDownloadManager|Free Download Manager|
+::GROUP Runtimes
+::DISABLED Microsoft.DirectX|DirectX End-User Runtime|
 ::END_WINGET
 ::BEGIN_GITHUB
 :: GitHub releases: ::GITHUB owner/repo|Display name|Optional silent installer arguments (::DISABLED = unticked).
