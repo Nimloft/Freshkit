@@ -1,0 +1,37 @@
+# Builds, tests and publishes a release when a version tag (v1.2.3) is pushed.
+# The tag must match the AssemblyVersion in src/app/Program.cs. Release notes come from docs/releases/<tag>.md.
+# tools/release.ps1 does the same on a local PC, for when Actions isn't available.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release, e.g. v1.1.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Build and test
+        shell: powershell
+        run: |
+          ./tests/run-all.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publish release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          ./tools/release.ps1 -Version $env:TAG.TrimStart('v') -Exe dist/Freshkit.exe -SkipTests -Publish -Ci
