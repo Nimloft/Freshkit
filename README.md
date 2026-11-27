@@ -59,3 +59,7 @@ Freshkit.exe /?                            # all commands
 
 - [Technical reference](docs/technical-reference.md): catalog format, backup rules, limits and building from source
 - [Driver support](docs/driver-support.md)
+
+## Licence
+
+Freshkit is released under the [MIT licence](LICENSE). It includes [Win11Debloat](https://github.com/Raphire/Win11Debloat) (MIT) and SVG rendering libraries whose licences are in `vendor/`.
