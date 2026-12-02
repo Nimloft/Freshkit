@@ -20,6 +20,7 @@ namespace Freshkit
     public sealed class AppItem : Notifier
     {
         bool selected, installed; Visibility visibility = Visibility.Visible;
+        string latestVersionStatus = "Checking latest version…";
         public string Id { get; set; }
         public string Name { get; set; }
         public string Parameters { get; set; }
@@ -48,11 +49,18 @@ namespace Freshkit
         public string Description { get; set; }
         /// Card text: the description when there is one, otherwise the package ID.
         public string CardLine { get { return string.IsNullOrEmpty(Description) ? Subtitle : Description; } }
+        public string LatestVersionStatus { get { return latestVersionStatus; } }
+        internal void SetLatestVersionStatus(string status)
+        {
+            if (latestVersionStatus == status) return;
+            latestVersionStatus = status;
+            Raise("LatestVersionStatus"); Raise("Tooltip");
+        }
         public string Tooltip
         {
             get
             {
-                return Name + (string.IsNullOrEmpty(Description) ? "" : "\n" + Description) + (IsGitHub ? "\nLatest GitHub release of: github.com/" : IsStore ? "\nMicrosoft Store app (via winget): " : IsWinget ? "\nwinget package: " : "\nChocolatey package: ") + Id +
+                return Name + "\n" + latestVersionStatus + (string.IsNullOrEmpty(Description) ? "" : "\n" + Description) + (IsGitHub ? "\nGitHub repository: github.com/" : IsStore ? "\nMicrosoft Store app (via winget): " : IsWinget ? "\nwinget package: " : "\nChocolatey package: ") + Id +
                     (Parameters.Length > 0 ? "\nParameters: " + Parameters : "") + (installed ? "\nAlready installed on this PC" : "") +
                     "\nRight-click for installation options or to remove it from the list.";
             }
@@ -89,7 +97,8 @@ namespace Freshkit
         public string Key { get; set; }
         public string Name { get; set; }
         public Action Picked;
-        public string Count { get { return count; } set { if (count == value) return; count = value; Raise("Count"); } }
+        public string Count { get { return count; } set { if (count == value) return; count = value; Raise("DisplayName"); } }
+        public string DisplayName { get { return count.Length == 0 ? Name : Name + "   " + count; } }
         public bool IsChecked
         {
             get { return isChecked; }

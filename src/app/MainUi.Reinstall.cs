@@ -61,7 +61,7 @@ namespace Freshkit
         Window ReinstallReviewWindow(string title, out DockPanel panel)
         {
             var window = new Window { Title = title, Owner = Window, Width = 760, Height = 640, MinWidth = 540, MinHeight = 360,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#13161C"), Foreground = Frozen("#E8EAED"), FontFamily = Window.FontFamily };
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#24211E"), Foreground = Frozen("#F0EBE3"), FontFamily = Window.FontFamily };
             panel = new DockPanel { Margin = new Thickness(24) };
             window.Content = panel;
             return window;
@@ -138,7 +138,7 @@ namespace Freshkit
                                 {
                                     var details = new TextBlock { Text = string.Join("\n", item.Grouped.ToArray()), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 4) };
                                     row.Children.Add(new Expander { Header = "Grouped entries (" + item.Grouped.Count + ")", Content = details,
-                                        Foreground = Frozen("#A7B0BF"), Margin = new Thickness(47, -4, 0, 6) });
+                                        Foreground = Frozen("#BEB5A8"), Margin = new Thickness(47, -4, 0, 6) });
                                 }
                                 rows.Children.Add(row); picks.Add(new KeyValuePair<CheckBox, CaptureChoice>(check, item));
                             }

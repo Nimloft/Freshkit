@@ -63,7 +63,7 @@ namespace Freshkit
         void UpdateModalSurfaces()
         {
             bool enabled = Get<Grid>("ReviewSheet").Visibility != Visibility.Visible && Get<Grid>("SearchSheet").Visibility != Visibility.Visible;
-            Get<Border>("SidebarSurface").IsEnabled = enabled;
+            Get<Border>("NavigationSurface").IsEnabled = enabled;
             Get<Grid>("ContentSurface").IsEnabled = enabled;
         }
 

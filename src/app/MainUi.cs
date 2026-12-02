@@ -52,8 +52,13 @@ namespace Freshkit
         Action dialogOk;
         DispatcherTimer timer;
 
-        static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#2DD4BF"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
+        static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#FFD292"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
         static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Theme.Map(hex))); b.Freeze(); return b; }
+
+        static MainUi()
+        {
+            EventManager.RegisterClassHandler(typeof(ButtonBase), ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler(OnAppTooltip));
+        }
 
         public MainUi(bool openProgress)
         {

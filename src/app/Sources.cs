@@ -637,6 +637,50 @@ namespace Freshkit
             return Winget("show --id \"" + id + "\" --exact --locale en-US" + WingetCommon, 15000);
         }
 
+        internal static string LatestPackageVersion(string source, string id)
+        {
+            if (source == "github")
+            {
+                var release = GitHubLatest(id);
+                return release == null ? "" : CleanVersion(release.Tag);
+            }
+            if (source == "winget" && Data.IsStoreId(id))
+            {
+                var product = StoreDetails(new[] { id }).Find(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+                return product == null ? "" : CleanVersion(product.Version);
+            }
+            if (source == "winget") return ReadWingetVersion(WingetIconDetails(id));
+            if (source != "choco" || !Regex.IsMatch(id ?? "", @"\A[A-Za-z0-9][A-Za-z0-9.-]*\z")) return "";
+            string filter = Uri.EscapeDataString("tolower(Id) eq '" + id.ToLowerInvariant() + "' and IsLatestVersion eq true and IsPrerelease eq false");
+            return ReadChocolateyVersion(HttpText("https://community.chocolatey.org/api/v2/Packages()?$filter=" + filter + "&$select=Id,Version", null), id);
+        }
+
+        internal static string ReadWingetVersion(string output)
+        {
+            var match = Regex.Match(output ?? "", @"(?m)^Version:[ \t]*([^\r\n]+)");
+            return match.Success ? CleanVersion(match.Groups[1].Value) : "";
+        }
+
+        internal static string ReadChocolateyVersion(string xml, string id)
+        {
+            var doc = new XmlDocument { XmlResolver = null };
+            using (var input = new StringReader(xml))
+            using (var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
+                doc.Load(reader);
+            foreach (XmlNode entry in doc.GetElementsByTagName("entry"))
+                foreach (XmlNode element in entry.ChildNodes)
+                    if (element.LocalName == "properties" && string.Equals(Child(element, "Id"), id, StringComparison.OrdinalIgnoreCase))
+                        return CleanVersion(Child(element, "Version"));
+            return "";
+        }
+
+        static string CleanVersion(string value)
+        {
+            string version = (value ?? "").Trim();
+            return version.Length <= 100 && !version.Equals("unknown", StringComparison.OrdinalIgnoreCase) &&
+                !version.Equals("latest", StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(version, @"[\x00-\x1f\x7f]") ? version : "";
+        }
+
         /// Parses winget's fixed-width tables (header line followed by a line of dashes).
         public static List<Dictionary<string, string>> ParseTable(string output)
         {

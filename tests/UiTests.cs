@@ -304,6 +304,27 @@ namespace Freshkit
                 Check(FindNamed<CheckBox>(toolsWindow, "WorkloadVCTools") == null && toolsInput.Text.Contains("WebBuildTools"), "Build Tools 2019 shows no workload checkboxes and keeps the arguments");
                 Check(AppIcons.For("Microsoft.VisualStudio.2022.BuildTools", "winget") != null, "Other versions use the family logo");
                 toolsWindow.Close();
+                Check(Sources.ReadWingetVersion("Found Fixture [Fixture.App]\r\nVersion: 8.2.1\r\nInstaller SHA256: 123\r\n") == "8.2.1" &&
+                    Sources.ReadWingetVersion("Version: Unknown") == "", "winget package release parsing uses the explicit version field and preserves unavailable status");
+                string feed = "<feed><entry><properties><Id>Different.App</Id><Version>99.0</Version></properties></entry><entry><properties><Id>Fixture.App</Id><Version>2.1.0</Version></properties></entry></feed>";
+                Check(Sources.ReadChocolateyVersion(feed, "fixture.app") == "2.1.0" && Sources.ReadChocolateyVersion(feed, "unmatched") == "", "Chocolatey release metadata must match the exact requested package");
+                var versionRequests = new Dictionary<string, Action<string>>();
+                Action<string, string, Action<string>> fixtureVersionLookup = delegate(string source, string id, Action<string> show) { versionRequests[id] = show; };
+                var versionedEditor = (Window)Call(ui, "BuildVersionedAppOptionsWindow", buildTools, fixtureVersionLookup);
+                versionedEditor.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                var chosenVersion = FindNamed<ComboBox>(versionedEditor, "AppVersion");
+                const string previousToolset = "Microsoft.VisualStudio.2022.BuildTools";
+                chosenVersion.SelectedItem = chosenVersion.Items.Cast<AppVersion>().First(v => v.PackageId == previousToolset);
+                var latestLabel = FindNamed<TextBlock>(versionedEditor, "LatestAppVersion");
+                versionRequests[previousToolset](LatestVersions.Label("17.14.1"));
+                versionRequests[buildTools.Id](LatestVersions.Label("18.2.0"));
+                Check(versionRequests.Count == 2 && latestLabel.Text.Contains("17.14.1") && !latestLabel.Text.Contains("18.2.0") &&
+                    FindNamed<TextBlock>(versionedEditor, "AppOptionsHeading").Text.Contains("2022"),
+                    "The options editor requests both package variants and discards the obsolete response");
+                if (args.Length > 0 && args[0] == "--render") RenderOptions(versionedEditor, "latest-package-options", 720, 690);
+                versionedEditor.Close();
+                buildTools.SetLatestVersionStatus(LatestVersions.Label("18.2.0"));
+                Check(buildTools.Tooltip.Contains("Latest available · 18.2.0"), "App hover details include the available package version");
                 bool oldRecipeCustom; string builtinList = Engine.CurrentListText(out oldRecipeCustom);
                 var oldRecipe = new SetupRecipe { ListText = System.Text.RegularExpressions.Regex.Replace(builtinList, @"(?m)^::DISABLED Microsoft\.VisualStudio\.BuildTools\|.*\r?\n", ""), Apps = new List<string> { "winget:7zip.7zip" }, HasWindowsSelections = false };
                 string savedSession = Engine.SessionList;
@@ -483,7 +504,7 @@ namespace Freshkit
                     SetField(ui, "sessionSetup", null);
                     foreach (string page in Field<string[]>(ui, "pages")) Get<FrameworkElement>(ui, page).Visibility = page == "PageSettings" ? Visibility.Visible : Visibility.Collapsed;
                     Call(ui, "InitReinstallActions");
-                    var settingsPage = Get<ScrollViewer>(ui, "PageSettings");
+                    var settingsPage = Get<ScrollViewer>(ui, "SettingsActionsScroll");
                     var profileList = Get<ItemsControl>(ui, "ProfileList");
                     profileList.ItemsSource = new[] {
                         new ProfileItem { Name = "Short app", StatusText = "Settings found", Detail = "1 file" },
@@ -550,14 +571,25 @@ namespace Freshkit
                     Call(ui, "Navigate", "NavApps");
                     Render(ui, "apps", 1264, 801);
                     Render(ui, "apps-small", 1064, 641);
-                    var sidebarRoot = (FrameworkElement)ui.Window.Content;
-                    var pc = Get<Border>(ui, "ThisPcPanel"); var pcOrigin = pc.TranslatePoint(new Point(), sidebarRoot);
-                    Check(pcOrigin.Y >= 0 && pcOrigin.Y + pc.ActualHeight <= 641 && Get<TextBlock>(ui, "SysBuild").ActualHeight > 0, "This PC shows a separate build line and all details at minimum size");
+                    var compactOptions = FindButton(Get<ItemsControl>(ui, "GroupList"), "app-card-options");
+                    var compactRow = compactOptions == null ? null : compactOptions.TemplatedParent as CheckBox;
+                    Check(compactRow != null && compactRow.ActualHeight == 42 &&
+                        Get<ComboBox>(ui, "CategoryRail").SelectedItem is CategoryFilter, "Catalog renders compact rows with a working category picker and options affordances");
+                    var workspaceRoot = (FrameworkElement)ui.Window.Content;
+                    var pc = Get<Border>(ui, "ThisPcPanel");
+                    Check(pc.Visibility == Visibility.Collapsed, "System details stay tucked into the top navigation");
+                    var inspector = Get<System.Windows.Controls.Primitives.ToggleButton>(ui, "ThisPcToggle");
+                    inspector.IsChecked = true;
                     Get<Border>(ui, "ResumeBanner").Visibility = Visibility.Visible;
                     Get<TextBlock>(ui, "SysWindows").Text = "Windows 11 Enterprise multi-session 25H2";
-                    Render(ui, "sidebar-resume-small", 1064, 641);
-                    pcOrigin = pc.TranslatePoint(new Point(), sidebarRoot);
-                    Check(pcOrigin.Y >= 0 && pcOrigin.Y + pc.ActualHeight <= 641 && Get<ScrollViewer>(ui, "SidebarNavigation").ActualHeight > 0, "Long OS details and a resume banner keep This PC visible and navigation scrollable");
+                    Render(ui, "workspace-resume-small", 1064, 641);
+                    var pcOrigin = pc.TranslatePoint(new Point(), workspaceRoot);
+                    var settingsTab = Get<RadioButton>(ui, "NavSettings");
+                    var tabOrigin = settingsTab.TranslatePoint(new Point(), workspaceRoot);
+                    Check(pc.IsVisible || pc.Visibility == Visibility.Visible, "This PC opens its details in the workspace");
+                    Check(pcOrigin.Y >= 0 && pcOrigin.Y + pc.ActualHeight <= 641 && Get<TextBlock>(ui, "SysBuild").ActualHeight > 0 &&
+                        tabOrigin.X + settingsTab.ActualWidth < 1064, "Long system details and resume status fit with every workspace tab at minimum size");
+                    inspector.IsChecked = false;
                     Get<Border>(ui, "ResumeBanner").Visibility = Visibility.Collapsed;
                     Get<TextBlock>(ui, "SysWindows").Text = "Windows 11 Enterprise 25H2";
                     Call(ui, "OpenSearch"); Render(ui, "search-empty", 1264, 801);
@@ -605,9 +637,18 @@ namespace Freshkit
                     Get<TextBox>(ui, "TweakSearch").Text = "";
                     Call(ui, "Navigate", "NavTweaks"); Get<TextBlock>(ui, "StatusText").Text = "Ready";
                     Render(ui, "readme-tweaks", 1264, 801);
+                    Call(ui, "Navigate", "NavDrivers");
+                    Render(ui, "readme-drivers", 1264, 801);
                     var backupTime = Get<ComboBox>(ui, "DailyBackupTime"); var backupKeep = Get<ComboBox>(ui, "DailyBackupKeep");
                     if (backupTime.Items.Count == 0) { backupTime.Items.Add("03:00"); backupTime.SelectedIndex = 0; }
-                    if (backupKeep.Items.Count == 0) { backupKeep.Items.Add(new ComboBoxItem { Content = "Keep 7 backups" }); backupKeep.SelectedIndex = 0; }                    Call(ui, "Navigate", "NavSettings"); Get<TextBlock>(ui, "StatusText").Text = "Ready";
+                    if (backupKeep.Items.Count == 0) { backupKeep.Items.Add(new ComboBoxItem { Content = "Keep 7 backups" }); backupKeep.SelectedIndex = 0; }
+                    Call(ui, "Navigate", "NavSettings"); Get<TextBlock>(ui, "StatusText").Text = "Ready";
+                    foreach (var profile in Field<ObservableCollection<ProfileItem>>(ui, "settingsProfiles"))
+                    {
+                        profile.StatusText = profile.Id == "obs-studio" ? "App running" : "Settings found";
+                        profile.Detail = profile.Id == "obs-studio" ? "Close OBS Studio before backing up." : "Settings available for backup";
+                    }
+                    Get<ScrollViewer>(ui, "SettingsActionsScroll").ScrollToTop();
                     Render(ui, "readme-settings", 1264, 801);
                     Call(ui, "Navigate", "NavProgress");
                     SetField(ui, "sessionSetup", completedRecord);

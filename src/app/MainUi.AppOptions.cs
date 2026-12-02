@@ -15,25 +15,53 @@ namespace Freshkit
         }
         Window BuildAppOptionsWindow(AppItem item)
         {
+            return BuildVersionedAppOptionsWindow(item, ShowLatestVersion);
+        }
+
+        Window BuildVersionedAppOptionsWindow(AppItem item, Action<string, string, Action<string>> versionLookup)
+        {
             string originalId = item.Id, targetId = item.Id;
-            bool updating = false;
-            var editor = new Window { Title = "Installation options · " + item.Name, Width = 720, Height = 690, MinWidth = 540, MinHeight = 500, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#13161C"), Foreground = Frozen("#E8EAED"), FontSize = 13, FontFamily = Window.FontFamily };
+            bool updating = false, open = false;
+            string versionRequestId = null;
+            var versions = AppOptions.Versions(item.Source, originalId);
+            var editor = new Window { Title = "Installation options · " + item.Name, Width = 720, Height = 690, MinWidth = 540, MinHeight = 500, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#151412"), Foreground = Frozen("#F0EBE3"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window != null && (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero)) editor.Owner = Window;
+            editor.Resources.MergedDictionaries.Add(Window.Resources);
             var dock = new DockPanel { Margin = new Thickness(22) };
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); dock.Children.Add(footer);
             var cancel = new Button { Content = "Cancel", Style = StyleOf("Secondary"), IsCancel = true, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 0, 8, 0) };
             cancel.Click += delegate { editor.Close(); }; footer.Children.Add(cancel);
             var save = new Button { Content = "Save for this session", Style = StyleOf("Primary"), Name = "SaveAppOptions", Padding = new Thickness(18, 8, 18, 8), IsDefault = true }; footer.Children.Add(save);
-            var panel = new StackPanel(); dock.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            panel.Children.Add(new TextBlock { Text = item.Name, FontSize = 22, FontWeight = FontWeights.SemiBold });
-            panel.Children.Add(new TextBlock { Text = item.SourceLabel + " · " + originalId, Margin = new Thickness(0, 6, 0, 16), TextWrapping = TextWrapping.Wrap });
+            var panel = new StackPanel(); dock.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0) });
+            var identity = new StackPanel();
+            var heading = new TextBlock { Name = "AppOptionsHeading", FontFamily = new FontFamily("Georgia, Segoe UI"), FontSize = 29, TextWrapping = TextWrapping.Wrap };
+            identity.Children.Add(heading);
+            var packageIdentity = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BEB5A8") };
+            identity.Children.Add(packageIdentity);
+            var latest = new TextBlock { Name = "LatestAppVersion", Text = "Latest version", Margin = new Thickness(0, 8, 0, 0),
+                TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#FFD292") };
+            identity.Children.Add(latest);
+            panel.Children.Add(new Border { Child = identity, Padding = new Thickness(18), Margin = new Thickness(0, 0, 0, 19),
+                Background = Frozen("#24211E"), BorderBrush = Frozen("#38322D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7) });
+            Action refreshLatest = delegate
+            {
+                var variant = versions.Find(v => string.Equals(v.PackageId, targetId, StringComparison.OrdinalIgnoreCase));
+                heading.Text = variant == null ? item.Name : variant.DisplayName;
+                editor.Title = "Installation options · " + heading.Text;
+                packageIdentity.Text = item.SourceLabel + " · " + targetId;
+                if (!open || string.Equals(versionRequestId, targetId, StringComparison.OrdinalIgnoreCase)) return;
+                string requestedId = versionRequestId = targetId;
+                versionLookup(item.Source, requestedId, text =>
+                {
+                    if (open && string.Equals(targetId, requestedId, StringComparison.OrdinalIgnoreCase)) latest.Text = text;
+                });
+            };
             var input = new TextBox { Name = "AppArguments", Style = StyleOf("Input"), Text = item.Parameters ?? "", AcceptsReturn = false, AcceptsTab = false, MinHeight = 40, MaxLength = 2048, Padding = new Thickness(8), TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Center, IsEnabled = !item.IsStore };
             var languageChoices = AppOptions.Languages(item.Source, originalId);
             var components = AppOptions.Components(item.Source, originalId);
             ComboBox language = null;
             var checks = new List<CheckBox>();
-            var versions = AppOptions.Versions(item.Source, originalId);
             ComboBox version = null;
             if (versions.Count > 0)
             {
@@ -91,7 +119,7 @@ namespace Freshkit
             var defaults = new Button { Name = "ResetAppDefaults", Content = "Reset defaults", Style = StyleOf("Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 10, 0, 0) };
             panel.Children.Add(defaults);
             panel.Children.Add(new TextBlock { Text = "Will be saved", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
-            var preview = new TextBlock { Name = "AppOptionsPreview", TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), Padding = new Thickness(10), Background = Frozen("#1C212A") }; panel.Children.Add(preview);
+            var preview = new TextBlock { Name = "AppOptionsPreview", TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), Padding = new Thickness(10), Background = Frozen("#201D1A") }; panel.Children.Add(preview);
             panel.Children.Add(new TextBlock { Text = "Session only. Saved choices appear in setup review, exported recipes and job snapshots.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
             var validation = new TextBlock { Name = "AppArgumentsValidation", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#FBBF24"), Margin = new Thickness(0, 10, 0, 0) }; panel.Children.Add(validation);
             Action refresh = delegate
@@ -112,6 +140,7 @@ namespace Freshkit
                 validation.Text = error ?? ""; save.IsEnabled = error == null && !running;
                 preview.Text = item.SourceLabel + ": " + targetId + "\nArguments: " + (string.IsNullOrWhiteSpace(input.Text) ? "(package defaults)" : input.Text);
                 updating = false;
+                refreshLatest();
             };
             Action applyGuided = delegate
             {
@@ -166,7 +195,9 @@ namespace Freshkit
                 }
                 catch (Exception ex) { validation.Text = ex.Message; }
             };
-            editor.Content = dock; editor.Loaded += delegate { if (language != null) language.Focus(); else { input.Focus(); input.SelectAll(); } };
+            editor.Content = dock;
+            editor.Loaded += delegate { open = true; refreshLatest(); if (language != null) language.Focus(); else { input.Focus(); input.SelectAll(); } };
+            editor.Closed += delegate { open = false; };
             return editor;
         }
     }

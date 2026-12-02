@@ -41,6 +41,11 @@ namespace Freshkit
         {
             { "2DD4BF", "0B7A6E" }, { "5EEAD4", "0D766B" }, { "2A8F84", "096A60" }, { "26786F", "5FB8AE" },
             { "042F2A", "FFFFFF" }, { "0B0D10", "FFFFFF" },
+            { "151412", "F5F1E9" }, { "24211E", "EFE9DF" }, { "201D1A", "FFFCF6" },
+            { "1C1A18", "F2EDE5" }, { "302A24", "F0E7D9" }, { "38322D", "DCD1C2" },
+            { "F0EBE3", "2B241F" }, { "BEB5A8", "5D5147" }, { "A8A091", "685E53" },
+            { "FFD292", "844726" }, { "FFE2B6", "70391C" }, { "392919", "FFFFFF" },
+            { "2D251E", "F3E6D5" }, { "2F281E", "F6E7D2" },
         };
 
         /// Maps a #RRGGBB or #AARRGGBB colour for the current theme (unchanged in dark).

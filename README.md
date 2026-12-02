@@ -13,8 +13,8 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 
 ## What it does
 
-- **App library:** 247 apps with searchable descriptions, category navigation, and clear source and installed labels. Pick your own, or start from an essentials, gaming, developer, or office & family profile. **Add apps** searches winget, Chocolatey, the Microsoft Store and GitHub releases. Apps that need another app (such as OpenRGB plugins) tick it for you.
-- **Installation options:** use the gear on an app card to choose its language, version (e.g. Visual Studio Build Tools 2026/2022/2019, Python 3.x) or Build Tools workloads.
+- **App catalog:** browse 247 apps in compact rows with searchable descriptions, source names and installed status. Filter by category or start with a profile. **Add apps** searches winget, Chocolatey, the Microsoft Store and GitHub releases. Apps that need another app (such as OpenRGB plugins) tick it for you.
+- **Installation options:** hover over an app row to check its latest available package version. Open the gear to choose a language, package variant or Build Tools workloads. The available version follows the selected package and is checked on demand.
 - **Windows tweaks:** privacy, AI and interface settings and removal of preinstalled apps, powered by [Win11Debloat](https://github.com/Raphire/Win11Debloat). It shows each setting's current state, and you can create a restore point first. It also finds manufacturer utilities and preinstalled trials (HP, Dell, Lenovo, Acer, ASUS, McAfee, Norton and more) and removes the ones you tick.
 - **Drivers:** detects NVIDIA, AMD and Intel graphics and AMD chipsets and shows what it will install before it starts. An offline kit can save drivers, Wi-Fi networks and eligible winget installers. Check the kit against your selected apps before reinstalling to see which have cached installers and which need internet.
 - **Review before anything runs:** readiness checks, a time and download estimate, and a summary of every change.
@@ -37,7 +37,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 | To… | Go to |
 |---|---|
 | Save, load (from a file or link) or compare a recipe, or export for winget/Chocolatey | **Apps → ⋯** (next to Profile) |
-| Change an app's language, version or options | Select the gear on the app card |
+| Change an app's language, package variant or options | Select the gear on the app row |
 | Prepare for or restore after a Windows reinstall | **Settings backup**, or **Apps → ⋯** |
 | Build a recipe from this PC's installed apps and verified settings | **Settings backup → Capture my current PC…**, or **Apps → ⋯** |
 | Turn on daily settings backups | **Settings backup → Daily backup** |
@@ -50,6 +50,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 
 - Run Freshkit from the account you're setting up. When Progress asks for a restart, save any open work and restart when ready. Sign back in to the same account to continue. Keep the EXE and any selected offline kit accessible at the same paths until setup finishes. Cached apps may still need vendor downloads or dependencies. Turn off **Install matching drivers** in Review setup if you only want drivers from the offline kit.
 - Freshkit remembers nothing between sessions unless you export a recipe. It never writes files next to the EXE.
+- **This PC** in the top bar shows Windows, storage, connection and package manager details. Version lookups use the app's package source and show unavailable when the source can't confirm a version.
 - Logs from a setup are kept in `%LOCALAPPDATA%\Freshkit` until you delete them on **Progress**. Backup ZIPs and kits go only where you choose. Wi-Fi exports contain passwords in plain text.
 
 ## Command line

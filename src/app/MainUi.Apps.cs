@@ -38,14 +38,17 @@ namespace Freshkit
             EventManager.RegisterClassHandler(typeof(MenuItem), MenuItem.ClickEvent, new RoutedEventHandler(OnMenuItem));
 
             Get<ItemsControl>("CategoryRail").ItemsSource = rail;
+            Get<ComboBox>("CategoryRail").SelectionChanged += delegate
+            {
+                var category = Get<ComboBox>("CategoryRail").SelectedItem as CategoryFilter;
+                if (category != null) category.IsChecked = true;
+            };
             Get<TextBox>("SearchBox").TextChanged += delegate
             {
                 // Typing searches the whole catalog rather than only the open category.
                 if (Get<TextBox>("SearchBox").Text.Trim().Length > 0 && categoryFilter != "*") PickCategory("*");
                 ApplyFilter();
             };
-            var scroll = Get<ScrollViewer>("AppScroll");
-            scroll.ScrollChanged += delegate (object s, ScrollChangedEventArgs e) { if (e.ViewportWidthChange != 0) FitCards(scroll.ViewportWidth - 8); };
             Click("BtnAppsMore", delegate { OpenAppsMenu((Button)Get<Button>("BtnAppsMore")); });
             Click("BtnAll", delegate { Batch(delegate { foreach (AppItem a in apps) if (a.Visibility == Visibility.Visible) a.IsSelected = true; }); });
             Click("BtnNone", delegate { Batch(delegate { foreach (AppItem a in apps) if (a.Visibility == Visibility.Visible) a.IsSelected = false; }); });
@@ -91,6 +94,29 @@ namespace Freshkit
                 foreach (PickItem p in pickItems) if (p.IsSelected) chosen.Add(p);
                 var a = pickOk; pickOk = null;
                 if (a != null) a(chosen);
+            });
+        }
+
+        static void OnAppTooltip(object sender, ToolTipEventArgs e)
+        {
+            var control = sender as ButtonBase;
+            if (control == null || (!(control is CheckBox) && !"app-card-options".Equals(control.Tag))) return;
+            var item = control.DataContext as AppItem;
+            if (item == null) return;
+            string id = item.Id;
+            ShowLatestVersion(item.Source, id, text => { if (item.Id == id) item.SetLatestVersionStatus(text); });
+        }
+
+        static void ShowLatestVersion(string source, string id, Action<string> show)
+        {
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            var result = LatestVersions.Get(source, id);
+            if (result.IsCompleted) { show(LatestVersions.Label(result.Result)); return; }
+            show(LatestVersions.Label(null));
+            result.ContinueWith(task =>
+            {
+                if (!dispatcher.HasShutdownStarted)
+                    dispatcher.BeginInvoke(new Action(() => show(LatestVersions.Label(task.Result))));
             });
         }
 
@@ -197,7 +223,7 @@ namespace Freshkit
             Get<TextBlock>("NoResultsText").Text = categoryFilter == "selected" && f.Length == 0 ? "No apps are selected yet." : "No apps match your search.";
         }
 
-        // ---------------------------------------------------------------- category rail, card sizing, more menu
+        // ---------------------------------------------------------------- catalog filters and actions
         void BuildRail()
         {
             rail.Clear();
@@ -207,7 +233,11 @@ namespace Freshkit
             bool found = false;
             foreach (CategoryFilter c in rail) if (c.Key == categoryFilter) found = true;
             if (!found) categoryFilter = "*";
-            foreach (CategoryFilter c in rail) if (c.Key == categoryFilter) c.IsChecked = true;
+            foreach (CategoryFilter c in rail) if (c.Key == categoryFilter)
+            {
+                c.IsChecked = true;
+                Get<ComboBox>("CategoryRail").SelectedItem = c;
+            }
             UpdateRailCounts();
         }
 
@@ -218,6 +248,7 @@ namespace Freshkit
             {
                 if (categoryFilter == key) return;
                 categoryFilter = key;
+                Get<ComboBox>("CategoryRail").SelectedItem = f;
                 foreach (CategoryFilter other in rail) if (other != f) other.IsChecked = false;
                 ApplyFilter();
                 Get<ScrollViewer>("AppScroll").ScrollToTop();
@@ -242,18 +273,6 @@ namespace Freshkit
                 foreach (AppItem a in apps) if (string.Equals(a.Category, c.Key, StringComparison.OrdinalIgnoreCase)) { of++; if (a.IsSelected) n++; }
                 c.Count = n + "/" + of;
             }
-        }
-
-        /// Fit the widest set of equal columns the catalog viewport can hold.
-        void FitCards(double width)
-        {
-            if (width <= 0) return;
-            const double gap = 12, min = 225;
-            // Each card carries a right margin of gap, so a row needs columns * (card + gap).
-            int columns = Math.Max(1, (int)Math.Floor(width / (min + gap)));
-            double card = Math.Floor(width / columns - gap - 1);
-            object current = Window.Resources["AppCardWidth"];
-            if (!(current is double) || Math.Abs((double)current - card) >= 1) Window.Resources["AppCardWidth"] = card;
         }
 
         void OpenAppsMenu(Button anchor)
@@ -369,7 +388,7 @@ namespace Freshkit
         void EditList()
         {
             bool custom;
-            var editor = new Window { Title = "Edit session list", Owner = Window, Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#13161C"), Foreground = Frozen("#E8EAED") };
+            var editor = new Window { Title = "Edit session list", Owner = Window, Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#24211E"), Foreground = Frozen("#F0EBE3") };
             var panel = new DockPanel { Margin = new Thickness(16) };
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);
@@ -378,7 +397,7 @@ namespace Freshkit
             footer.Children.Add(apply); footer.Children.Add(cancel);
             var note = Note("Changes last until Freshkit closes. Built-in backup profiles remain available unless explicitly disabled with NOCONFIG.");
             DockPanel.SetDock(note, Dock.Top); panel.Children.Add(note);
-            var text = new TextBox { Text = Engine.CurrentListText(out custom), AcceptsReturn = true, AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = Frozen("#0E1014"), Foreground = Frozen("#E8EAED"), Padding = new Thickness(10) };
+            var text = new TextBox { Text = Engine.CurrentListText(out custom), AcceptsReturn = true, AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = Frozen("#151412"), Foreground = Frozen("#F0EBE3"), Padding = new Thickness(10) };
             panel.Children.Add(text); editor.Content = panel;
             cancel.Click += delegate { editor.Close(); };
             apply.Click += delegate
