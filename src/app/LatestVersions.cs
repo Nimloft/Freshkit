@@ -26,20 +26,20 @@ namespace Freshkit
                 if (cache.TryGetValue(key, out existing) && DateTime.UtcNow < existing.ExpiresUtc) return existing.Result;
                 var lookup = new Lookup { ExpiresUtc = DateTime.MaxValue };
                 cache[key] = lookup;
-                lookup.Result = Task.Run(delegate
+                lookup.Result = Task.Run(async delegate
                 {
                     string version = "";
-                    if (slots.Wait(3000))
+                    if (await slots.WaitAsync(10000).ConfigureAwait(false))
                     {
                         try
                         {
-                            using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(16)))
+                            using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(23)))
                                 version = SearchIO.Run(deadline.Token, () => Sources.LatestPackageVersion(source, id));
                         }
                         catch (Exception) { }
                         finally { slots.Release(); }
                     }
-                    lock (cache) lookup.ExpiresUtc = DateTime.UtcNow.AddMinutes(string.IsNullOrEmpty(version) ? 1 : 10);
+                    lock (cache) lookup.ExpiresUtc = DateTime.UtcNow.AddSeconds(string.IsNullOrEmpty(version) ? 15 : 600);
                     return version ?? "";
                 });
                 return lookup.Result;

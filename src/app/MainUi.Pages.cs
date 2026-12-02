@@ -28,6 +28,8 @@ namespace Freshkit
         string runSignature = "";
         bool restoreRunning, updatesChecked;
         int settingsScanVersion;
+        bool settingsInventoryLoading;
+        string settingsInventoryError;
         readonly HashSet<string> skippedBackupProfiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void RefreshSettingsAvailability()
@@ -35,19 +37,34 @@ namespace Freshkit
             int version = ++settingsScanVersion;
             bool custom;
             List<BackupProfile> profiles;
-            try { profiles = BackupCatalog.Load(Engine.CurrentListText(out custom)); }
+            string list = Engine.CurrentListText(out custom);
+            try { profiles = BackupCatalog.Load(list); }
             catch (Exception ex) { Log("Couldn't check backup settings: " + ex.Message); return; }
+            settingsInventoryLoading = true;
+            settingsInventoryError = null;
+            RefreshSettingsFilter();
             new Thread(delegate ()
             {
-                var roots = BackupCatalog.Roots(); var processes = BackupCatalog.RunningProcesses();
-                var found = profiles.ToDictionary(p => p.Id, p => BackupCatalog.Discover(p, roots, processes), StringComparer.OrdinalIgnoreCase);
+                string error = null;
+                var found = new Dictionary<string, BackupAvailability>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    var installed = BackupCatalog.InstalledProfiles(list, profiles);
+                    var roots = BackupCatalog.Roots(); var processes = BackupCatalog.RunningProcesses();
+                    foreach (var profile in profiles)
+                        if (installed.Contains(profile.Id)) found[profile.Id] = BackupCatalog.Discover(profile, roots, processes);
+                }
+                catch (Exception ex) { error = ex.Message; }
                 Ui(delegate
                 {
                     if (version != settingsScanVersion) return;
+                    settingsInventoryLoading = false;
+                    settingsInventoryError = error;
                     foreach (ProfileItem row in settingsProfiles)
                     {
                         BackupAvailability value;
-                        if (found.TryGetValue(row.Id, out value)) { row.StatusText = value.Status; row.Detail = value.Detail; }
+                        row.IsInstalled = found.TryGetValue(row.Id, out value);
+                        if (row.IsInstalled) { row.StatusText = value.Status; row.Detail = value.Detail; }
                     }
                     RefreshSettingsFilter();
                 });
@@ -822,10 +839,11 @@ namespace Freshkit
         void InitSettings()
         {
             Get<ItemsControl>("ProfileList").ItemsSource = settingsProfiles;
+            RefreshSettingsFilter();
             Get<CheckBox>("SettingsAttentionOnly").Checked += delegate { RefreshSettingsFilter(); };
             Get<CheckBox>("SettingsAttentionOnly").Unchecked += delegate { RefreshSettingsFilter(); };
-            Click("BtnProfAll", delegate { foreach (ProfileItem p in settingsProfiles) p.IsSelected = true; });
-            Click("BtnProfNone", delegate { foreach (ProfileItem p in settingsProfiles) p.IsSelected = false; });
+            Click("BtnProfAll", delegate { foreach (ProfileItem p in settingsProfiles) if (p.IsInstalled) p.IsSelected = true; });
+            Click("BtnProfNone", delegate { foreach (ProfileItem p in settingsProfiles) if (p.IsInstalled) p.IsSelected = false; });
             Act("BtnSettingsList", delegate { RunRunner("Settings locations", "SettingsList", null, null, null); });
             Click("BtnRefreshSettings", delegate { RefreshSettingsAvailability(); });
             Act("BtnBackup", delegate { Backup(false); });
@@ -841,8 +859,16 @@ namespace Freshkit
         {
             var view = CollectionViewSource.GetDefaultView(settingsProfiles);
             bool attentionOnly = Get<CheckBox>("SettingsAttentionOnly").IsChecked == true;
-            view.Filter = attentionOnly ? (Predicate<object>)(item => ((ProfileItem)item).NeedsAttention) : null;
-            Get<TextBlock>("SettingsAttentionEmpty").Visibility = attentionOnly && view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+            view.Filter = item =>
+            {
+                var profile = (ProfileItem)item;
+                return profile.IsInstalled && (!attentionOnly || profile.NeedsAttention);
+            };
+            var empty = Get<TextBlock>("SettingsAttentionEmpty");
+            empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+            empty.Text = settingsInventoryLoading ? "Checking installed apps…" :
+                settingsInventoryError != null ? "Installed apps could not be checked. Select Refresh to try again." :
+                attentionOnly ? "No installed apps need attention." : "No installed apps with supported backup profiles were found.";
         }
 
         void ApplyBackupResult(object result)
@@ -860,9 +886,9 @@ namespace Freshkit
         string SelectedSettingsProfiles()
         {
             var ids = new List<string>();
-            foreach (ProfileItem p in settingsProfiles) if (p.IsSelected) ids.Add(p.Id);
-            if (ids.Count == 0) { Info("Nothing selected", "Pick at least one app to include."); return null; }
-            return ids.Count == settingsProfiles.Count ? "ALL" : string.Join(",", ids.ToArray());
+            foreach (ProfileItem p in settingsProfiles) if (p.IsInstalled && p.IsSelected) ids.Add(p.Id);
+            if (ids.Count == 0) { Info("Nothing selected", "Pick at least one installed app to include."); return null; }
+            return string.Join(",", ids.ToArray());
         }
 
         void Backup(bool preview)

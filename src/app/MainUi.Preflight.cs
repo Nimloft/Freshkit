@@ -109,7 +109,7 @@ namespace Freshkit
                 }
                 warnings++;
                 issues.Children.Add(new TextBlock { Text = check.Title + " · " + check.Status, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#FBBF24"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 4) });
-                issues.Children.Add(new TextBlock { Text = check.Detail, Foreground = Frozen("#BEB5A8"), TextWrapping = TextWrapping.Wrap });
+                issues.Children.Add(new TextBlock { Text = check.Detail, Foreground = Frozen("#BAC7DC"), TextWrapping = TextWrapping.Wrap });
                 if (check.Title == "Free space") Get<Button>("BtnReviewStorage").Visibility = Visibility.Visible;
             }
             summary.Text = warnings == 0 ? "Checks complete · no issues detected" : warnings + (warnings == 1 ? " check needs" : " checks need") + " attention. You can continue with these warnings.";

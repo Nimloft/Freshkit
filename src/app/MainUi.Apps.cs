@@ -183,11 +183,12 @@ namespace Freshkit
                 settingsProfiles.Add(new ProfileItem { Id = p.Id, Name = p.Name, Tooltip = string.Join("\n", paths.ToArray()),
                     SkippedLastBackup = skippedBackupProfiles != null && skippedBackupProfiles.Contains(p.Id) });
             }
-            RefreshSettingsAvailability();
+            if (Window.IsVisible && Get<FrameworkElement>("PageSettings").Visibility == Visibility.Visible) RefreshSettingsAvailability();
 
             savedProfiles = lf.Saved;
             dependencies = AppDependencies.Parse(Engine.CurrentListText(out external));
             BuildStarterBanner();
+            UpdateStarterBanner();
             applyingProfile = true;
             var box = Get<ComboBox>("ProfileBox");
             object previous = box.SelectedItem;
@@ -348,7 +349,6 @@ namespace Freshkit
             foreach (AppItem a in apps) if (a.IsSelected) { n++; if (a.Installed) detected++; }
             Get<TextBlock>("SelCount").Text = n + (n == 1 ? " app selected" : " apps selected") + (detected > 0 ? " · " + detected + " already installed" : "");
             UpdateRailCounts();
-            UpdateStarterBanner(n);
             int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count, removals = debloat == null ? 0 : debloat.SelectedApps().Count;
             var extra = new List<string>();
             if (tweaks > 0) extra.Add(tweaks + " Windows tweak" + (tweaks == 1 ? "" : "s"));
@@ -388,7 +388,7 @@ namespace Freshkit
         void EditList()
         {
             bool custom;
-            var editor = new Window { Title = "Edit session list", Owner = Window, Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#24211E"), Foreground = Frozen("#F0EBE3") };
+            var editor = new Window { Title = "Edit session list", Owner = Window, Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA") };
             var panel = new DockPanel { Margin = new Thickness(16) };
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);
@@ -397,7 +397,7 @@ namespace Freshkit
             footer.Children.Add(apply); footer.Children.Add(cancel);
             var note = Note("Changes last until Freshkit closes. Built-in backup profiles remain available unless explicitly disabled with NOCONFIG.");
             DockPanel.SetDock(note, Dock.Top); panel.Children.Add(note);
-            var text = new TextBox { Text = Engine.CurrentListText(out custom), AcceptsReturn = true, AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = Frozen("#151412"), Foreground = Frozen("#F0EBE3"), Padding = new Thickness(10) };
+            var text = new TextBox { Text = Engine.CurrentListText(out custom), AcceptsReturn = true, AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = Frozen("#101319"), Foreground = Frozen("#EEF2FA"), Padding = new Thickness(10) };
             panel.Children.Add(text); editor.Content = panel;
             cancel.Click += delegate { editor.Close(); };
             apply.Click += delegate

@@ -25,7 +25,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 if($Capture){try{[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)}catch{}}
-$valid=@('Home','Menu','Plan','List','Install','Bootstrap','Drivers','DriverPlan','Resume','CancelResume','Backup','Restore','Inspect','SettingsList','BackupPlan','RestorePlan','ScheduleBackup','UnscheduleBackup')
+$valid=@('Home','Menu','Plan','List','Install','Bootstrap','Drivers','DriverPlan','Resume','CancelResume','Backup','Restore','Inspect','SettingsList','SettingsInventory','BackupPlan','RestorePlan','ScheduleBackup','UnscheduleBackup')
 $match=@($valid|Where-Object {$_ -ieq $Action})
 if(-not $match.Count){throw ('Unknown action "'+$Action+'". Use one of: '+($valid -join ', ')+'.')}
 $action=$match[0]
@@ -153,9 +153,9 @@ try {
     $null=@(Get-SettingsProfiles $profilePath)
 
     function Invoke-EngineAction([string]$Selected){
-        $settings=($Selected -in @('Backup','Restore','Inspect','SettingsList','BackupPlan','RestorePlan','ScheduleBackup','UnscheduleBackup'))
+        $settings=($Selected -in @('Backup','Restore','Inspect','SettingsList','SettingsInventory','BackupPlan','RestorePlan','ScheduleBackup','UnscheduleBackup'))
         $scriptName='Start-Setup.ps1';$childAction=$Selected
-        if($settings){$scriptName='Settings.ps1';$childAction=$Selected -replace 'Plan$','';if($Selected -eq 'SettingsList'){$childAction='List'};if($Selected -eq 'ScheduleBackup'){$childAction='Schedule'};if($Selected -eq 'UnscheduleBackup'){$childAction='Unschedule'}}
+        if($settings){$scriptName='Settings.ps1';$childAction=$Selected -replace 'Plan$','' -replace '^Settings','';if($Selected -eq 'ScheduleBackup'){$childAction='Schedule'};if($Selected -eq 'UnscheduleBackup'){$childAction='Unschedule'}}
         $params=@{Action=$childAction}
         if($Selected -in @('Install','Menu','Plan','List')){if($selectedIds.Count){$params.Apps=$selectedIds}elseif($Selected -eq 'Install'){$params.All=$true}}
         if($Selected -in @('Resume','CancelResume') -and $RunId){$params.RunId=$RunId}

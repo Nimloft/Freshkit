@@ -40,6 +40,8 @@ namespace Freshkit
             });
             Act("BtnDailyBackupOn", delegate
             {
+                string profiles = SelectedSettingsProfiles();
+                if (profiles == null) return;
                 var box = Get<TextBox>("DailyBackupFolder");
                 string folder = box.Text.Trim().Trim('"');
                 if (folder.Length == 0 || !Directory.Exists(folder))
@@ -48,9 +50,6 @@ namespace Freshkit
                     if (folder == null) return;
                     box.Text = folder;
                 }
-                var ids = new List<string>();
-                foreach (ProfileItem p in settingsProfiles) if (p.IsSelected) ids.Add(p.Id);
-                string profiles = ids.Count == 0 || ids.Count == settingsProfiles.Count ? "ALL" : string.Join(",", ids.ToArray());
                 string at = (string)time.SelectedItem, count = Convert.ToString(((ComboBoxItem)keep.SelectedItem).Tag);
                 RunRunner("Turning on daily settings backup", "ScheduleBackup", Vals("ArchivePath", folder, "Profiles", profiles, "Time", at, "Keep", count), null, delegate { RefreshDailyBackup(); });
             });
@@ -61,7 +60,7 @@ namespace Freshkit
         Window ReinstallReviewWindow(string title, out DockPanel panel)
         {
             var window = new Window { Title = title, Owner = Window, Width = 760, Height = 640, MinWidth = 540, MinHeight = 360,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#24211E"), Foreground = Frozen("#F0EBE3"), FontFamily = Window.FontFamily };
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA"), FontFamily = Window.FontFamily };
             panel = new DockPanel { Margin = new Thickness(24) };
             window.Content = panel;
             return window;
@@ -138,7 +137,7 @@ namespace Freshkit
                                 {
                                     var details = new TextBlock { Text = string.Join("\n", item.Grouped.ToArray()), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 4) };
                                     row.Children.Add(new Expander { Header = "Grouped entries (" + item.Grouped.Count + ")", Content = details,
-                                        Foreground = Frozen("#BEB5A8"), Margin = new Thickness(47, -4, 0, 6) });
+                                        Foreground = Frozen("#BAC7DC"), Margin = new Thickness(47, -4, 0, 6) });
                                 }
                                 rows.Children.Add(row); picks.Add(new KeyValuePair<CheckBox, CaptureChoice>(check, item));
                             }

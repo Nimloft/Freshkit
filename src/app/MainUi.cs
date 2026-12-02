@@ -52,7 +52,7 @@ namespace Freshkit
         Action dialogOk;
         DispatcherTimer timer;
 
-        static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#FFD292"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
+        static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#ADC3FF"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
         static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Theme.Map(hex))); b.Freeze(); return b; }
 
         static MainUi()
@@ -145,7 +145,7 @@ namespace Freshkit
             if (page == "PageTweaks" && !tweaksScanned) RefreshTweakState();
             if (page == "PageTweaks" && oemApps != null) RefreshOemApps();
             if (page == "PageUpdates") RefreshSchedule();
-            if (page == "PageSettings") RefreshSettingsAvailability();
+            if (page == "PageSettings" && Window.IsVisible) RefreshSettingsAvailability();
         }
 
         void Navigate(string nav) { Get<RadioButton>(nav).IsChecked = true; }

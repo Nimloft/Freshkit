@@ -129,7 +129,7 @@ namespace Freshkit
         // Construction alone is read-only. Loaded and explicit Recheck start background inventory.
         Window BuildAuditWindow(AuditTarget target, AuditReport initial, string title, bool postSetup)
         {
-            var window = new Window { Title = title, Width = 920, Height = 700, MinWidth = 620, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#24211E"), Foreground = Frozen("#F0EBE3"), FontSize = 13, FontFamily = Window.FontFamily };
+            var window = new Window { Title = title, Width = 920, Height = 700, MinWidth = 620, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero) window.Owner = Window;
             var dock = new DockPanel { Margin = new Thickness(24) }; window.Content = dock;
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
@@ -140,8 +140,8 @@ namespace Freshkit
             var close = new Button { Name = "AuditClose", Content = "Close", Style = StyleOf("Primary"), IsCancel = true, Padding = new Thickness(16, 8, 16, 8) }; footer.Children.Add(close); close.Click += delegate { window.Close(); };
             var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); dock.Children.Add(header);
             header.Children.Add(new TextBlock { Text = title, FontSize = 25, FontWeight = FontWeights.SemiBold });
-            header.Children.Add(new TextBlock { Text = postSetup ? "Read-only checks against this setup's original selections. Installer results remain separate; verification never starts repairs." : "Compare desired setup against this PC. This does not apply the recipe, change selections or start installation.", Foreground = Frozen("#BEB5A8"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6) });
-            header.Children.Add(new TextBlock { Text = "App detection confirms local registration, not successful launch, latest release or installer options. Unknown means the evidence is incomplete.", Foreground = Frozen("#BEB5A8"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 0, 0, 12) });
+            header.Children.Add(new TextBlock { Text = postSetup ? "Read-only checks against this setup's original selections. Installer results remain separate; verification never starts repairs." : "Compare desired setup against this PC. This does not apply the recipe, change selections or start installation.", Foreground = Frozen("#BAC7DC"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6) });
+            header.Children.Add(new TextBlock { Text = "App detection confirms local registration, not successful launch, latest release or installer options. Unknown means the evidence is incomplete.", Foreground = Frozen("#BAC7DC"), TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 0, 0, 12) });
             var status = new TextBlock { Name = "AuditSummary", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) }; header.Children.Add(status);
             var issuesOnly = new CheckBox { Name = "AuditIssuesOnly", Content = "Only show items needing attention or confirmation", IsChecked = true, Style = StyleOf("Switch"), Margin = new Thickness(0, 0, 0, 12) }; header.Children.Add(issuesOnly);
             var rows = new StackPanel { Name = "AuditRows" }; dock.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
@@ -161,16 +161,16 @@ namespace Freshkit
                 {
                     if (issuesOnly.IsChecked == true && !row.Issue) continue;
                     var panel = new StackPanel();
-                    panel.Children.Add(new TextBlock { Text = row.Name + " · " + row.Status, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = row.Status == "Verified" ? Frozen("#34D399") : row.Status == "Unknown" ? Frozen("#BEB5A8") : Frozen("#FBBF24") });
-                    panel.Children.Add(new TextBlock { Text = row.Category + " · " + row.Detail, TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BEB5A8"), Margin = new Thickness(0, 6, 0, 0) });
+                    panel.Children.Add(new TextBlock { Text = row.Name + " · " + row.Status, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = row.Status == "Verified" ? Frozen("#34D399") : row.Status == "Unknown" ? Frozen("#BAC7DC") : Frozen("#FBBF24") });
+                    panel.Children.Add(new TextBlock { Text = row.Category + " · " + row.Detail, TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BAC7DC"), Margin = new Thickness(0, 6, 0, 0) });
                     if (postSetup && row.Issue)
                     {
                         panel.Children.Add(new TextBlock { Text = row.NextStep, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
                         AddChecklistAction(panel, row, window);
                     }
-                    rows.Children.Add(new Border { Tag = row, Child = panel, Background = Frozen("#201D1A"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10) });
+                    rows.Children.Add(new Border { Tag = row, Child = panel, Background = Frozen("#151A23"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10) });
                 }
-                if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = shown.Rows.Count == 0 ? "This selection has no comparable app, Windows or backup settings." : "No items need attention. Clear the filter to see all verified checks.", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BEB5A8") });
+                if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = shown.Rows.Count == 0 ? "This selection has no comparable app, Windows or backup settings." : "No items need attention. Clear the filter to see all verified checks.", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BAC7DC") });
             };
             Action scan = delegate
             {

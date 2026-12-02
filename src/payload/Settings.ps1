@@ -1,13 +1,18 @@
 #requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess=$true)]
 param(
-    [ValidateSet('Backup','Restore','Inspect','List','Auto','Schedule','Unschedule')][string]$Action='List',
+    [ValidateSet('Backup','Restore','Inspect','List','Inventory','Auto','Schedule','Unschedule')][string]$Action='List',
     [string]$ArchivePath='',[string[]]$Apps=@(),[switch]$All,[switch]$AllowVersionMismatch,
     [string]$Time='03:00',[int]$Keep=7,[string]$TaskName='Freshkit daily settings backup',[string]$BackupResult=''
 )
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'Settings.Core.psm1') -Force -DisableNameChecking
 $profiles=@(Get-SettingsProfiles (Join-Path $PSScriptRoot 'Settings.Profiles.json'))
+if($Action -eq 'Inventory'){
+    $state=Get-SettingsInstalledState $profiles
+    @{Installed=@($profiles|Where-Object {$state[$_.id].Installed}|ForEach-Object {$_.id})}|ConvertTo-Json -Compress
+    exit 0
+}
 # Daily backups: a scheduled task runs a copy of this engine (and the session's backup profiles) as the signed-in user,
 # so it keeps working without Freshkit.exe or its USB stick.
 $scheduledCopy=Join-Path $env:LOCALAPPDATA 'Freshkit\ScheduledBackup'

@@ -41,11 +41,12 @@ namespace Freshkit
         {
             { "2DD4BF", "0B7A6E" }, { "5EEAD4", "0D766B" }, { "2A8F84", "096A60" }, { "26786F", "5FB8AE" },
             { "042F2A", "FFFFFF" }, { "0B0D10", "FFFFFF" },
-            { "151412", "F5F1E9" }, { "24211E", "EFE9DF" }, { "201D1A", "FFFCF6" },
-            { "1C1A18", "F2EDE5" }, { "302A24", "F0E7D9" }, { "38322D", "DCD1C2" },
-            { "F0EBE3", "2B241F" }, { "BEB5A8", "5D5147" }, { "A8A091", "685E53" },
-            { "FFD292", "844726" }, { "FFE2B6", "70391C" }, { "392919", "FFFFFF" },
-            { "2D251E", "F3E6D5" }, { "2F281E", "F6E7D2" },
+            { "101319", "F3F6FC" }, { "171D27", "EAF0FA" }, { "151A23", "FFFFFF" },
+            { "131925", "F0F4FB" }, { "222B3B", "E5ECF9" }, { "2B3445", "D7E1F0" },
+            { "EEF2FA", "18233A" }, { "BAC7DC", "41516A" }, { "93A2BB", "536580" },
+            { "ADC3FF", "244BAA" }, { "C6D6FF", "1C3E94" }, { "182644", "FFFFFF" },
+            { "1C2943", "E6EEFF" }, { "243451", "E7EEFF" },
+            { "6B7B98", "607493" }, { "49566F", "A9B8D0" }, { "7987A4", "879BB9" },
         };
 
         /// Maps a #RRGGBB or #AARRGGBB colour for the current theme (unchanged in dark).

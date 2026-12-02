@@ -114,6 +114,7 @@ namespace Freshkit
         public string Id { get; set; }
         public string Name { get; set; }
         public string Tooltip { get; set; }
+        public bool IsInstalled { get; set; }
         public string StatusText { get { return status; } set { status = value; Raise("StatusText"); Raise("DisplayStatus"); Raise("DisplayDetail"); Raise("NeedsAttention"); } }
         public string Detail { get { return detail; } set { detail = value; Raise("Detail"); Raise("DisplayDetail"); } }
         public bool SkippedLastBackup { get { return skippedLastBackup; } set { skippedLastBackup = value; Raise("DisplayStatus"); Raise("DisplayDetail"); Raise("NeedsAttention"); } }

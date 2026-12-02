@@ -175,7 +175,7 @@ namespace Freshkit
 
         /// Latest release from github.com's own pages (the /releases/latest redirect and the expanded_assets list).
         /// Unlike api.github.com, these don't count against the 60-requests-an-hour limit per network. Cached per session.
-        internal static GitHubRelease GitHubLatest(string repo, bool refresh = false)
+        internal static GitHubRelease GitHubLatest(string repo, bool refresh = false, bool includeAssets = true)
         {
             if (!Data.IsGitHubRepo(repo)) return null;
             lock (gitHubReleases) { GitHubRelease cached; if (!refresh && gitHubReleases.TryGetValue(repo, out cached) && DateTime.UtcNow - cached.FetchedUtc < TimeSpan.FromMinutes(5)) return cached; }
@@ -190,6 +190,7 @@ namespace Freshkit
             if (tag.Success)
             {
                 release = new GitHubRelease { Tag = Uri.UnescapeDataString(tag.Groups["tag"].Value) };
+                if (!includeAssets) return release;
                 string html = HttpText("https://github.com/" + repo + "/releases/expanded_assets/" + Uri.EscapeDataString(release.Tag), null);
                 string prefix = "/" + repo + "/releases/download/";
                 foreach (Match link in Regex.Matches(html, "href=\"(?<href>/[^\"]+/releases/download/[^\"]+)\""))
@@ -267,11 +268,11 @@ namespace Freshkit
             catch (Exception) { return "US"; }
         }
 
-        static string HttpText(string url, string postJson)
+        static string HttpText(string url, string postJson, int timeoutMs = 20000)
         {
             Data.EnsureModernTls();
             var request = (HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent = "Freshkit/3.0"; request.Timeout = 20000;
+            request.UserAgent = "Freshkit/3.0"; request.Timeout = timeoutMs; request.ReadWriteTimeout = timeoutMs;
             using (SearchIO.AbortOnCancel(request))
             {
             if (postJson != null)
@@ -286,12 +287,12 @@ namespace Freshkit
         }
 
         /// Store details from the display catalog: title, publisher, description, newest package version and logo.
-        internal static List<SearchResult> StoreDetails(IList<string> ids)
+        internal static List<SearchResult> StoreDetails(IList<string> ids, int timeoutMs = 20000)
         {
             var list = new List<SearchResult>();
             if (ids.Count == 0) return list;
             string json = HttpText("https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=" + Uri.EscapeDataString(string.Join(",", ids.ToArray())) +
-                "&market=" + StoreMarket() + "&languages=en-US,neutral", null);
+                "&market=" + StoreMarket() + "&languages=en-US,neutral", null, timeoutMs);
             var products = J.Get(Engine.Json.DeserializeObject(json), "Products") as object[];
             if (products == null) return list;
             foreach (object product in products)
@@ -641,18 +642,57 @@ namespace Freshkit
         {
             if (source == "github")
             {
-                var release = GitHubLatest(id);
+                var release = GitHubLatest(id, includeAssets: false);
                 return release == null ? "" : CleanVersion(release.Tag);
             }
             if (source == "winget" && Data.IsStoreId(id))
             {
-                var product = StoreDetails(new[] { id }).Find(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
-                return product == null ? "" : CleanVersion(product.Version);
+                return FirstVersion(
+                    delegate
+                    {
+                        var product = StoreDetails(new[] { id }, 6500).Find(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+                        return product == null ? "" : CleanVersion(product.Version);
+                    },
+                    delegate
+                    {
+                        string args = "show --id \"" + id + "\" --exact --source msstore --accept-source-agreements --disable-interactivity";
+                        return FirstVersion(() => ReadWingetVersion(Winget(args, 7500)),
+                            () => ReadWingetVersionTable(Winget(args + " --versions", 6500)));
+                    });
             }
-            if (source == "winget") return ReadWingetVersion(WingetIconDetails(id));
+            if (source == "winget")
+            {
+                if (!Regex.IsMatch(id ?? "", @"\A[A-Za-z0-9][A-Za-z0-9.+_-]*\z")) return "";
+                string args = "show --id \"" + id + "\" --exact" + WingetCommon;
+                return FirstVersion(() => ReadWingetVersion(Winget(args, 9000)),
+                    () => ReadWingetVersionTable(Winget(args + " --versions", 8000)));
+            }
             if (source != "choco" || !Regex.IsMatch(id ?? "", @"\A[A-Za-z0-9][A-Za-z0-9.-]*\z")) return "";
-            string filter = Uri.EscapeDataString("tolower(Id) eq '" + id.ToLowerInvariant() + "' and IsLatestVersion eq true and IsPrerelease eq false");
-            return ReadChocolateyVersion(HttpText("https://community.chocolatey.org/api/v2/Packages()?$filter=" + filter + "&$select=Id,Version", null), id);
+            string filter = Uri.EscapeDataString("tolower(Id) eq '" + id.ToLowerInvariant() + "' and IsLatestVersion");
+            return FirstVersion(
+                () => ReadChocolateyVersion(HttpText("https://community.chocolatey.org/api/v2/Packages()?$filter=" + filter, null, 4500), id),
+                () => ReadChocolateyGalleryVersion(HttpText("https://community.chocolatey.org/packages/" + Uri.EscapeDataString(id), null, 6500), id),
+                () => GetChocolateyCliVersion(id));
+        }
+
+        internal static string FirstVersion(params Func<string>[] lookups)
+        {
+            foreach (var lookup in lookups)
+            {
+                SearchIO.Token.ThrowIfCancellationRequested();
+                try
+                {
+                    string value = lookup();
+                    if (!string.IsNullOrWhiteSpace(value)) return value;
+                }
+                catch (WebException) { }
+                catch (XmlException) { }
+                catch (IOException) { }
+                catch (InvalidOperationException) { }
+                catch (TimeoutException) { }
+                catch (ArgumentException) { }
+            }
+            return "";
         }
 
         internal static string ReadWingetVersion(string output)
@@ -667,11 +707,45 @@ namespace Freshkit
             using (var input = new StringReader(xml))
             using (var reader = XmlReader.Create(input, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
                 doc.Load(reader);
-            foreach (XmlNode entry in doc.GetElementsByTagName("entry"))
-                foreach (XmlNode element in entry.ChildNodes)
-                    if (element.LocalName == "properties" && string.Equals(Child(element, "Id"), id, StringComparison.OrdinalIgnoreCase))
-                        return CleanVersion(Child(element, "Version"));
+            foreach (XmlNode entry in doc.SelectNodes("//*[local-name()='entry']"))
+            {
+                var fields = entry.SelectSingleNode(".//*[local-name()='properties']");
+                if (fields == null) continue;
+                string package = Child(fields, "Id");
+                if (package.Length == 0) package = Child(entry, "title");
+                if (string.Equals(package, id, StringComparison.OrdinalIgnoreCase)) return CleanVersion(Child(fields, "Version"));
+            }
             return "";
+        }
+
+        internal static string ReadChocolateyGalleryVersion(string html, string id)
+        {
+            var title = Regex.Match(html, @"<title\b[^>]*>(?<title>[^<]+)</title>", RegexOptions.IgnoreCase);
+            if (!title.Success) return "";
+            var suffix = Regex.Match(WebUtility.HtmlDecode(title.Groups["title"].Value).Trim(), @"\s+(?<version>\d[\w.+-]*)\s*$");
+            if (!suffix.Success) return "";
+            string version = suffix.Groups["version"].Value;
+            string download = "/api/v2/package/" + id + "/" + version;
+            return Regex.IsMatch(html, Regex.Escape(download) + @"(?=[""'\s<])", RegexOptions.IgnoreCase) ? CleanVersion(version) : "";
+        }
+
+        static string GetChocolateyCliVersion(string id)
+        {
+            string output;
+            if (!File.Exists(Engine.ChocoExe) || Proc.Capture(Engine.ChocoExe,
+                "search " + id + " --exact --limit-output --source=https://community.chocolatey.org/api/v2/", out output, 8000, SearchIO.Token) != 0) return "";
+            foreach (string line in output.Split('\n'))
+            {
+                string[] fields = line.Trim().Split('|');
+                if (fields.Length == 2 && string.Equals(fields[0], id, StringComparison.OrdinalIgnoreCase)) return CleanVersion(fields[1]);
+            }
+            return "";
+        }
+
+        internal static string ReadWingetVersionTable(string output)
+        {
+            var result = Regex.Match(output ?? "", @"(?m)^-{3,}[ \t]*\r?\n[ \t]*(?<version>\d[^\s]*)[ \t]*\r?$");
+            return result.Success ? CleanVersion(result.Groups["version"].Value) : "";
         }
 
         static string CleanVersion(string value)

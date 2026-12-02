@@ -18,7 +18,7 @@ namespace Freshkit
 
         void InitExtras()
         {
-            Click("BtnStarterDismiss", delegate { starterDismissed = true; UpdateCount(); });
+            Click("BtnStarterDismiss", delegate { starterDismissed = true; UpdateStarterBanner(); });
             Click("BtnReviewSizes", delegate { CheckDownloadSizes(); });
             Click("BtnSaveReport", delegate { SaveSetupReport(); });
         }
@@ -40,7 +40,7 @@ namespace Freshkit
             catch (Exception ex) { Info("Couldn't save the report", ex.Message); }
         }
 
-        // ---------------------------------------------------------------- starter profiles while nothing is ticked
+        // ---------------------------------------------------------------- starter profiles
         void BuildStarterBanner()
         {
             var panel = Get<WrapPanel>("StarterButtons");
@@ -62,9 +62,9 @@ namespace Freshkit
             if (index > 0) box.SelectedIndex = index;
         }
 
-        void UpdateStarterBanner(int selected)
+        void UpdateStarterBanner()
         {
-            bool show = selected == 0 && !starterDismissed && Get<WrapPanel>("StarterButtons").Children.Count > 0;
+            bool show = !starterDismissed && Get<WrapPanel>("StarterButtons").Children.Count > 0;
             Get<Border>("StarterBanner").Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         }
 

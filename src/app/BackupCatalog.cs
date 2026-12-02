@@ -10,7 +10,7 @@ namespace Freshkit
     internal sealed class BackupRule { public string Root, Path; }
     internal sealed class BackupProfile
     {
-        public string Id, Name;
+        public string Id, Name, GitHubRepo;
         public List<BackupRule> Rules = new List<BackupRule>();
         public List<string> Processes = new List<string>(), Exclude = new List<string>();
     }
@@ -34,6 +34,9 @@ namespace Freshkit
             foreach (object p in J.A(Engine.Json.DeserializeObject(Engine.ReadResourceText("payload/Settings.Profiles.json")), "profiles"))
             {
                 var item = new BackupProfile { Id = J.S(p, "id"), Name = J.S(p, "name") };
+                // These built-in profiles are tied to repositories whose names are shared by unrelated apps.
+                if (item.Id == "afterclip") item.GitHubRepo = "minimalhandle/Afterclip";
+                if (item.Id == "sleekmeeter") item.GitHubRepo = "minimalhandle/Sleekmeeter";
                 foreach (object r in J.A(p, "rules")) item.Rules.Add(new BackupRule { Root = J.S(r, "root"), Path = J.S(r, "path") });
                 foreach (object s in J.A(p, "processes")) item.Processes.Add(Convert.ToString(s));
                 foreach (object s in J.A(p, "exclude")) item.Exclude.Add(Convert.ToString(s));
@@ -71,6 +74,41 @@ namespace Freshkit
                     }
             }
             return profiles;
+        }
+
+        internal static HashSet<string> InstalledProfiles(string list, List<BackupProfile> profiles)
+        {
+            string work = null, engine = null;
+            try
+            {
+                work = Engine.ExtractWork(); engine = Engine.ExtractEngine();
+                File.WriteAllText(Path.Combine(work, "lists.txt"), list, new System.Text.UTF8Encoding(false));
+                string output;
+                int code = Proc.Capture(Engine.PowerShellPath, Engine.RunnerArguments(work, engine, "SettingsInventory", null, null, true), out output, 15000);
+                if (code != 0) throw new IOException("Installed settings profiles could not be checked.");
+                var result = ReadInstalledProfiles(Engine.Json.DeserializeObject(output.Trim()));
+                if (profiles.Exists(p => !string.IsNullOrEmpty(p.GitHubRepo)))
+                {
+                    var snapshot = InstalledSnapshot.Capture();
+                    foreach (var profile in profiles)
+                    {
+                        if (string.IsNullOrEmpty(profile.GitHubRepo)) continue;
+                        if (snapshot.Resolve("github", profile.GitHubRepo, profile.Name).Confirmed) result.Add(profile.Id);
+                        else result.Remove(profile.Id);
+                    }
+                }
+                return result;
+            }
+            finally { Engine.Cleanup(work); Engine.Cleanup(engine); }
+        }
+
+        internal static HashSet<string> ReadInstalledProfiles(object inventory)
+        {
+            var ids = J.Get(inventory, "Installed") as object[];
+            if (ids == null) throw new InvalidDataException("Invalid settings inventory.");
+            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (object id in ids) if (id is string) result.Add((string)id);
+            return result;
         }
 
         public static Dictionary<string, string> Roots()

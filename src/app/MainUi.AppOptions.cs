@@ -24,7 +24,7 @@ namespace Freshkit
             bool updating = false, open = false;
             string versionRequestId = null;
             var versions = AppOptions.Versions(item.Source, originalId);
-            var editor = new Window { Title = "Installation options · " + item.Name, Width = 720, Height = 690, MinWidth = 540, MinHeight = 500, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#151412"), Foreground = Frozen("#F0EBE3"), FontSize = 13, FontFamily = Window.FontFamily };
+            var editor = new Window { Title = "Installation options · " + item.Name, Width = 720, Height = 690, MinWidth = 540, MinHeight = 500, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#101319"), Foreground = Frozen("#EEF2FA"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window != null && (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero)) editor.Owner = Window;
             editor.Resources.MergedDictionaries.Add(Window.Resources);
             var dock = new DockPanel { Margin = new Thickness(22) };
@@ -35,15 +35,16 @@ namespace Freshkit
             var save = new Button { Content = "Save for this session", Style = StyleOf("Primary"), Name = "SaveAppOptions", Padding = new Thickness(18, 8, 18, 8), IsDefault = true }; footer.Children.Add(save);
             var panel = new StackPanel(); dock.Children.Add(new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0) });
             var identity = new StackPanel();
-            var heading = new TextBlock { Name = "AppOptionsHeading", FontFamily = new FontFamily("Georgia, Segoe UI"), FontSize = 29, TextWrapping = TextWrapping.Wrap };
+            var heading = new TextBlock { Name = "AppOptionsHeading", FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
+                FontSize = 26, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
             identity.Children.Add(heading);
-            var packageIdentity = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BEB5A8") };
+            var packageIdentity = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BAC7DC") };
             identity.Children.Add(packageIdentity);
             var latest = new TextBlock { Name = "LatestAppVersion", Text = "Latest version", Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#FFD292") };
+                TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#ADC3FF") };
             identity.Children.Add(latest);
             panel.Children.Add(new Border { Child = identity, Padding = new Thickness(18), Margin = new Thickness(0, 0, 0, 19),
-                Background = Frozen("#24211E"), BorderBrush = Frozen("#38322D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7) });
+                Background = Frozen("#171D27"), BorderBrush = Frozen("#2B3445"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7) });
             Action refreshLatest = delegate
             {
                 var variant = versions.Find(v => string.Equals(v.PackageId, targetId, StringComparison.OrdinalIgnoreCase));
@@ -119,7 +120,7 @@ namespace Freshkit
             var defaults = new Button { Name = "ResetAppDefaults", Content = "Reset defaults", Style = StyleOf("Ghost"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 10, 0, 0) };
             panel.Children.Add(defaults);
             panel.Children.Add(new TextBlock { Text = "Will be saved", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 6) });
-            var preview = new TextBlock { Name = "AppOptionsPreview", TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), Padding = new Thickness(10), Background = Frozen("#201D1A") }; panel.Children.Add(preview);
+            var preview = new TextBlock { Name = "AppOptionsPreview", TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), Padding = new Thickness(10), Background = Frozen("#151A23") }; panel.Children.Add(preview);
             panel.Children.Add(new TextBlock { Text = "Session only. Saved choices appear in setup review, exported recipes and job snapshots.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
             var validation = new TextBlock { Name = "AppArgumentsValidation", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#FBBF24"), Margin = new Thickness(0, 10, 0, 0) }; panel.Children.Add(validation);
             Action refresh = delegate

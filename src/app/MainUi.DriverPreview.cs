@@ -58,7 +58,7 @@ namespace Freshkit
         // A visible modal starts its scan on Loaded; closed windows ignore updates.
         Window BuildDriverPreviewWindow(Action onContinue = null)
         {
-            var preview = new Window { Title = "Driver preview", Width = 920, Height = 700, MinWidth = 620, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#24211E"), Foreground = Frozen("#F0EBE3"), FontSize = 13, FontFamily = Window.FontFamily };
+            var preview = new Window { Title = "Driver preview", Width = 920, Height = 700, MinWidth = 620, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero) preview.Owner = Window;
             var dock = new DockPanel { Margin = new Thickness(24) }; preview.Content = dock;
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
@@ -74,7 +74,7 @@ namespace Freshkit
             }
             var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top); dock.Children.Add(header);
             header.Children.Add(new TextBlock { Text = "Driver preview", FontSize = 25, FontWeight = FontWeights.SemiBold });
-            header.Children.Add(new TextBlock { Text = "Read-only scan of this PC. Installed Windows driver versions and available Chocolatey package versions use different numbering; these values do not establish whether a driver is up to date.", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BEB5A8"), Margin = new Thickness(0, 8, 0, 12) });
+            header.Children.Add(new TextBlock { Text = "Read-only scan of this PC. Installed Windows driver versions and available Chocolatey package versions use different numbering; these values do not establish whether a driver is up to date.", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BAC7DC"), Margin = new Thickness(0, 8, 0, 12) });
             var status = new TextBlock { Name = "DriverPreviewStatus", Text = DriverPreviewSummary, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) }; header.Children.Add(status);
             var cards = new StackPanel(); dock.Children.Add(new ScrollViewer { Content = cards, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             preview.Closed += delegate { closed = true; };
@@ -95,25 +95,25 @@ namespace Freshkit
                     panel.Children.Add(new TextBlock { Text = group.Title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                     panel.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(row.PackageId) ? "No reviewed automatic installer" : "Available package version: " + row.AvailablePackageVersion + " · " + row.PackageId, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 8) });
                     panel.Children.Add(new TextBlock { Text = group.Guidance, TextWrapping = TextWrapping.Wrap });
-                    panel.Children.Add(new TextBlock { Text = row.MetadataDetail, TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BEB5A8"), Margin = new Thickness(0, 6, 0, 0) });
+                    panel.Children.Add(new TextBlock { Text = row.MetadataDetail, TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BAC7DC"), Margin = new Thickness(0, 6, 0, 0) });
                     var devices = new StackPanel();
                     foreach (DriverPreviewRow device in group.Devices)
                     {
                         var detail = new StackPanel { Margin = new Thickness(4, 10, 0, 4) };
                         detail.Children.Add(new TextBlock { Text = device.Hardware + " · " + device.Kind, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
                         detail.Children.Add(new TextBlock { Text = "Installed Windows driver: " + device.InstalledDriverVersion, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-                        detail.Children.Add(new TextBlock { Text = device.DeviceId, TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Frozen("#BEB5A8"), Margin = new Thickness(0, 4, 0, 0) });
+                        detail.Children.Add(new TextBlock { Text = device.DeviceId, TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = Frozen("#BAC7DC"), Margin = new Thickness(0, 4, 0, 0) });
                         devices.Children.Add(detail);
                     }
-                    panel.Children.Add(new Expander { Name = "DriverDevices", Header = (string.IsNullOrEmpty(row.PackageId) ? "Device details" : "Devices covered by this proposal") + " · " + group.Devices.Count, Content = devices, Style = StyleOf("ReviewExpander"), Foreground = Frozen("#BEB5A8"), Margin = new Thickness(0, 12, 0, 0) });
+                    panel.Children.Add(new Expander { Name = "DriverDevices", Header = (string.IsNullOrEmpty(row.PackageId) ? "Device details" : "Devices covered by this proposal") + " · " + group.Devices.Count, Content = devices, Style = StyleOf("ReviewExpander"), Foreground = Frozen("#BAC7DC"), Margin = new Thickness(0, 12, 0, 0) });
                     if (row.SupportUri != null)
                     {
                         Uri target = row.SupportUri;
-                        var link = new Hyperlink(new Run("Manufacturer / driver support")) { NavigateUri = target, Foreground = Frozen("#FFD292") };
+                        var link = new Hyperlink(new Run("Manufacturer / driver support")) { NavigateUri = target, Foreground = Frozen("#ADC3FF") };
                         link.RequestNavigate += delegate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; try { Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true }); } catch (Exception ex) { Info("Support link unavailable", ex.Message); } };
                         var text = new TextBlock { Margin = new Thickness(0, 10, 0, 0) }; text.Inlines.Add(link); panel.Children.Add(text);
                     }
-                    cards.Children.Add(new Border { Child = panel, Background = Frozen("#201D1A"), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12) });
+                    cards.Children.Add(new Border { Child = panel, Background = Frozen("#151A23"), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12) });
                 }
             };
             Action scan = delegate { RefreshDriverPreview(render); render(); };

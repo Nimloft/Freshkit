@@ -193,8 +193,17 @@ namespace Freshkit
                 Check(starter > 0 && !box.Items.Contains("List defaults") && ui.Window.FindName("BtnDefaults") == null, "Starter profiles are offered in the profile picker and there is no list-defaults selection");
                 var tweaksBefore = Field<object>(ui, "debloat") == null ? 0 : ((System.Collections.ICollection)Field<object>(ui, "debloat").GetType().GetMethod("SelectedFeatures").Invoke(Field<object>(ui, "debloat"), null)).Count;
                 Check(Get<Border>(ui, "StarterBanner").Visibility == Visibility.Visible && Get<WrapPanel>(ui, "StarterButtons").Children.Count == 4, "With nothing ticked, the Apps page offers the four starter profiles");
+                var appSurface = (FrameworkElement)ui.Window.Content;
+                appSurface.Measure(new Size(1264, 801)); appSurface.Arrange(new Rect(0, 0, 1264, 801)); appSurface.UpdateLayout();
+                var groupsView = Get<ItemsControl>(ui, "GroupList");
+                var beforeSelection = groupsView.TranslatePoint(new Point(), appSurface);
+                all[0].IsSelected = true;
+                appSurface.UpdateLayout();
+                Check(groupsView.TranslatePoint(new Point(), appSurface).Y == beforeSelection.Y &&
+                    Get<Border>(ui, "StarterBanner").Visibility == Visibility.Visible, "Selecting an app leaves the catalog rows in place");
+                all[0].IsSelected = false;
                 box.SelectedIndex = starter;
-                Check(Get<Border>(ui, "StarterBanner").Visibility == Visibility.Collapsed, "The starter banner hides once apps are ticked");
+                Check(Get<Border>(ui, "StarterBanner").Visibility == Visibility.Visible, "Starter profiles stay visible after applying a profile");
                 var tweaksAfter = Field<object>(ui, "debloat") == null ? 0 : ((System.Collections.ICollection)Field<object>(ui, "debloat").GetType().GetMethod("SelectedFeatures").Invoke(Field<object>(ui, "debloat"), null)).Count;
                 Check(all.Find(a => a.Id == "SumatraPDF.SumatraPDF").IsSelected && !all.Find(a => a.Id == "Valve.Steam").IsSelected && tweaksBefore == tweaksAfter, "Starter profile selects its apps and leaves Windows tweaks unchanged");
                 var plugin = all.Find(a => a.Id == "OpenRGB.OpenRGBEffectsPlugin"); plugin.IsSelected = true;
@@ -308,6 +317,13 @@ namespace Freshkit
                     Sources.ReadWingetVersion("Version: Unknown") == "", "winget package release parsing uses the explicit version field and preserves unavailable status");
                 string feed = "<feed><entry><properties><Id>Different.App</Id><Version>99.0</Version></properties></entry><entry><properties><Id>Fixture.App</Id><Version>2.1.0</Version></properties></entry></feed>";
                 Check(Sources.ReadChocolateyVersion(feed, "fixture.app") == "2.1.0" && Sources.ReadChocolateyVersion(feed, "unmatched") == "", "Chocolatey release metadata must match the exact requested package");
+                const string atom = "<a:feed xmlns:a='urn:atom' xmlns:m='urn:metadata' xmlns:d='urn:data'><a:entry><a:title>spotify</a:title><a:content><m:properties><d:Version>1.2.3</d:Version></m:properties></a:content></a:entry></a:feed>";
+                const string gallery = "<title>Chocolatey Software | Spotify 1.2.3</title><a href='https://community.chocolatey.org/api/v2/package/spotify/1.2.3'>Download</a>";
+                Check(Sources.ReadChocolateyVersion(atom, "spotify") == "1.2.3" &&
+                    Sources.FirstVersion(() => { throw new System.Net.WebException(); }, () => Sources.ReadChocolateyGalleryVersion(gallery, "spotify")) == "1.2.3" &&
+                    Sources.ReadChocolateyGalleryVersion(gallery, "other") == "", "Spotify metadata accepts nested Atom and falls back to the exact gallery download");
+                Check(Sources.ReadWingetVersionTable("Gefunden [Fixture.App]\r\nVersionen\r\n--------\r\n12.0.4\r\n11.2\r\n") == "12.0.4",
+                    "The winget version table fallback works with localized headers");
                 var versionRequests = new Dictionary<string, Action<string>>();
                 Action<string, string, Action<string>> fixtureVersionLookup = delegate(string source, string id, Action<string> show) { versionRequests[id] = show; };
                 var versionedEditor = (Window)Call(ui, "BuildVersionedAppOptionsWindow", buildTools, fixtureVersionLookup);
@@ -519,9 +535,10 @@ namespace Freshkit
                     var attentionProfiles = Field<ObservableCollection<ProfileItem>>(ui, "settingsProfiles");
                     var previousProfiles = attentionProfiles.ToArray();
                     attentionProfiles.Clear();
-                    attentionProfiles.Add(new ProfileItem { Name = "Ready", StatusText = "Settings found", IsSelected = true });
-                    attentionProfiles.Add(new ProfileItem { Name = "Running", StatusText = "App running", IsSelected = false });
-                    attentionProfiles.Add(new ProfileItem { Name = "Skipped", StatusText = "Settings found", SkippedLastBackup = true });
+                    attentionProfiles.Add(new ProfileItem { Name = "Ready", Id = "ready", StatusText = "Settings found", IsSelected = true, IsInstalled = true });
+                    attentionProfiles.Add(new ProfileItem { Name = "Running", Id = "running", StatusText = "App running", IsSelected = false, IsInstalled = true });
+                    attentionProfiles.Add(new ProfileItem { Name = "Skipped", Id = "skipped", StatusText = "Settings found", SkippedLastBackup = true, IsInstalled = true });
+                    attentionProfiles.Add(new ProfileItem { Name = "Residual files", Id = "uninstalled", StatusText = "Settings found", IsSelected = true });
                     profileList.ItemsSource = attentionProfiles;
                     Get<CheckBox>(ui, "SettingsAttentionOnly").IsChecked = true;
                     Call(ui, "RefreshSettingsFilter");
@@ -529,6 +546,8 @@ namespace Freshkit
                         attentionProfiles[2].DisplayStatus == "Skipped in last backup", "Attention filter shows running and skipped apps while preserving backup selections");
                     Get<CheckBox>(ui, "SettingsAttentionOnly").IsChecked = false;
                     Call(ui, "RefreshSettingsFilter");
+                    Check(profileList.Items.Count == 3 && (string)Call(ui, "SelectedSettingsProfiles") == "ready,skipped",
+                        "Profiles without installed-app evidence stay out of the list and backup selection");
                     attentionProfiles.Clear();
                     foreach (var profile in previousProfiles) attentionProfiles.Add(profile);
                     foreach (var size in new[] { new Size(1064, 641), new Size(1264, 801) })
@@ -646,8 +665,10 @@ namespace Freshkit
                     foreach (var profile in Field<ObservableCollection<ProfileItem>>(ui, "settingsProfiles"))
                     {
                         profile.StatusText = profile.Id == "obs-studio" ? "App running" : "Settings found";
+                        profile.IsInstalled = true;
                         profile.Detail = profile.Id == "obs-studio" ? "Close OBS Studio before backing up." : "Settings available for backup";
                     }
+                    Call(ui, "RefreshSettingsFilter");
                     Get<ScrollViewer>(ui, "SettingsActionsScroll").ScrollToTop();
                     Render(ui, "readme-settings", 1264, 801);
                     Call(ui, "Navigate", "NavProgress");
