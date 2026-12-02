@@ -16,11 +16,16 @@ namespace Freshkit
         List<string> pendingSteamLibraries; // session-only: from the reinstall folder the user chose
         const string DailyBackupTask = "Freshkit daily settings backup";
 
-        void InitReinstallAndDailyBackup()
+        void InitReinstallActions()
         {
             Act("BtnPrepareReinstall", delegate { PrepareForReinstall(); });
             Act("BtnCapturePc", delegate { CaptureCurrentPc(); });
             Act("BtnRestoreReinstall", delegate { RestoreFromReinstallFolder(); });
+        }
+
+        void InitReinstallAndDailyBackup()
+        {
+            InitReinstallActions();
             var time = Get<ComboBox>("DailyBackupTime");
             foreach (string t in new[] { "00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00" }) time.Items.Add(t);
             time.SelectedIndex = 1;

@@ -1174,14 +1174,24 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Style="{StaticResource CardBorder}" Width="270" Margin="0,0,10,10" Padding="12">
-                  <StackPanel>
-                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="{StaticResource Text}" ToolTip="{Binding Tooltip}" Margin="0,0,0,7">
+                <Border Style="{StaticResource CardBorder}" Width="270" Height="122" Margin="0,0,10,10" Padding="12">
+                  <Border.ToolTip>
+                    <StackPanel MaxWidth="420">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding StatusText}" Margin="0,6,0,0"/>
+                      <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Tooltip}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                  </Border.ToolTip>
+                  <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="17"/><RowDefinition/></Grid.RowDefinitions>
+                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="{StaticResource Text}" VerticalAlignment="Top"
+                              AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Detail}">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="37" FontWeight="SemiBold"/>
                     </CheckBox>
-                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Accent}" FontSize="12"/>
-                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                  </StackPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding StatusText}" Foreground="{StaticResource Accent}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Row="2" Text="{Binding Detail}" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                  </Grid>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -1193,10 +1203,10 @@
                 <Border Style="{StaticResource IconBadge}"><TextBlock Style="{StaticResource BadgeGlyph}" Text="&#xE74E;"/></Border>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Back up"/>
                 <TextBlock Style="{StaticResource CardText}" Text="The ZIP isn't encrypted and may contain private settings or URLs. Save it to a drive you won't wipe, such as the USB stick Freshkit is on."/>
-                <StackPanel Orientation="Horizontal">
-                  <Button x:Name="BtnBackup" Style="{StaticResource Primary}" Content="Back up settings..." Margin="0,0,10,0"/>
-                  <Button x:Name="BtnBackupPlan" Style="{StaticResource Secondary}" Content="Preview"/>
-                </StackPanel>
+                <WrapPanel>
+                  <Button x:Name="BtnBackup" Style="{StaticResource Primary}" Content="Back up settings..." Margin="0,0,10,8"/>
+                  <Button x:Name="BtnBackupPlan" Style="{StaticResource Secondary}" Content="Preview" Margin="0,0,0,8"/>
+                </WrapPanel>
               </StackPanel>
             </Border>
             <Border Grid.Column="1" Style="{StaticResource CardBorder}" Margin="8,0,0,0">
@@ -1210,11 +1220,11 @@
                   <Button x:Name="BtnBrowse" Grid.Column="1" Style="{StaticResource Secondary}" Content="Browse" Margin="8,0,0,0" Padding="12,7"/>
                 </Grid>
                 <CheckBox x:Name="MismatchSwitch" Style="{StaticResource Switch}" Content="Allow a different major app version" Margin="0,0,0,16"/>
-                <StackPanel Orientation="Horizontal">
-                  <Button x:Name="BtnRestore" Style="{StaticResource Primary}" Content="Restore" Margin="0,0,10,0"/>
-                  <Button x:Name="BtnRestorePlan" Style="{StaticResource Secondary}" Content="Preview" Margin="0,0,10,0"/>
-                  <Button x:Name="BtnInspect" Style="{StaticResource Ghost}" Content="Inspect ZIP"/>
-                </StackPanel>
+                <WrapPanel>
+                  <Button x:Name="BtnRestore" Style="{StaticResource Primary}" Content="Restore" Margin="0,0,10,8"/>
+                  <Button x:Name="BtnRestorePlan" Style="{StaticResource Secondary}" Content="Preview" Margin="0,0,10,8"/>
+                  <Button x:Name="BtnInspect" Style="{StaticResource Ghost}" Content="Inspect ZIP" Margin="0,0,0,8"/>
+                </WrapPanel>
               </StackPanel>
             </Border>
           </Grid>
@@ -1245,11 +1255,11 @@
                 <Border Style="{StaticResource IconBadge}"><TextBlock Style="{StaticResource BadgeGlyph}" Text="&#xE777;"/></Border>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Reinstalling Windows?"/>
                 <TextBlock Style="{StaticResource CardText}" Text="Prepare for reinstall saves your recipe (apps, tweaks and backup choices), a settings backup and your Steam library locations to one folder. Drivers aren't copied. After reinstalling, restore from that folder to set everything up again."/>
-                <StackPanel Orientation="Horizontal">
-                  <Button x:Name="BtnPrepareReinstall" Style="{StaticResource Primary}" Content="Prepare for reinstall..." Margin="0,0,10,0"/>
-                  <Button x:Name="BtnCapturePc" Style="{StaticResource Secondary}" Content="Capture my current PC…" Margin="0,0,10,0"/>
-                  <Button x:Name="BtnRestoreReinstall" Style="{StaticResource Secondary}" Content="Restore from folder..."/>
-                </StackPanel>
+                <WrapPanel>
+                  <Button x:Name="BtnPrepareReinstall" Style="{StaticResource Primary}" Content="Prepare for reinstall…" Width="188" Margin="0,0,10,8"/>
+                  <Button x:Name="BtnCapturePc" Style="{StaticResource Secondary}" Content="Capture my current PC…" Width="188" Margin="0,0,10,8"/>
+                  <Button x:Name="BtnRestoreReinstall" Style="{StaticResource Secondary}" Content="Restore from folder…" Width="188" Margin="0,0,10,8"/>
+                </WrapPanel>
               </StackPanel>
             </Border>
           </Grid>

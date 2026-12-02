@@ -96,6 +96,30 @@ namespace Freshkit
             var finish = SetupAudit.Evaluate(capturedTarget, facts, definitions);
             string finishReport = SetupReport.Html(null, null, finish, DateTime.UtcNow, "fixture", s => s);
             Check(finishReport.Contains("Finish setup checklist") && finishReport.Contains("publisher&#39;s site") && finishReport.Contains("GitHub Tool"), "Manual install steps are exported in the finish setup checklist");
+            var duplicates = new SetupRecipe { ListText = "::BEGIN_PACKAGES\n::DISABLED innosetup|Inno Setup|\n::DISABLED git.install|Git for Windows|\n::END_PACKAGES\n::BEGIN_WINGET\n::WINGET Adobe.Acrobat.Reader.64-bit|Adobe Acrobat Reader|\n::WINGET 9PKTQ5699M62|iCloud|\n::END_WINGET\n" };
+            var duplicateFacts = Facts();
+            duplicateFacts.Choco["innosetup"] = "6.7.1";
+            duplicateFacts.Choco["git.install"] = "2.50";
+            duplicateFacts.WingetCatalog["JRSoftware.InnoSetup"] = "Inno Setup version 6.7.1";
+            duplicateFacts.WingetCatalog["Git.Git"] = "Git";
+            duplicateFacts.WingetCatalog["Adobe.Acrobat.Reader.64-bit"] = "Adobe Acrobat Reader";
+            duplicateFacts.WingetCatalog["Adobe.Acrobat.Reader.32-bit"] = "Adobe Acrobat Reader DC";
+            duplicateFacts.WingetCatalog["9PKTQ5699M62"] = "iCloud";
+            duplicateFacts.Registry = new InstalledSnapshot(new[] {
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|inno", Name = "Inno Setup version 6.7.1", Publisher = "jrsoftware.org" },
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|outlook", Name = "iCloud Outlook", Publisher = "Apple Inc." },
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry32|reader", Name = "Adobe Acrobat Reader DC - English", Publisher = "Adobe Inc." },
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|pro", Name = "Adobe Acrobat Pro", Publisher = "Adobe Inc." }
+            }, new Dictionary<string, string>());
+            foreach (var option in PcCapture.Propose(duplicates, duplicateFacts, null)) option.Apply(duplicates);
+            Check(duplicates.Apps.Count == 4 && duplicates.Apps.Contains("innosetup") && duplicates.Apps.Contains("git.install") &&
+                duplicates.Apps.Contains("winget:Adobe.Acrobat.Reader.64-bit") && duplicates.Apps.Contains("winget:9PKTQ5699M62"),
+                "Capture keeps one catalog choice per confirmed package family even when package sources report different names");
+            Check(duplicates.ManualApps.Count == 1 && duplicates.ManualApps[0] == "Adobe Acrobat Pro",
+                "Confirmed product families cover their own registrations and leave separate editions available");
+            duplicateFacts.WingetCatalog.Remove("9PKTQ5699M62");
+            Check(PcCapture.Propose(duplicates, duplicateFacts, null).Exists(row => row.Name == "iCloud Outlook"),
+                "Without a confirmed parent app, a component remains visible for manual review");
             string folder = Path.Combine(Path.GetTempPath(), "Freshkit-audit-test-" + Guid.NewGuid().ToString("N"));
             string previous = Engine.SessionList;
             try

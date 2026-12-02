@@ -105,6 +105,7 @@ namespace Freshkit
             var result = new List<CaptureChoice>();
             var matchedRecords = new HashSet<InstalledRecord>();
             var catalogIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var capturedFamilies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var package in ListFile.Parse(catalog.ListText).Packages)
             {
                 string key = Data.KeyFor(package.Source, package.Id);
@@ -113,7 +114,8 @@ namespace Freshkit
                 bool exact = match != null && match.Confirmed && match.Reason != "Unique installed display name";
                 bool listed = package.IsWinget ? facts.WingetCatalog.ContainsKey(package.Id) : package.Source == "choco" && facts.Choco.ContainsKey(package.Id);
                 if (!exact && !listed) continue;
-                if (match != null && match.Confirmed && match.Record != null) matchedRecords.Add(match.Record);
+                bool newRecord = RememberRecord(matchedRecords, match);
+                if (!capturedFamilies.Add(PackageFamily(key)) || !newRecord) continue;
                 result.Add(new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key) });
             }
             foreach (var entry in facts.WingetCatalog)
@@ -122,7 +124,8 @@ namespace Freshkit
                 if (catalogIds.Contains(id)) continue;
                 if (name.Length == 0) name = id;
                 var match = facts.Registry == null ? null : facts.Registry.Resolve("winget", id, name);
-                if (match != null && match.Confirmed && match.Record != null && !matchedRecords.Add(match.Record)) continue;
+                bool newRecord = RememberRecord(matchedRecords, match);
+                if (!capturedFamilies.Add(PackageFamily("winget:" + id)) || !newRecord) continue;
                 result.Add(new CaptureChoice { Name = name, Detail = "winget:" + id,
                     Apply = recipe => { recipe.AddWingetApp(id, name); recipe.Apps.Add("winget:" + id); } });
             }
@@ -132,7 +135,8 @@ namespace Freshkit
                 foreach (var record in facts.Registry.VisibleRecords)
                 {
                     string name = CleanName(record.Name);
-                    if (name.Length == 0 || matchedRecords.Contains(record) || !seen.Add(name)) continue;
+                    if (name.Length == 0 || matchedRecords.Contains(record) ||
+                        capturedFamilies.Contains(RegistrationFamily(record)) || !seen.Add(name)) continue;
                     result.Add(new CaptureChoice { Name = name, Detail = "Manual install · no confirmed package match", Apply = recipe => recipe.ManualApps.Add(name) });
                 }
             }
@@ -153,6 +157,45 @@ namespace Freshkit
                     Apply = recipe => { foreach (string id in values) if (!recipe.Tweaks.Contains(id)) recipe.Tweaks.Add(id); } });
             }
             return result;
+        }
+
+        static bool RememberRecord(HashSet<InstalledRecord> records, InstalledMatch match)
+        {
+            return match == null || !match.Confirmed || match.Record == null || records.Add(match.Record);
+        }
+
+        static string PackageFamily(string key)
+        {
+            // Explicit package aliases keep similarly named apps and different editions separate.
+            switch (key.ToLowerInvariant())
+            {
+                case "adobereader":
+                case "winget:adobe.acrobat.reader.32-bit":
+                case "winget:adobe.acrobat.reader.64-bit":
+                case "winget:adobe.acrobat.reader.dc": return "Adobe Reader";
+                case "icloud":
+                case "winget:apple.icloud":
+                case "winget:9pktq5699m62": return "iCloud";
+                case "innosetup":
+                case "winget:jrsoftware.innosetup": return "Inno Setup";
+                case "git":
+                case "git.install":
+                case "winget:git.git": return "Git for Windows";
+                default: return key;
+            }
+        }
+
+        static string RegistrationFamily(InstalledRecord record)
+        {
+            string name = record.Name ?? "";
+            string publisher = record.Publisher ?? "";
+            if (Regex.IsMatch(name, @"^Adobe (?:Acrobat )?Reader(?:\b|$)", RegexOptions.IgnoreCase) &&
+                publisher.StartsWith("Adobe", StringComparison.OrdinalIgnoreCase)) return "Adobe Reader";
+            if (Regex.IsMatch(name, @"^iCloud(?: Outlook(?: Add-in)?| for Windows)?$", RegexOptions.IgnoreCase) &&
+                publisher.StartsWith("Apple", StringComparison.OrdinalIgnoreCase)) return "iCloud";
+            if (Regex.IsMatch(name, @"^Inno Setup(?: version)?(?:[ -]+(?:v?\d[\d.]*|\(x64\)|\(x86\)))*$", RegexOptions.IgnoreCase) &&
+                (publisher.Equals("jrsoftware.org", StringComparison.OrdinalIgnoreCase) || publisher.Equals("Jordan Russell", StringComparison.OrdinalIgnoreCase))) return "Inno Setup";
+            return "";
         }
 
         static string CleanName(string name)

@@ -482,8 +482,34 @@ namespace Freshkit
                     Check(verificationOrigin.Y >= 0 && verificationOrigin.Y + viewVerification.ActualHeight <= 641, "Completed setup keeps verification results accessible at minimum size");
                     SetField(ui, "sessionSetup", null);
                     foreach (string page in Field<string[]>(ui, "pages")) Get<FrameworkElement>(ui, page).Visibility = page == "PageSettings" ? Visibility.Visible : Visibility.Collapsed;
+                    Call(ui, "InitReinstallActions");
+                    var settingsPage = Get<ScrollViewer>(ui, "PageSettings");
+                    var profileList = Get<ItemsControl>(ui, "ProfileList");
+                    profileList.ItemsSource = new[] {
+                        new ProfileItem { Name = "Short app", StatusText = "Settings found", Detail = "1 file" },
+                        new ProfileItem { Name = "A much longer settings profile with more descriptive text than fits in two lines and more details to show on hover",
+                            StatusText = "App running", Detail = string.Concat(Enumerable.Repeat("Close the app completely before continuing. ", 8)) }
+                    };
                     Render(ui, "settings-small", 1064, 641); Render(ui, "settings", 1264, 801);
-                    Check(Get<Button>(ui, "BtnPrepareReinstall") != null && Get<Button>(ui, "BtnRestoreReinstall") != null && Get<Button>(ui, "BtnDailyBackupOn") != null && Get<TextBox>(ui, "DailyBackupFolder") != null, "Settings backup page offers daily backups and the reinstall folder");
+                    var shortCard = (FrameworkElement)profileList.ItemContainerGenerator.ContainerFromIndex(0);
+                    var longCard = (FrameworkElement)profileList.ItemContainerGenerator.ContainerFromIndex(1);
+                    Check(shortCard.ActualHeight > 0 && shortCard.ActualHeight == longCard.ActualHeight && shortCard.ActualWidth == longCard.ActualWidth,
+                        "Settings profile cards have identical dimensions with short or long names and details");
+                    foreach (var size in new[] { new Size(1064, 641), new Size(1264, 801) })
+                    {
+                        settingsPage.ScrollToBottom();
+                        Render(ui, "reinstall-actions-" + size.Width, (int)size.Width, (int)size.Height);
+                        foreach (string name in new[] { "BtnPrepareReinstall", "BtnCapturePc", "BtnRestoreReinstall" })
+                        {
+                            var reinstallButton = Get<Button>(ui, name);
+                            var position = reinstallButton.TranslatePoint(new Point(), settingsPage);
+                            Check(reinstallButton.IsEnabled && Field<List<UIElement>>(ui, "actionControls").Contains(reinstallButton) &&
+                                position.X >= 0 && position.X + reinstallButton.ActualWidth <= settingsPage.ViewportWidth &&
+                                position.Y >= 0 && position.Y + reinstallButton.ActualHeight <= settingsPage.ViewportHeight,
+                                name + " is wired and fully visible after scrolling at " + size.Width + " pixels");
+                        }
+                    }
+                    profileList.ItemsSource = Field<ObservableCollection<ProfileItem>>(ui, "settingsProfiles");
                     var manyDevices = PreviewFixture();
                     for (int i = 0; i < 30; i++) manyDevices.Rows.Add(new DriverPreviewRow { Hardware = "AMD PCI device " + i, DeviceId = "PCI fixture chipset " + i, Kind = "Chipset", PackageId = "amd-chipset-drivers", PackageName = "AMD Chipset Drivers", Compatibility = "Candidate", Reason = "Detected AMD system devices; review manufacturer compatibility.", InstalledDriverVersion = "1.0." + i, AvailablePackageVersion = "7.1", MetadataStatus = "Available", SupportUrl = "https://www.amd.com/en/support/download/drivers.html" });
                     SetField(ui, "driverPreview", manyDevices);
