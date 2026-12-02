@@ -11,6 +11,7 @@ namespace Freshkit
     internal sealed class InstalledRecord
     {
         public string RegistryPath, Name, Version, Publisher, InstallLocation, UninstallString, Repository, PackageId;
+        public bool SystemComponent;
         public string Fingerprint
         {
             get
@@ -34,6 +35,7 @@ namespace Freshkit
         readonly List<InstalledRecord> records;
         readonly IDictionary<string, string> links;
         public bool Complete { get; private set; }
+        public IEnumerable<InstalledRecord> VisibleRecords { get { return Unique(records).FindAll(r => !r.SystemComponent); } }
         internal static string LinksPath { get { return Path.Combine(Engine.DataDir, "installed-identities.json"); } }
         public InstalledSnapshot(IEnumerable<InstalledRecord> records, IDictionary<string, string> links, bool complete = true)
         { this.records = new List<InstalledRecord>(records); this.links = links; Complete = complete; }
@@ -106,6 +108,7 @@ namespace Freshkit
                                     records.Add(new InstalledRecord { RegistryPath = hive + "|" + view + "|" + sub, Name = name,
                                         Version = key.GetValue("DisplayVersion") as string ?? "", Publisher = key.GetValue("Publisher") as string,
                                         InstallLocation = key.GetValue("InstallLocation") as string, UninstallString = key.GetValue("UninstallString") as string,
+                                        SystemComponent = object.Equals(key.GetValue("SystemComponent"), 1),
                                         Repository = repo, PackageId = key.GetValue("WinGetPackageIdentifier") as string ?? key.GetValue("ChocolateyPackageName") as string ?? sub });
                                 }
                         }
@@ -118,14 +121,15 @@ namespace Freshkit
         public InstalledMatch Resolve(string source, string id, string name)
         {
             var confirmed = new List<InstalledRecord>(); var possible = new List<InstalledRecord>();
+            string nameKey = NameKey(name);
             foreach (InstalledRecord record in records)
             {
                 string repo = record.Repository, linked;
-                if (string.IsNullOrEmpty(repo) && links.TryGetValue(record.Fingerprint, out linked)) repo = linked;
+                if (source == "github" && string.IsNullOrEmpty(repo) && links.Count > 0 && links.TryGetValue(record.Fingerprint, out linked)) repo = linked;
                 bool exact = source == "github" ? string.Equals(repo, id, StringComparison.OrdinalIgnoreCase)
                     : string.Equals(record.PackageId, id, StringComparison.OrdinalIgnoreCase);
                 if (exact) confirmed.Add(record);
-                else if (NameKey(name).Length >= 3 && NameKey(record.Name) == NameKey(name) && (source != "github" || string.IsNullOrEmpty(repo))) possible.Add(record);
+                else if (nameKey.Length >= 3 && (source != "github" || string.IsNullOrEmpty(repo)) && NameKey(record.Name) == nameKey) possible.Add(record);
             }
             // HKCU's uninstall view is shared across 32/64-bit registry views; deduplicate those copies.
             confirmed = Unique(confirmed); possible = Unique(possible);

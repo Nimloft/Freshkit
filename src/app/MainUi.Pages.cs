@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows;
@@ -204,7 +205,7 @@ namespace Freshkit
             {
                 OpenDriverPreview(delegate
                 {
-                    Confirm("Install the previewed driver packages?", "Freshkit asks for administrator permission and rechecks hardware before installing matching chipset and display packages. Your PC may restart on its own. Sign back in to continue.", "Install drivers",
+                    Confirm("Install the previewed driver packages?", "Freshkit asks for administrator permission and rechecks hardware before installing matching chipset and display packages. If a restart is needed, save your work and restart when you're ready.", "Install drivers",
                         delegate { Navigate("NavProgress"); RunJob(new JobSpec { Title = "Installing drivers", Action = "Drivers", TrackAsInstall = true }, null); });
                 });
             });
@@ -224,7 +225,7 @@ namespace Freshkit
             Act("BtnKitInstall", delegate
             {
                 int d = Engine.KitDriverCount(), w = Engine.KitWifiCount();
-                if (d + w == 0) { Info("No offline kit", "Create one on a working PC first. It's saved next to Freshkit.exe."); return; }
+                if (d + w == 0) { Info("No driver or Wi-Fi files in this kit", "Choose or create a kit on a working PC first."); return; }
                 Confirm("Install from the offline kit?", "Installs " + d + " driver file" + (d == 1 ? "" : "s") + (w > 0 ? " and adds " + w + " Wi-Fi network" + (w == 1 ? "" : "s") : "") + ". Windows asks for administrator permission.", "Install", delegate
                 {
                     RunJob(new JobSpec { Title = "Installing from offline kit", DriverKit = d > 0 ? Path.Combine(Engine.KitDir, "Drivers") : null, WifiKit = w > 0 ? Path.Combine(Engine.KitDir, "WiFi") : null },
@@ -243,6 +244,97 @@ namespace Freshkit
                 ? d + " driver file" + (d == 1 ? "" : "s") + (w > 0 ? ", " + w + " Wi-Fi network" + (w == 1 ? "" : "s") : "") + (k > 0 ? ", " + k + " app installer" + (k == 1 ? "" : "s") + " (setup uses them for those apps)" : "") + " in " + Engine.KitDir + "." + (online ? "" : " This PC is offline: install from the kit to get connected.")
                 : "No kit selected. Choose an existing export, or create one in a folder you choose. The EXE works without a kit.";
             Get<Button>("BtnKitInstall").IsEnabled = d + w > 0 && !running;   // app installers are used by setup, not here
+            if (Get<FrameworkElement>("PageDrivers").Visibility == Visibility.Visible) CheckKitReadiness(false);
+        }
+
+        int kitCheckGeneration, reviewKitCheckGeneration;
+        Dictionary<string, object> reviewKitFiles;
+        bool reviewKitCheckBusy;
+
+        void CheckKitReadiness(bool review)
+        {
+            int generation = review ? ++reviewKitCheckGeneration : ++kitCheckGeneration;
+            string root = Engine.KitDir;
+            var chosen = new List<AppItem>();
+            var candidates = new List<Dictionary<string, string>>();
+            foreach (AppItem app in apps) if (app.IsSelected)
+            {
+                chosen.Add(app);
+                if (app.IsWinget && !app.IsStore)
+                    candidates.Add(new Dictionary<string, string> { { "Id", app.Id }, { "Parameters", app.Parameters } });
+            }
+            var status = Get<TextBlock>(review ? "ReviewKitReadiness" : "KitReadiness");
+            if (review) { reviewKitFiles = null; reviewKitCheckBusy = false; }
+            if (string.IsNullOrEmpty(root) || candidates.Count == 0)
+            {
+                RenderKitReadiness(review, status, chosen, new Dictionary<string, object>());
+                return;
+            }
+            status.Text = "Checking the selected apps against this kit…";
+            if (review) reviewKitCheckBusy = true;
+            new Thread(delegate ()
+            {
+                string work = null;
+                Dictionary<string, object> files = null;
+                try
+                {
+                    work = Engine.ExtractWork();
+                    string input = Path.Combine(work, "kit-selection.json"), output;
+                    File.WriteAllText(input, Engine.Json.Serialize(candidates), new UTF8Encoding(false));
+                    string arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + Engine.Q(Path.Combine(work, "KitExport.ps1")) +
+                        " -KitDir " + Engine.Q(root) + " -InspectSelection " + Engine.Q(input);
+                    if (Proc.Capture(Engine.PowerShellPath, arguments, out output, 30000) == 0)
+                        files = Engine.Json.DeserializeObject(output.Trim()) as Dictionary<string, object>;
+                }
+                catch { }
+                finally { Engine.Cleanup(work); }
+                if (Window.Dispatcher.HasShutdownStarted) return;
+                Ui(delegate
+                {
+                    if (generation != (review ? reviewKitCheckGeneration : kitCheckGeneration) || root != Engine.KitDir) return;
+                    if (review) { reviewKitFiles = files; reviewKitCheckBusy = false; }
+                    RenderKitReadiness(review, status, chosen, files);
+                    if (review && Get<Grid>("ReviewSheet").Visibility == Visibility.Visible) RefreshReviewPreflight();
+                });
+            }) { IsBackground = true }.Start();
+        }
+
+        bool KitCoversApp(AppItem app)
+        {
+            return app.IsWinget && !app.IsStore && J.S(reviewKitFiles, app.Id) == "Cached installer" &&
+                !(app.Installed && Get<CheckBox>("ReviewUpgrade").IsChecked == true);
+        }
+
+        void RefreshReviewKitOptions()
+        {
+            UpdateReviewStart();
+            if (reviewInitializing || Get<Grid>("ReviewSheet").Visibility != Visibility.Visible || !Window.IsVisible) return;
+            if (!reviewKitCheckBusy)
+            {
+                var chosen = new List<AppItem>();
+                foreach (AppItem app in apps) if (app.IsSelected) chosen.Add(app);
+                RenderKitReadiness(true, Get<TextBlock>("ReviewKitReadiness"), chosen, reviewKitFiles);
+            }
+            RefreshReviewPreflight();
+        }
+
+        void RenderKitReadiness(bool review, TextBlock status, List<AppItem> chosen, Dictionary<string, object> files)
+        {
+            if (chosen.Count == 0) { status.Text = "Select apps to check their offline readiness."; return; }
+            var rows = new StringBuilder();
+            int cached = 0;
+            foreach (AppItem app in chosen)
+            {
+                string state = app.IsWinget && !app.IsStore ? (files == null ? "Cache check unavailable" : J.S(files, app.Id)) : "";
+                if (state == "Cached installer" && review && app.Installed && Get<CheckBox>("ReviewUpgrade").IsChecked == true)
+                    state = "Needs internet for the selected upgrade";
+                if (state == "Cached installer") cached++;
+                else if (state.Length == 0) state = "Needs internet · " + app.SourceLabel;
+                else state += " · online fallback";
+                rows.AppendLine(app.Name + " · " + state);
+            }
+            status.Text = cached + " of " + chosen.Count + " apps have usable cached installers. Setup can resume offline after sign-in. Cached installers may still need vendor downloads or dependencies. Online driver installation and Chocolatey setup require internet." +
+                "\n\n" + rows.ToString().TrimEnd();
         }
 
         /// Runs one of the elevated helper scripts with its transcript streamed into the activity log.
@@ -281,6 +373,20 @@ namespace Freshkit
             Get<ItemsControl>("RunItems").ItemsSource = runItems;
             Get<ItemsControl>("SetupSteps").ItemsSource = setupItems;
             Act("BtnRetryFailed", delegate { RetryFailed(); });
+            Act("BtnRestartNow", delegate
+            {
+                Confirm("Restart Windows now?", "Save your work in other apps. Sign back into this account and Freshkit will continue the saved setup.", "Restart now", delegate
+                {
+                    var active = Runs.ReadActive();
+                    if (active == null || active.Status != "AwaitingReboot" || Runs.WorkerAlive(active.RunId)) return;
+                    try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
+                    catch (Exception ex) { Info("Couldn't restart Windows", ex.Message + " Restart from the Start menu to continue."); }
+                });
+            });
+            Click("BtnRestartLater", delegate
+            {
+                Info("Setup is saved", "You can close Freshkit and restart Windows when you're ready. Setup continues after you sign back into this account.");
+            });
             Act("BtnResume", delegate
             {
                 List<string> ids = Engine.PendingRuns();
@@ -355,7 +461,7 @@ namespace Freshkit
             bool logs = Engine.HasLogs();
             Get<Button>("BtnDeleteLogs").Visibility = !busy && !running && logs ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("BtnOpenLogs").Visibility = logs ? Visibility.Visible : Visibility.Collapsed;
-            Get<Button>("BtnSaveReport").Visibility = !busy && lastSnapshot != null && lastSnapshot.Done > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("BtnSaveReport").Visibility = !busy && !postAuditBusy && (lastSnapshot != null && lastSnapshot.Done > 0 || postAuditReport != null) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void RecoverInterruptedRestore()
@@ -405,7 +511,10 @@ namespace Freshkit
             {
                 switch (s.Status)
                 {
-                    case "AwaitingReboot": title.Text = "Waiting for a restart"; detail.Text = "Your PC restarts to continue. Sign back in to the same account and it carries on automatically."; glyph.Text = ""; break;
+                    case "AwaitingReboot":
+                        title.Text = "Waiting for a restart";
+                        detail.Text = s.RestartReason + (s.Next.Length == 0 ? " Setup will finish after sign-in." : " Up next after sign-in: " + s.Next + ".");
+                        glyph.Text = ""; break;
                     case "NeedsReview": title.Text = "Install stopped"; detail.Text = s.Failure; glyph.Text = ""; break;
                     case "Interrupted": title.Text = "Install paused"; glyph.Text = "";
                         detail.Text = "The install window was closed" + (s.Current.Length > 0 ? " while installing " + s.Current : "") + ". Continue saved install picks up where it stopped."; break;
@@ -430,7 +539,7 @@ namespace Freshkit
                 runItems.Clear();
                 foreach (RunRow r in s.Rows) runItems.Add(r);
             }
-            SetProgressButtons(!live && !busy && s.Bad > 0, live && !jobRunning);
+            SetProgressButtons(!live && !busy && s.Bad > 0, live && !jobRunning && !Runs.WorkerAlive(s.RunId), s.Status == "AwaitingReboot");
         }
 
         void Chips(RunSnapshot s)
@@ -446,10 +555,13 @@ namespace Freshkit
             set("ChipQueue", (s == null ? 0 : s.Queue) + " to go", s == null ? 0 : s.Queue);
         }
 
-        void SetProgressButtons(bool retry, bool saved)
+        void SetProgressButtons(bool retry, bool saved, bool restart = false)
         {
             Get<Button>("BtnRetryFailed").Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("BtnResume").Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("BtnResume").ToolTip = restart ? "Use this after restarting if setup didn't continue automatically." : null;
+            Get<Button>("BtnRestartNow").Visibility = saved && restart ? Visibility.Visible : Visibility.Collapsed;
+            Get<Button>("BtnRestartLater").Visibility = saved && restart ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("BtnCancelResume").Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -525,9 +637,19 @@ namespace Freshkit
                 SetupProgress.Set(sessionSetup, "Settings", rc == 0 ? "Done" : "Failed", rc == 0 ? "Saved settings restored" : rc == 2 ? "Some apps were skipped. Close running apps or review version compatibility, then retry." : "Restore failed. Check the backup path and activity log.");
                 object result = Engine.ReadJsonFile(Path.Combine(Engine.LogsDir, "settings-result.json"));
                 var failedIds = new List<string>();
-                foreach (object row in J.A(result, "Results")) if (J.S(row, "Status") != "Restored" && J.S(row, "Status") != "NoSavedSettings") failedIds.Add(J.S(row, "Id"));
+                var issues = new List<AuditRow>();
+                foreach (object row in J.A(result, "Results"))
+                {
+                    string status = J.S(row, "Status"), id = J.S(row, "Id");
+                    if (status == "Restored" || status == "NoSavedSettings" || id.Length == 0) continue;
+                    failedIds.Add(id);
+                    var profile = settingsProfiles.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+                    issues.Add(new AuditRow { Category = "Setup", Key = "restore:" + id, Name = profile == null ? id : profile.Name,
+                        Status = "Attention", Detail = J.S(row, "Detail") });
+                }
                 if (sessionSetup != null)
                 {
+                    sessionSetup.SettingsIssues = issues;
                     if (failedIds.Count > 0) sessionSetup.Recipe.RestoreProfiles = failedIds;
                     SetupProgress.Save(sessionSetup);
                     if (rc == 0 && !spec.TrackAsInstall) { Engine.DeleteFile(SetupProgress.PathName); Engine.DeleteFile(Path.Combine(Engine.LogsDir, "settings-result.json")); Engine.TidyDataDir(); }

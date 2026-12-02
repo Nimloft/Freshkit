@@ -64,8 +64,8 @@ namespace Freshkit
                 var issues = verification.Rows.FindAll(r => r.Issue);
                 if (issues.Count > 0)
                 {
-                    h.Append("<table><tr><th>Item</th><th>Status</th><th>Detail</th></tr>");
-                    foreach (var r in issues) h.Append("<tr><td>").Append(e(r.Name)).Append("</td><td class=\"").Append(e(r.Status)).Append("\">").Append(e(r.Status)).Append("</td><td>").Append(e(r.Detail)).Append("</td></tr>");
+                    h.Append("<h3>Finish setup checklist</h3><table><tr><th>Item</th><th>Status</th><th>Detail</th><th>Next step</th></tr>");
+                    foreach (var r in issues) h.Append("<tr><td>").Append(e(r.Name)).Append("</td><td class=\"").Append(e(r.Status)).Append("\">").Append(e(r.Status)).Append("</td><td>").Append(e(r.Detail)).Append("</td><td>").Append(e(r.NextStep)).Append("</td></tr>");
                     h.Append("</table>");
                 }
             }

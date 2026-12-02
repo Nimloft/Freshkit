@@ -9,11 +9,13 @@ namespace Freshkit
 {
     internal sealed partial class MainUi
     {
+        List<string> manualApps = new List<string>();
         SetupRecipe CaptureRecipe()
         {
             bool custom;
             var recipe = new SetupRecipe { ListText = Engine.CurrentListText(out custom),
                 RestorePoint = Get<CheckBox>("RestorePointSwitch").IsChecked == true, ForceEdge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true };
+            if (manualApps != null) recipe.ManualApps.AddRange(manualApps);
             foreach (var app in apps) if (app.IsSelected) recipe.Apps.Add(app.Key);
             if (debloat != null) { recipe.Tweaks = debloat.SelectedFeatures(); recipe.Remove = debloat.SelectedApps(); }
             foreach (var profile in settingsProfiles) if (profile.IsSelected) recipe.Backups.Add(profile.Id);
@@ -63,6 +65,7 @@ namespace Freshkit
             Batch(delegate { foreach (var a in apps) a.IsSelected = selected.Contains(a.Key); });
             if (recipe.HasWindowsSelections)
             {
+                manualApps = new List<string>(recipe.ManualApps);
                 if (debloat != null) { debloat.ApplyFeatures(recipe.Tweaks); debloat.ApplyApps(recipe.Remove); RefreshTweakCounts(); }
                 Get<CheckBox>("RestorePointSwitch").IsChecked = recipe.RestorePoint;
                 Get<CheckBox>("ForceEdgeSwitch").IsChecked = recipe.ForceEdge;
@@ -142,6 +145,7 @@ namespace Freshkit
                     preview.AppendLine("Backup selections: " + string.Join(", ", recipe.Backups.ToArray()));
                     preview.AppendLine("Restore point: " + recipe.RestorePoint + "; force Edge removal: " + recipe.ForceEdge);
                 }
+                if (recipe.ManualApps.Count > 0) preview.AppendLine("\nManual install checklist:\n" + string.Join("\n", recipe.ManualApps.ToArray()));
                 var details = new TextBox { Text = preview.ToString(), IsReadOnly = true, TextWrapping = System.Windows.TextWrapping.Wrap, VerticalContentAlignment = System.Windows.VerticalAlignment.Top, Height = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new System.Windows.Thickness(0, 10, 0, 0), Style = StyleOf("Input") };
                 Confirm(title ?? "Import setup recipe?", recipe.Apps.Count + " selected app" + (recipe.Apps.Count == 1 ? ". " : "s. ") + (recipe.HasWindowsSelections ? "Replaces this session's list, app selection, Windows tweaks, removals and backup selections. Built-in apps missing from the recipe's list are added unticked." : "Imports app selections from winget's built-in sources; version pins are ignored and the current release will be used. Windows and backup selections stay as they are.") + " Review the source IDs and installer arguments below. Apply changes the selections; Review setup starts installation.", "Apply to session", delegate
                 {

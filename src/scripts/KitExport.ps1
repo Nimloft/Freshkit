@@ -2,8 +2,22 @@
 # Freshkit: build the offline kit next to Freshkit.exe (elevated).
 # Saves this PC's drivers (network only, or all third-party drivers) and optionally Wi-Fi networks,
 # so a freshly installed Windows can get online before anything is downloaded.
-param([Parameter(Mandatory=$true)][string]$KitDir,[string]$LogFile='',[ValidateSet('Network','All')][string]$Mode='Network',[switch]$Wifi,[string]$Apps='')
+param([Parameter(Mandatory=$true)][string]$KitDir,[string]$LogFile='',[ValidateSet('Network','All')][string]$Mode='Network',[switch]$Wifi,[string]$Apps='',
+      [string]$InspectSelection='')
 $ErrorActionPreference='Stop'
+if($InspectSelection){
+    Import-Module (Join-Path $PSScriptRoot 'Install-Chocolatey.Core.psm1') -Force -DisableNameChecking
+    $selection=ConvertFrom-Json ([IO.File]::ReadAllText($InspectSelection))
+    $result=@{}
+    foreach($app in @($selection)){
+        if($app.Id -notmatch '\A[A-Za-z0-9][A-Za-z0-9.+_-]*\z'){continue}
+        $path=Join-Path $KitDir ('Apps\'+$app.Id)
+        try{$result[$app.Id]=Get-SetupKitReadiness $path $app.Parameters $app.Id}
+        catch{$result[$app.Id]='Installer could not be checked'}
+    }
+    $result|ConvertTo-Json -Compress
+    return
+}
 if($LogFile){try{[IO.Directory]::CreateDirectory((Split-Path -Parent $LogFile))|Out-Null;Start-Transcript -LiteralPath $LogFile -Append|Out-Null}catch{}}
 $code=0
 try{

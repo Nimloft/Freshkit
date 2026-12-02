@@ -20,8 +20,12 @@ if($Action -in @('List','Plan') -or $WhatIfPreference){
 }
 if(-not(Test-SetupAdministrator)){throw 'Use the main launcher to create the verified Administrator window.'}
 if($ExpectedUserSid -and $ExpectedUserSid -ne (Get-InstallUserSid)){throw 'The Windows account changed; use the original account.'}
-if(-not $ExpectedVersion){throw 'Use the main launcher to install and verify Chocolatey first.'}
-$executable=Get-SetupChocolateyPath;$null=Assert-ChocolateyReady $executable $ExpectedVersion
+if(-not $ExpectedVersion -and (-not $Ui -or -not $SkipDrivers -or $Action -ne 'Install' -or -not $ids.Count -or
+    @($plan|Where-Object {-not $_.PSObject.Properties['wingetId'] -and -not $_.PSObject.Properties['githubRepo']}).Count)){
+    throw 'Use the main launcher to install and verify Chocolatey first.'
+}
+$executable=''
+if($ExpectedVersion){$executable=Get-SetupChocolateyPath;$null=Assert-ChocolateyReady $executable $ExpectedVersion}
 if(@(Get-PendingInstallRuns).Count){throw 'An unfinished installation exists. Choose Resume in the BAT before starting another.'}
 if($Action -eq 'Menu'){$Action='Install'}
 if($Action -eq 'Install' -and -not $ids.Count){$All=$true;$plan=@(Get-ChocolateyAppPlan $catalogPath -All)}
@@ -35,7 +39,7 @@ if($SkipDrivers){Write-Host 'Driver installation skipped (chosen in Freshkit).';
 }else{$approved=@(Get-DriverInstallSelection $candidates $executable)}
 $regular=@(Get-InstallExecutionPlan @(Get-NonDriverAppPlan $plan))
 Write-Host 'Order: matching chipset/display drivers; required restart(s); Visual C++/.NET runtimes; apps. A temporary task resumes this exact selection after sign-in.'
-$state=New-InstallRun -AppPlan $regular -DriverCandidates $candidates -ApprovedDriverIds $approved -Executable $executable -ChocolateyVersion $ExpectedVersion -SourceDirectory $PSScriptRoot -Confirm:$false
+$state=New-InstallRun -AppPlan $regular -DriverCandidates $candidates -ApprovedDriverIds $approved -Executable $executable -ChocolateyVersion $ExpectedVersion -SourceDirectory $PSScriptRoot -DeferRestart:$Ui -Confirm:$false
 try{$state=Invoke-InstallRun $state}catch{Set-InstallRunReview $state $_.Exception.Message;throw}
     if($state.Status -in @('Completed','NeedsReview','Cancelled')){Show-InstallRunReport $state}
 if($state.Status -eq 'AwaitingReboot'){Request-InstallRunReboot $state;exit 3010}

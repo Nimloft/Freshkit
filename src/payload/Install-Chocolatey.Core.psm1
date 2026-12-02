@@ -223,10 +223,10 @@ function Test-SetupWingetInstalled {
 function Wait-SetupWingetInstalled {
     # Some installers (Discord and other Squirrel-based apps) return before they register with Windows, so
     # winget's installed list can lag a successful install. Keep checking for a while before calling it failed.
-    param([string]$Id,[int]$TimeoutSeconds=120,[int]$IntervalSeconds=5,[scriptblock]$Probe={param($i) Test-SetupWingetInstalled $i})
+    param([string]$Id,[int]$TimeoutSeconds=120,[int]$IntervalSeconds=5,[scriptblock]$Probe={param($i) Test-SetupWingetInstalled $i},[string]$KitName)
     $deadline=[datetime]::UtcNow.AddSeconds($TimeoutSeconds)
     while($true){
-        $result=& $Probe $Id
+        $result=if($PSBoundParameters.ContainsKey('KitName')){Get-SetupKitRegistration $Id $KitName}else{& $Probe $Id}
         if($result.Installed -or [datetime]::UtcNow -ge $deadline){return $result}
         Start-Sleep -Seconds $IntervalSeconds
     }
@@ -276,7 +276,7 @@ function Install-SetupDiscordHelper {
 }
 # ---- Offline app kit (Freshkit): an installer and manifest saved by 'winget download' ----
 function Get-SetupKitInstaller {
-    param([string]$Path)
+    param([string]$Path,[string]$ExpectedId='')
     if(-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Container)){return $null}
     $manifest=@(Get-ChildItem -LiteralPath $Path -File -Filter *.yaml|Select-Object -First 1)
     $installer=@(Get-ChildItem -LiteralPath $Path -File|Where-Object {$_.Extension -match '^\.(exe|msi|msix|msixbundle|appx|appxbundle)$'}|Sort-Object Length -Descending|Select-Object -First 1)
@@ -284,7 +284,9 @@ function Get-SetupKitInstaller {
     $yaml=[IO.File]::ReadAllText($manifest[0].FullName)
     # Top-level fields and list items ("- InstallerType: inno") alike; the first occurrence wins.
     $field={param($Name) $m=[regex]::Match($yaml,'(?m)^[\s-]*'+$Name+':\s*(.+?)\s*$');if($m.Success){$m.Groups[1].Value.Trim() -replace '^["'']|["'']$',''}else{''}}
-    return [pscustomobject]@{Path=$installer[0].FullName;Extension=$installer[0].Extension.ToLowerInvariant();Type=([string](& $field 'InstallerType')).ToLowerInvariant();Silent=[string](& $field 'Silent');PackageName=[string](& $field 'PackageName')}
+    if($ExpectedId -and (& $field 'PackageIdentifier') -ine $ExpectedId){return $null}
+    $hashes=@([regex]::Matches($yaml,'(?im)^\s*InstallerSha256:\s*["'']?([A-Fa-f0-9]{64})["'']?\s*$')|ForEach-Object {$_.Groups[1].Value})
+    return [pscustomobject]@{Path=$installer[0].FullName;Extension=$installer[0].Extension.ToLowerInvariant();Type=([string](& $field 'InstallerType')).ToLowerInvariant();Silent=[string](& $field 'Silent');PackageName=[string](& $field 'PackageName');Hashes=$hashes}
 }
 function Get-SetupKitCommand {
     # Silent install for a kit installer: the app's own override, then the manifest's silent switch, then the
@@ -298,23 +300,39 @@ function Get-SetupKitCommand {
     if(-not $switches){return $null}
     return [pscustomobject]@{Appx=$false;File=$Kit.Path;Arguments=$switches}
 }
+function Get-SetupKitReadiness {
+    param([string]$Path,[string]$Override='', [string]$ExpectedId='')
+    $kit=Get-SetupKitInstaller $Path $ExpectedId
+    if(-not $kit){return 'Missing installer or matching manifest'}
+    if(-not (Get-SetupKitCommand $kit $Override)){return 'No supported silent install'}
+    return 'Cached installer'
+}
 function Test-SetupUninstallName {
     param([string]$Name)
     if(-not $Name){return $false}
     foreach($root in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall')){
         foreach($key in @(Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)){
-            $display=[string](Get-ItemProperty -LiteralPath $key.PSPath -Name DisplayName -ErrorAction SilentlyContinue).DisplayName
-            if($display -and $display.StartsWith($Name,[StringComparison]::OrdinalIgnoreCase)){return $true}
+            $entry=Get-ItemProperty -LiteralPath $key.PSPath -Name DisplayName -ErrorAction SilentlyContinue
+            if(-not $entry -or -not $entry.PSObject.Properties['DisplayName']){continue}
+            $display=[string]$entry.DisplayName
+            if($display -and (ConvertTo-SetupNameKey $display) -eq (ConvertTo-SetupNameKey $Name)){return $true}
         }
     }
     return $false
 }
+function Get-SetupKitRegistration {
+    param([string]$Id,[string]$Name)
+    if(Test-SetupUninstallName $Name){return [pscustomobject]@{Installed=$true;Version=''}}
+    try {return Test-SetupWingetInstalled $Id}
+    catch {return [pscustomobject]@{Installed=$false;Version=''}}
+}
 function Install-SetupWingetFromKit {
     param($App,[string]$Id)
-    $kit=Get-SetupKitInstaller ([string]$App.kitPath)
+    $kit=Get-SetupKitInstaller ([string]$App.kitPath) $Id
     if(-not $kit){return $null}
     $command=Get-SetupKitCommand $kit ([string]$App.packageParameters)
     if(-not $command){Write-Host ('Offline kit: no silent install is known for '+$Id+'; installing online.');return $null}
+    if($kit.Hashes.Count -and (Get-FileHash -LiteralPath $kit.Path -Algorithm SHA256).Hash -notin $kit.Hashes){throw 'Installer checksum does not match the kit manifest.'}
     Write-Host ('Installing '+$Id+' from the offline kit ('+[IO.Path]::GetFileName($kit.Path)+')')
     if($command.Appx){Add-AppxPackage -Path $command.File -ErrorAction Stop;$code=0}
     else{$process=Start-Process -FilePath $command.File -ArgumentList $command.Arguments -Wait -PassThru -WindowStyle Hidden;$code=$process.ExitCode}
@@ -323,20 +341,24 @@ function Install-SetupWingetFromKit {
 }
 function Invoke-SetupWingetApp {
     param($App)
-    $winget=Get-SetupWingetPath;$id=[string]$App.wingetId
+    $id=[string]$App.wingetId
     if($id -notmatch '\A[A-Za-z0-9][A-Za-z0-9.+_-]*\z'){throw "Invalid winget package ID: $id"}
     $upgrade=($App.PSObject.Properties['upgrade'] -and $App.upgrade)
-    $before=Test-SetupWingetInstalled $id
-    if($before.Installed -and -not $upgrade){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already installed (winget); not reinstalled.'}}
+    $hasKit=(Get-SetupWingetSource $id) -eq 'winget' -and $App.PSObject.Properties['kitPath'] -and $App.kitPath
+    $kit=$null
+    if($hasKit){try{$kit=Get-SetupKitInstaller ([string]$App.kitPath) $id}catch{Write-Host ('Could not read the offline kit for '+$id+'; using winget.')}}
+    $before=if($kit -and -not $upgrade){
+        [pscustomobject]@{Installed=(Test-SetupUninstallName $kit.PackageName);Version=''}
+    }else{try{Test-SetupWingetInstalled $id}catch{if(-not $kit){throw};[pscustomobject]@{Installed=$false;Version=''}}}
+    if($before.Installed -and -not $upgrade){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already registered; not reinstalled.'}}
     $verb=if($before.Installed){'upgrade'}else{'install'}
-    if($verb -eq 'install' -and $App.PSObject.Properties['kitPath'] -and $App.kitPath){
+    if($verb -eq 'install' -and $kit){
         try{
             $offline=Install-SetupWingetFromKit $App $id
             if($offline){
                 # Counted as installed only with evidence: winget's installed list, or the manifest's package name in Windows' uninstall list.
                 $name=$offline.PackageName
-                $probe={param($i) $r=Test-SetupWingetInstalled $i;if($r.Installed){$r}elseif(Test-SetupUninstallName $name){[pscustomobject]@{Installed=$true;Version=''}}else{$r}}.GetNewClosure()
-                $after=Wait-SetupWingetInstalled $id -Probe $probe
+                $after=Wait-SetupWingetInstalled $id -KitName $name
                 if($after.Installed){
                     $status=if($offline.ExitCode -in @(1641,3010)){'RebootRequired'}else{'PackageInstalled'}
                     return [pscustomobject]@{Status=$status;ExitCode=$offline.ExitCode;Version=$after.Version;Detail=('Installed from the offline kit ('+$id+'); application function has not been tested.')}
@@ -344,6 +366,11 @@ function Invoke-SetupWingetApp {
                 Write-Host ('The kit installer finished but '+$id+' was not found in the installed list; installing online.')
             }
         }catch{Write-Host ('Offline kit install of '+$id+' failed ('+$_.Exception.Message+'); installing online.')}
+    }
+    $winget=Get-SetupWingetPath
+    if($kit -and -not $upgrade){
+        $before=Test-SetupWingetInstalled $id
+        if($before.Installed){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already installed (winget); not reinstalled.'}}
     }
     $arguments=@($verb,'--id',$id,'--exact','--source',(Get-SetupWingetSource $id),'--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
     if($App.packageParameters){$arguments+=@('--override',[string]$App.packageParameters)}
@@ -555,4 +582,4 @@ function Open-ChocolateyAppWindow {
     # its temporary scripts only after every elevated consumer has finished.
     Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'cmd.exe') -ArgumentList $arguments -WorkingDirectory ([Environment]::SystemDirectory) -Wait | Out-Null
 }
-Export-ModuleMember -Function Test-SetupAdministrator,Get-ChocolateyLatestVersion,Convert-ChocolateyLatestVersion,Get-SetupChocolateyPath,Assert-ChocolateyReady,Initialize-SetupChocolatey,Get-ChocolateyAppPlan,Get-ChocolateyInstallArguments,Invoke-ChocolateyAppPlan,Get-SetupEncodedCommand,Open-ChocolateyAppWindow,Get-SetupWingetPath,Test-SetupWingetInstalled,Invoke-SetupWingetApp,Test-SetupGitHubRepo,Test-SetupGitHubInstalled,Invoke-SetupGitHubApp,Select-SetupGitHubAsset,Get-SetupGitHubRelease
+Export-ModuleMember -Function Test-SetupAdministrator,Get-ChocolateyLatestVersion,Convert-ChocolateyLatestVersion,Get-SetupChocolateyPath,Assert-ChocolateyReady,Initialize-SetupChocolatey,Get-ChocolateyAppPlan,Get-ChocolateyInstallArguments,Invoke-ChocolateyAppPlan,Get-SetupEncodedCommand,Open-ChocolateyAppWindow,Get-SetupWingetPath,Test-SetupWingetInstalled,Invoke-SetupWingetApp,Test-SetupGitHubRepo,Test-SetupGitHubInstalled,Invoke-SetupGitHubApp,Select-SetupGitHubAsset,Get-SetupGitHubRelease,Get-SetupKitReadiness,Get-SetupKitInstaller,Get-SetupKitRegistration

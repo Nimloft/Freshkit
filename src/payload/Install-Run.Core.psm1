@@ -97,10 +97,14 @@ function Get-InstallResumeTaskDefinition {
     param($State)
     $runner=Join-Path (Get-InstallRunDirectory $State.RunId) 'Resume-Run.ps1'
     $hostPath=Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell/v1.0/powershell.exe'
-    $action=New-ScheduledTaskAction -Execute (Join-Path ([Environment]::SystemDirectory) 'cmd.exe') -Argument ('/d /k ""'+$hostPath+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$runner+'" -RunId '+$State.RunId+' -Automatic"') -WorkingDirectory ([Environment]::SystemDirectory)
+    $command='/d /k ""'+$hostPath+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$runner+'" -RunId '+$State.RunId+' -Automatic"'
+    if($State.PSObject.Properties['DeferRestart'] -and $State.DeferRestart){$command=$command -replace '^/d /k','/d /c'}
+    $action=New-ScheduledTaskAction -Execute (Join-Path ([Environment]::SystemDirectory) 'cmd.exe') -Argument $command -WorkingDirectory ([Environment]::SystemDirectory)
     $trigger=New-ScheduledTaskTrigger -AtLogOn -User $State.UserSid
     $principal=New-ScheduledTaskPrincipal -UserId $State.UserSid -LogonType Interactive -RunLevel Highest
-    $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([timespan]::Zero)
+    $network=@{}
+    if(-not ($State.PSObject.Properties['DeferRestart'] -and $State.DeferRestart)){$network.RunOnlyIfNetworkAvailable=$true}
+    $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([timespan]::Zero) @network
     New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Continue the user-approved Windows app installation after reboot. Removed on completion.'
 }
 function Register-InstallResumeTask {
@@ -140,7 +144,7 @@ function Get-InstallExecutionPlan {
 }
 function New-InstallRun {
     [CmdletBinding(SupportsShouldProcess=$true)]
-    param([object[]]$AppPlan,[object[]]$DriverCandidates,[string[]]$ApprovedDriverIds,[string]$Executable,[string]$ChocolateyVersion,[string]$SourceDirectory)
+    param([object[]]$AppPlan,[object[]]$DriverCandidates,[string[]]$ApprovedDriverIds,[string]$Executable,[string]$ChocolateyVersion,[string]$SourceDirectory,[switch]$DeferRestart)
     if(-not(Test-SetupAdministrator)){throw 'Creating a resumable installation requires Administrator rights.'}
     if(-not $PSCmdlet.ShouldProcess('Current account','Persist installation plan and register temporary post-reboot continuation')){return}
     $id=[guid]::NewGuid().ToString('N');$sid=Get-InstallUserSid
@@ -157,6 +161,7 @@ function New-InstallRun {
     $apps=@(Get-InstallExecutionPlan $AppPlan)
     $state=[pscustomobject]@{SchemaVersion=1;RunId=$id;UserSid=$sid;Machine=$env:COMPUTERNAME;Executable=$Executable;ChocolateyVersion=$ChocolateyVersion;TaskName=('FreshWindowsSetup-'+$id);Status='Ready';CreatedUtc=[datetime]::UtcNow.ToString('o');UpdatedUtc='';DriverQueue=$driverQueue;AppQueue=$apps;DriverResults=@();AppResults=@();InFlight=$null;Attempts=[pscustomobject]@{};Progress=0;RebootCount=0;RebootProgress=0;NoProgressReboots=0;WaitingBootId='';LastRebootReason='';Failure='';CleanupError='';Snapshots=$snapshots}
     $state|Add-Member -NotePropertyName FreshkitStagePath -NotePropertyValue ([string]$env:FRESHKIT_STAGE_PATH)
+    $state|Add-Member -NotePropertyName DeferRestart -NotePropertyValue ([bool]$DeferRestart)
     Add-InstallRunScratch $state $SourceDirectory
     foreach($candidate in $DriverCandidates){
         if($candidate.Id -in $ApprovedDriverIds){continue}
@@ -180,8 +185,14 @@ function Assert-InstallSnapshot {
 }
 function Test-RunPackageRegistered {
     param($State,[string]$PackageId,$Item=$null)
-    if($null -ne $Item -and $Item.PSObject.Properties['githubRepo'] -and $Item.githubRepo){return [bool](Test-SetupGitHubInstalled $Item.name).Installed}
-    if($null -ne $Item -and $Item.PSObject.Properties['wingetId'] -and $Item.wingetId){return [bool](Test-SetupWingetInstalled $Item.wingetId).Installed}
+    if($null -ne $Item -and $Item.PSObject.Properties['githubRepo'] -and $Item.githubRepo){return [bool](Test-SetupGitHubInstalled $Item.name $Item.githubRepo).Installed}
+    if($null -ne $Item -and $Item.PSObject.Properties['wingetId'] -and $Item.wingetId){
+        if($Item.PSObject.Properties['kitPath'] -and $Item.kitPath){
+            $kit=Get-SetupKitInstaller $Item.kitPath $Item.wingetId
+            if($kit){return [bool](Get-SetupKitRegistration $Item.wingetId $kit.PackageName).Installed}
+        }
+        return [bool](Test-SetupWingetInstalled $Item.wingetId).Installed
+    }
     $output=@(& $State.Executable list --exact $PackageId --limit-output)
     if($LASTEXITCODE -ne 0){throw 'Unable to reconcile interrupted Chocolatey package state.'}
     return (@($output|Where-Object {$_ -match ('\A'+[regex]::Escape($PackageId)+'\|[^|]+\z')}).Count -eq 1)
@@ -277,7 +288,7 @@ function Invoke-InstallRunWorker {
     if($State.UserSid -ne (Get-InstallUserSid)){throw 'Resume belongs to a different Windows account.'}
     if($State.Status -in @('Completed','Cancelled','NeedsReview')){return $State}
     Assert-InstallSnapshot $State
-    $null=Assert-ChocolateyReady $State.Executable $State.ChocolateyVersion
+    if($State.ChocolateyVersion){$null=Assert-ChocolateyReady $State.Executable $State.ChocolateyVersion}
     if($State.Status -eq 'AwaitingReboot'){
         if((Get-InstallBootId) -eq $State.WaitingBootId){return $State}
         if($State.Progress -eq $State.RebootProgress -and (Test-InstallPendingReboot)){$State.NoProgressReboots=[int]$State.NoProgressReboots+1}else{$State.NoProgressReboots=0}
@@ -340,7 +351,7 @@ function Invoke-InstallRunWorker {
         # Chipset and graphics installers swap drivers in the running session. Restart once before apps so
         # Windows starts cleanly on the new drivers instead of installing more software on top of the swap.
         if($driverInstalledThisBoot -and -not $State.DriverQueue.Count -and $State.AppQueue.Count){
-            Set-InstallRunAwaitingReboot $State 'Drivers were installed. Restarting so Windows loads them before apps are installed.';return $State
+            Set-InstallRunAwaitingReboot $State 'Drivers were installed. Restart to load them before installing apps.';return $State
         }
     }
     Complete-InstallRun $State
@@ -374,8 +385,12 @@ function Request-InstallRunReboot {
     param($State)
     if($State.Status -ne 'AwaitingReboot'){return}
     Write-Host $State.LastRebootReason
+    if($State.PSObject.Properties['DeferRestart'] -and $State.DeferRestart){
+        Write-Host 'Progress is saved. Restart when ready and sign back in to the same account to continue.'
+        return
+    }
     if((Get-InstallBootId) -ne $State.WaitingBootId){throw 'Reboot checkpoint does not match the current boot.'}
-    Write-Host 'Progress is saved. Restarting Windows automatically. Sign back into this account to continue; internet access is required.'
+    Write-Host 'Progress is saved. Restarting Windows automatically. Sign back into this account to continue.'
     Restart-Computer -Force -Confirm:$false
 }
 function Cancel-InstallRun {
@@ -432,7 +447,7 @@ function Show-InstallRunReport {
     foreach($row in @($rows|Where-Object Outcome -eq 'Failed')){Write-Host ('FAILED: '+$row.Name+' ('+$row.Package+'): '+$row.Detail)}
     # Freshkit: keep a user-readable copy of the outcome for its progress/summary view.
     try{if($env:LOCALAPPDATA){$reportDir=Join-Path $env:LOCALAPPDATA 'Freshkit\runs';[IO.Directory]::CreateDirectory($reportDir)|Out-Null;[pscustomobject]@{RunId=$State.RunId;Status=$State.Status;Failure=$State.Failure;CleanupError=$State.CleanupError;FinishedUtc=[datetime]::UtcNow.ToString('o');Rows=$rows}|ConvertTo-Json -Depth 6|Set-Content -LiteralPath (Join-Path $reportDir ($State.RunId+'.json')) -Encoding UTF8}}catch{}
-    Write-Host ('Chocolatey log: '+(Join-Path (Split-Path -Parent (Split-Path -Parent $State.Executable)) 'logs\chocolatey.log'))
+    if($State.Executable){Write-Host ('Chocolatey log: '+(Join-Path (Split-Path -Parent (Split-Path -Parent $State.Executable)) 'logs\chocolatey.log'))}
 }
 function Get-PendingInstallRuns {
     $base=Get-InstallResumeRoot

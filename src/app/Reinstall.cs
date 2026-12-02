@@ -73,13 +73,20 @@ namespace Freshkit
 
         public static string Normalize(string path)
         {
-            return Path.GetFullPath(path.Replace('/', '\\')).TrimEnd('\\');
+            string full = Path.GetFullPath(path.Replace('/', '\\'));
+            return full.Length == Path.GetPathRoot(full).Length ? full : full.TrimEnd('\\');
         }
 
         public static bool SamePath(string a, string b)
         {
             try { return string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase); }
             catch (Exception) { return string.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+        }
+
+        public static bool Exists(string path)
+        {
+            try { return ValidPath(path) && Directory.Exists(Path.Combine(path, "steamapps")); }
+            catch (ArgumentException) { return false; }
         }
 
         /// Library paths listed in Steam's libraryfolders.vdf (VDF escapes backslashes).
@@ -172,26 +179,37 @@ namespace Freshkit
         }
 
         /// Adds the saved libraries that still exist to the installed Steam. Never throws; returns a message for the log.
-        public static string ApplyToInstalledSteam(List<string> libraries, Func<string, bool> steamRunning)
+        public static string ApplyToInstalledSteam(List<string> libraries, Func<string, bool> steamRunning, out bool complete)
         {
+            complete = true;
             if (libraries == null || libraries.Count == 0) return null;
+            complete = false;
             string manual = " Add them in Steam: Settings > Storage > Add drive: " + string.Join(", ", libraries.ToArray()) + ".";
             try
             {
                 string root = InstalledRoot();
                 if (root == null) return "Steam libraries weren't added because Steam isn't installed." + manual;
                 if (steamRunning("steam")) return "Steam libraries weren't added because Steam is running. Exit Steam, then add them yourself." + manual;
-                var present = libraries.FindAll(p => Directory.Exists(Path.Combine(p, "steamapps")));
+                var present = libraries.FindAll(Exists);
                 if (present.Count == 0) return "None of the saved Steam library folders were found on this PC." + manual;
                 string file = Path.Combine(root, "steamapps", "libraryfolders.vdf");
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
                 string before = File.Exists(file) ? File.ReadAllText(file) : "";
                 int added;
                 string after = Merge(before, root, present, out added);
-                if (added == 0) return "Steam already lists your saved library folders.";
-                if (before.Length > 0) File.Copy(file, file + ".freshkit-backup", true);
-                File.WriteAllText(file, after, new UTF8Encoding(false));
+                if (added > 0)
+                {
+                    string temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllText(temporary, after, new UTF8Encoding(false));
+                        if (File.Exists(file)) File.Replace(temporary, file, file + ".freshkit-backup"); else File.Move(temporary, file);
+                    }
+                    finally { if (File.Exists(temporary)) File.Delete(temporary); }
+                }
+                complete = present.Count == libraries.Count;
                 string missing = present.Count < libraries.Count ? " Not found (skipped): " + string.Join(", ", libraries.FindAll(p => !present.Contains(p)).ToArray()) + "." : "";
+                if (added == 0) return "Steam already lists the available saved library folders." + missing;
                 return "Added " + added + " Steam library folder" + (added == 1 ? "" : "s") + ". Steam finds their installed games the next time it starts." + missing;
             }
             catch (Exception ex) { return "Steam libraries weren't added: " + ex.Message + "." + manual; }

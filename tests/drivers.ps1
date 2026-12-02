@@ -135,6 +135,17 @@ Assert-Driver ($state.DriverResults[0].Status -eq 'RecoveredInstalled') 'An inte
 $state=DriverRun $intelCandidate @($steam)
 $state=& $runModule {param($State) Invoke-InstallRunWorker $State} $state
 Assert-Driver ($state.Status -eq 'AwaitingReboot' -and $state.AppQueue.Count -eq 1 -and $state.LastRebootReason -match 'Drivers were installed') 'Installing drivers restarts Windows once before any app is installed'
+$state|Add-Member -NotePropertyName DeferRestart -NotePropertyValue $true
+& $runModule {
+    function script:Restart-Computer {throw 'A deferred desktop setup must not issue a restart.'}
+}
+Request-InstallRunReboot $state
+$stillWaiting=& $runModule {param($State) Invoke-InstallRunWorker $State} $state
+Assert-Driver ($stillWaiting.Status -eq 'AwaitingReboot' -and $stillWaiting.AppQueue.Count -eq 1) 'Deferring a restart keeps the queue saved and same-boot resume does no work'
+& $runModule {function script:Get-InstallBootId {'boot-2'}}
+$resumed=& $runModule {param($State) Invoke-InstallRunWorker $State} $state
+Assert-Driver ($resumed.Status -eq 'Completed' -and $resumed.AppResults[0].Status -eq 'PackageInstalled') 'The next boot continues the saved queue'
+& $runModule {function script:Get-InstallBootId {'boot-1'}}
 $state=DriverRun $intelCandidate @($steam)
 $state.InFlight=[pscustomobject]@{PackageId='intel-arc-graphics-driver';Phase='Driver'}
 $state=& $runModule {param($State) Invoke-InstallRunWorker $State} $state

@@ -41,12 +41,14 @@ namespace Freshkit
             foreach (AppItem app in apps) if (app.IsSelected)
             {
                 hasApps = true;
-                request.Sources.Add(app.SourceLabel);
-                if (app.IsWinget) request.NeedsWinget = true;
+                if (Get<CheckBox>("ReviewKit").IsChecked != true || !KitCoversApp(app))
+                {
+                    request.Sources.Add(app.SourceLabel);
+                    if (app.IsWinget) request.NeedsWinget = true;
+                }
             }
-            // All app jobs verify Chocolatey during bootstrap, even winget-only jobs.
-            if (hasApps) request.Sources.Add("Chocolatey");
-            if (hasApps && Get<CheckBox>("ReviewRestore").IsChecked == true)
+            if (hasApps && Get<CheckBox>("ReviewDrivers").IsChecked == true) request.Sources.Add("Chocolatey");
+            if (Get<CheckBox>("ReviewRestore").IsChecked == true)
             {
                 request.RestoreZip = Get<CheckBox>("ReviewRestore").Tag as string;
                 if (string.IsNullOrEmpty(request.RestoreZip)) request.RestoreError = "Choose a settings backup ZIP.";

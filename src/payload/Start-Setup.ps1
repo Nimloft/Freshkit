@@ -55,19 +55,26 @@ try {
         Add-InstallRunScratch $state $PSScriptRoot;Save-InstallRunState $state
         Assert-InstallSnapshot $state
         $runner=Join-Path (Get-InstallRunDirectory $state.RunId) 'Resume-Run.ps1'
+        if($Ui){& $runner -RunId $state.RunId;exit ([int]$global:LASTEXITCODE)}
         $hostPath=Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell/v1.0/powershell.exe'
         $process=Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'cmd.exe') -ArgumentList ('/d /k ""'+$hostPath+'" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$runner+'" -RunId '+$state.RunId+'"') -WorkingDirectory ([Environment]::SystemDirectory) -Wait -PassThru
         exit $process.ExitCode
     }
-    Set-FreshkitStage 'Bootstrap' 'Running' 'Verifying Chocolatey'
-    try {$ready=Initialize-SetupChocolatey;Set-FreshkitStage 'Bootstrap' 'Done' ('Chocolatey '+$ready.Version+' verified')}
-    catch {Set-FreshkitStage 'Bootstrap' 'Failed' $_.Exception.Message;throw}
-    Write-Host "Chocolatey $($ready.Version) verified: executable, local registration and community repository."
+    $needsChocolatey=-not $Ui -or $Action -ne 'Install' -or -not $SkipDrivers -or -not $ids.Count -or
+        @($plan|Where-Object {-not $_.PSObject.Properties['wingetId'] -and -not $_.PSObject.Properties['githubRepo']}).Count -gt 0
+    $version=''
+    if($needsChocolatey){
+        Set-FreshkitStage 'Bootstrap' 'Running' 'Verifying Chocolatey'
+        try {$ready=Initialize-SetupChocolatey;$version=$ready.Version;Set-FreshkitStage 'Bootstrap' 'Done' ('Chocolatey '+$version+' verified')}
+        catch {Set-FreshkitStage 'Bootstrap' 'Failed' $_.Exception.Message;throw}
+        Write-Host "Chocolatey $version verified: executable, local registration and community repository."
+    }else{Set-FreshkitStage 'Bootstrap' 'Skipped' 'The selected apps and options do not require Chocolatey.'}
     if($Action -ne 'Bootstrap'){
         if($Ui){
             # Freshkit: run the app stage here, at script scope, in this already elevated and logged process.
             # (Calling it from inside a module function breaks the module when the script re-imports it.)
-            $appParams=@{Action=$Action;ExpectedUserSid=$sid;ExpectedVersion=$ready.Version}
+            $appParams=@{Action=$Action;ExpectedUserSid=$sid;Ui=$true}
+            if($version){$appParams.ExpectedVersion=$version}
             if($ids.Count){$appParams.Apps=$ids}
             if($All){$appParams.All=$true}
             if($SkipDrivers){$appParams.SkipDrivers=$true}
@@ -76,6 +83,6 @@ try {
             & (Join-Path $PSScriptRoot 'Install-ChocolateyApps.ps1') @appParams
             exit ([int]$global:LASTEXITCODE)
         }
-        Open-ChocolateyAppWindow -Script (Join-Path $PSScriptRoot 'Install-ChocolateyApps.ps1') -Action $Action -Apps $ids -All:$All -ExpectedUserSid $sid -ExpectedVersion $ready.Version
+        Open-ChocolateyAppWindow -Script (Join-Path $PSScriptRoot 'Install-ChocolateyApps.ps1') -Action $Action -Apps $ids -All:$All -ExpectedUserSid $sid -ExpectedVersion $version
     }
 } catch {Write-Error $_ -ErrorAction Continue;exit 1}

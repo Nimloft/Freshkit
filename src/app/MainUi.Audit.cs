@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -21,7 +22,7 @@ namespace Freshkit
             Act("BtnViewVerification", delegate
             {
                 if (postAuditTarget != null && postAuditReport != null && !running)
-                    BuildAuditWindow(postAuditTarget, postAuditReport, "Post-setup verification", true).ShowDialog();
+                    BuildAuditWindow(postAuditTarget, postAuditReport, "Finish setup", true).ShowDialog();
             });
             RenderPostAudit();
         }
@@ -110,11 +111,16 @@ namespace Freshkit
             if (record == null) return;
             ApplyPendingSteamLibraries(record);
             var job = record.VerificationJob ?? record.Recipe;
-            if (job == null || string.IsNullOrEmpty(job.ListText) || (job.Action != "Install" && job.Action != "Drivers" && string.IsNullOrEmpty(job.DriverKit) && (job.DebloatArgs == null || job.DebloatArgs.Count == 0))) return;
+            if (job == null || string.IsNullOrEmpty(job.ListText) || (job.Action != "Install" && job.Action != "Drivers" &&
+                string.IsNullOrEmpty(job.DriverKit) && string.IsNullOrEmpty(job.RestoreZip) && record.SteamResult == null &&
+                (job.ManualApps == null || job.ManualApps.Count == 0) && (job.DebloatArgs == null || job.DebloatArgs.Count == 0))) return;
             var target = AuditTarget.FromJob(job);
             // Device health is useful after any full app setup, including when drivers were skipped.
             if (job.Action == "Install") target.CheckDevices = true;
             target.Stages = new List<SetupStage>();
+            target.ExtraChecklistItems = new List<AuditRow>();
+            if (record.SettingsIssues != null) target.ExtraChecklistItems.AddRange(record.SettingsIssues);
+            if (record.SteamResult != null) target.ExtraChecklistItems.Add(record.SteamResult);
             if (record.Steps != null) foreach (var step in record.Steps)
                 target.Stages.Add(new SetupStage { Id = step.Id, Name = step.Name, Status = step.Status, Detail = step.Detail });
             RefreshPostAudit(target);
@@ -157,6 +163,11 @@ namespace Freshkit
                     var panel = new StackPanel();
                     panel.Children.Add(new TextBlock { Text = row.Name + " · " + row.Status, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = row.Status == "Verified" ? Frozen("#34D399") : row.Status == "Unknown" ? Frozen("#A7B0BF") : Frozen("#FBBF24") });
                     panel.Children.Add(new TextBlock { Text = row.Category + " · " + row.Detail, TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#A7B0BF"), Margin = new Thickness(0, 6, 0, 0) });
+                    if (postSetup && row.Issue)
+                    {
+                        panel.Children.Add(new TextBlock { Text = row.NextStep, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+                        AddChecklistAction(panel, row, window);
+                    }
                     rows.Children.Add(new Border { Tag = row, Child = panel, Background = Frozen("#1B2029"), CornerRadius = new CornerRadius(8), Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 10) });
                 }
                 if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = shown.Rows.Count == 0 ? "This selection has no comparable app, Windows or backup settings." : "No items need attention. Clear the filter to see all verified checks.", TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#A7B0BF") });
@@ -182,6 +193,31 @@ namespace Freshkit
             window.Loaded += delegate { if (initial == null) scan(); };
             window.Closed += delegate { closed = true; generation++; };
             render(); return window;
+        }
+
+        void AddChecklistAction(StackPanel panel, AuditRow row, Window owner)
+        {
+            string label, target;
+            if (row.Key == "default-apps") { label = "Open Default apps"; target = "ms-settings:defaultapps"; }
+            else if (row.Key == "windows-update" || row.Key == "restart") { label = "Open Windows Update"; target = "ms-settings:windowsupdate"; }
+            else if (row.Category == "Devices") { label = "Open Device Manager"; target = Path.Combine(Environment.SystemDirectory, "devmgmt.msc"); }
+            else if (row.Category == "Apps" && row.Status == "Unknown") { label = "Open Installed apps"; target = "ms-settings:appsfeatures"; }
+            else if (row.Key.StartsWith("restore:", StringComparison.Ordinal) || row.Key == "stage:Settings") { label = "Retry failed setup"; target = null; }
+            else if (row.Key == "steam") { label = "Retry Steam libraries"; target = null; }
+            else return;
+            var button = new Button { Content = label, Style = StyleOf("Secondary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
+            button.Click += delegate
+            {
+                if (target == null)
+                {
+                    owner.Close();
+                    if (row.Key == "steam") StartPostSetupVerification(sessionSetup); else RetryFailed();
+                    return;
+                }
+                try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+                catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Couldn't open " + label.Substring(5)); }
+            };
+            panel.Children.Add(button);
         }
     }
 }

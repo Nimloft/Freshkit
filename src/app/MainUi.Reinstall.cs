@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Freshkit
@@ -17,6 +19,7 @@ namespace Freshkit
         void InitReinstallAndDailyBackup()
         {
             Act("BtnPrepareReinstall", delegate { PrepareForReinstall(); });
+            Act("BtnCapturePc", delegate { CaptureCurrentPc(); });
             Act("BtnRestoreReinstall", delegate { RestoreFromReinstallFolder(); });
             var time = Get<ComboBox>("DailyBackupTime");
             foreach (string t in new[] { "00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00" }) time.Items.Add(t);
@@ -49,6 +52,77 @@ namespace Freshkit
             RefreshDailyBackup();
         }
 
+        Window ReinstallReviewWindow(string title, out DockPanel panel)
+        {
+            var window = new Window { Title = title, Owner = Window, Width = 760, Height = 640, MinWidth = 540, MinHeight = 360,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#13161C"), Foreground = Frozen("#E8EAED"), FontFamily = Window.FontFamily };
+            panel = new DockPanel { Margin = new Thickness(24) };
+            window.Content = panel;
+            return window;
+        }
+
+        void CaptureCurrentPc()
+        {
+            if (RunningSetup()) return;
+            var recipe = CaptureRecipe();
+            recipe.Apps.Clear(); recipe.Tweaks.Clear(); recipe.Remove.Clear(); recipe.ManualApps.Clear(); recipe.ForceEdge = false;
+            DockPanel panel;
+            var dialog = ReinstallReviewWindow("Capture my current PC", out panel);
+            var status = new TextBlock { Text = "Checking installed apps and Windows settings…", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+            DockPanel.SetDock(status, Dock.Top); panel.Children.Add(status);
+            var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+            DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);
+            var apply = new Button { Content = "Apply to session", Style = StyleOf("Primary"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+            var cancel = new Button { Content = "Close", Style = StyleOf("Secondary"), IsCancel = true };
+            footer.Children.Add(apply); footer.Children.Add(cancel);
+            var rows = new StackPanel();
+            panel.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            var picks = new List<KeyValuePair<CheckBox, CaptureChoice>>();
+            bool closed = false;
+            dialog.Closed += delegate { closed = true; };
+            apply.Click += delegate
+            {
+                if (RunningSetup()) return;
+                var chosen = SetupRecipe.Parse(recipe.Serialize(), recipe.ListText);
+                foreach (var pick in picks) if (pick.Key.IsChecked == true) pick.Value.Apply(chosen);
+                try { ApplyRecipe(chosen); dialog.DialogResult = true; Navigate("NavApps"); }
+                catch (Exception ex) { status.Text = "Couldn't apply the capture. " + ex.Message; }
+            };
+            dialog.Loaded += delegate
+            {
+                new Thread(delegate ()
+                {
+                    try
+                    {
+                        var definitions = Debloat.Load();
+                        var facts = AuditScan.Scan(new AuditTarget { Recipe = recipe, Capture = true }, definitions);
+                        var proposed = PcCapture.Propose(recipe, facts, definitions);
+                        if (Window.Dispatcher.HasShutdownStarted) return;
+                        Ui(delegate
+                        {
+                            if (closed) return;
+                            status.Text = proposed.Count == 0 ? "No entries were identified." :
+                                "Untick anything you want to leave behind. Apply replaces this session's app and Windows tweak selections. Export a recipe or prepare a reinstall folder to keep it.";
+                            if (facts.Registry == null || !facts.Registry.Complete) status.Text += "\nThe Windows app inventory was incomplete.";
+                            foreach (string error in facts.Errors) status.Text += "\n" + error;
+                            foreach (var item in proposed)
+                            {
+                                var check = new CheckBox { Content = new TextBlock { Text = item.Name + " · " + item.Detail, TextWrapping = TextWrapping.Wrap },
+                                    IsChecked = true, Style = StyleOf("Switch"), Margin = new Thickness(0, 0, 0, 8) };
+                                rows.Children.Add(check); picks.Add(new KeyValuePair<CheckBox, CaptureChoice>(check, item));
+                            }
+                            apply.IsEnabled = proposed.Count > 0;
+                        });
+                    }
+                    catch (Exception ex)
+                    {
+                        if (!Window.Dispatcher.HasShutdownStarted) Ui(delegate { if (!closed) status.Text = "Couldn't capture this PC. " + ex.Message; });
+                    }
+                }) { IsBackground = true }.Start();
+            };
+            dialog.ShowDialog();
+        }
+
         void RefreshDailyBackup()
         {
             new System.Threading.Thread(delegate ()
@@ -73,11 +147,11 @@ namespace Freshkit
             }) { IsBackground = true }.Start();
         }
 
-        string ChooseReinstallFolder(string description)
+        string ChooseReinstallFolder(string description, Window owner = null)
         {
             using (var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = description, ShowNewFolderButton = true })
             {
-                if (dialog.ShowDialog(new WindowHandle(new System.Windows.Interop.WindowInteropHelper(Window).Handle)) != System.Windows.Forms.DialogResult.OK) return null;
+                if (dialog.ShowDialog(new WindowHandle(new System.Windows.Interop.WindowInteropHelper(owner ?? Window).Handle)) != System.Windows.Forms.DialogResult.OK) return null;
                 return dialog.SelectedPath;
             }
         }
@@ -151,13 +225,14 @@ namespace Freshkit
                 if (new FileInfo(recipePath).Length > 4 * 1024 * 1024) throw new InvalidDataException("The recipe exceeds 4 MB.");
                 bool custom;
                 var recipe = SetupRecipe.Parse(File.ReadAllText(recipePath), Engine.CurrentListText(out custom));
+                var libraries = ReviewSteamLibraries(manifest.SteamLibraries);
+                if (libraries == null) return;
                 string zip = manifest.SettingsBackup.Length > 0 ? Path.Combine(folder, manifest.SettingsBackup) : null;
                 var extra = new StringBuilder();
                 extra.AppendLine("Reinstall folder: " + folder);
                 if (zip != null && File.Exists(zip)) extra.AppendLine("Settings restored after setup: " + manifest.SettingsBackup);
                 else { extra.AppendLine(zip == null ? "No settings backup in this kit." : "Settings backup " + manifest.SettingsBackup + " is missing, so settings won't be restored."); zip = null; }
-                extra.Append(manifest.SteamLibraries.Count == 0 ? "No Steam libraries to re-add." : "Steam libraries re-added after setup: " + string.Join(", ", manifest.SteamLibraries.ToArray()));
-                var libraries = manifest.SteamLibraries;
+                extra.Append(libraries.Count == 0 ? "No Steam libraries selected." : "Steam libraries re-added after setup: " + string.Join(", ", libraries.ToArray()));
                 PreviewRecipeWith(recipe, "Restore from reinstall folder?", extra.ToString(), delegate
                 {
                     if (zip != null) Get<TextBox>("ArchiveBox").Text = zip;
@@ -170,16 +245,61 @@ namespace Freshkit
             catch (Exception ex) { Info("Couldn't open the reinstall folder", ex.Message); }
         }
 
+        List<string> ReviewSteamLibraries(List<string> saved)
+        {
+            var resolved = saved.FindAll(SteamLibraries.Exists);
+            var missing = saved.FindAll(path => !resolved.Contains(path));
+            if (missing.Count == 0) return resolved;
+            DockPanel panel;
+            var dialog = ReinstallReviewWindow("Locate moved Steam libraries", out panel);
+            var intro = new TextBlock { Text = "Choose the new folder for each moved library. It must contain its steamapps folder. Unresolved entries are skipped.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
+            DockPanel.SetDock(intro, Dock.Top); panel.Children.Add(intro);
+            var next = new Button { Content = "Continue to recipe", Style = StyleOf("Primary"), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+            DockPanel.SetDock(next, Dock.Bottom); panel.Children.Add(next);
+            var rows = new StackPanel();
+            panel.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            var mappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in missing)
+            {
+                var label = new TextBlock { Text = path + " · folder missing", TextWrapping = TextWrapping.Wrap };
+                rows.Children.Add(label);
+                var browse = new Button { Content = "Locate folder…", Style = StyleOf("Secondary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 14) };
+                rows.Children.Add(browse);
+                browse.Click += delegate
+                {
+                    string folder = ChooseReinstallFolder("Locate the Steam library previously at " + path, dialog);
+                    if (folder == null) return;
+                    if (!SteamLibraries.Exists(folder))
+                    {
+                        string current;
+                        label.Text = path + (mappings.TryGetValue(path, out current) ? "\nCurrent replacement: " + current : "") + "\nChoose a folder that contains steamapps.";
+                        return;
+                    }
+                    mappings[path] = folder; label.Text = path + "\nNew folder: " + folder;
+                };
+            }
+            next.Click += delegate { dialog.DialogResult = true; };
+            if (dialog.ShowDialog() != true) return null;
+            foreach (string folder in mappings.Values)
+                if (!resolved.Exists(p => SteamLibraries.SamePath(p, folder))) resolved.Add(folder);
+            return resolved;
+        }
+
         void ApplyPendingSteamLibraries(SetupRecord record)
         {
             var job = record.Recipe;
             if (job == null || job.SteamLibraries == null || job.SteamLibraries.Count == 0) return;
             var libraries = job.SteamLibraries;
-            job.SteamLibraries = null;
-            if (record.VerificationJob != null) record.VerificationJob.SteamLibraries = null;
+            bool complete;
+            string message = SteamLibraries.ApplyToInstalledSteam(libraries, delegate (string name) { var found = Process.GetProcessesByName(name); bool any = found.Length > 0; foreach (var p in found) p.Dispose(); return any; }, out complete);
+            record.SteamResult = new AuditRow { Category = "Setup", Key = "steam", Name = "Reconnect Steam libraries", Status = complete ? "Verified" : "Attention", Detail = message };
+            if (complete)
+            {
+                job.SteamLibraries = null;
+                if (record.VerificationJob != null) record.VerificationJob.SteamLibraries = null;
+                pendingSteamLibraries = null;
+            }
             if (File.Exists(SetupProgress.PathName)) { try { SetupProgress.Save(record); } catch { } }
-            pendingSteamLibraries = null;
-            string message = SteamLibraries.ApplyToInstalledSteam(libraries, delegate (string name) { var found = Process.GetProcessesByName(name); bool any = found.Length > 0; foreach (var p in found) p.Dispose(); return any; });
             if (message != null) Log(message);
         }
     }

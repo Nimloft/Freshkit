@@ -73,6 +73,29 @@ namespace Freshkit
             var truncated = AuditScan.ParseWinget(0, "Name        Id                Version\n-------------------------------------\nExample     Example.Tool…     1.0\n");
             Check(!truncated.Complete && truncated.Versions.Count == 0, "Truncated winget identities cannot establish absence or package presence");
             Check(!AuditScan.ParseWinget(-1, "").Complete && !AuditScan.ParseWinget(0, "localized or unexpected output").Complete, "Timeout and unrecognized inventory output remain incomplete");
+            string table = string.Format("{0,-24}{1,-24}{2,-12}{3}\n", "Name", "Id", "Version", "Source") + new string('-', 75) + "\n" +
+                string.Format("{0,-24}{1,-24}{2,-12}{3}\n", "New app", "Example.New", "1.0", "winget") +
+                string.Format("{0,-24}{1,-24}{2,-12}{3}\n", "Custom app", "Example.Custom", "1.0", "private");
+            var discovered = AuditScan.ParseWinget(0, table);
+            Check(discovered.CatalogNames.Count == 1 && discovered.CatalogNames["Example.New"] == "New app", "Capture only proposes installable winget entries from the built-in sources");
+            var catalogue = Target().Recipe;
+            facts = Facts();
+            facts.Registry = new InstalledSnapshot(new[] {
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|unlinked", Name = "GitHub Tool", PackageId = "unrelated" },
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|component", Name = "Hidden Component", SystemComponent = true },
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|winget", Name = "New app", PackageId = "Example.New" }
+            }, new Dictionary<string, string>());
+            facts.WingetCatalog["Example.New"] = discovered.CatalogNames["Example.New"];
+            facts.Features[toggle.FeatureId] = "Applied";
+            var captured = new SetupRecipe { ListText = catalogue.ListText };
+            foreach (var option in PcCapture.Propose(catalogue, facts, definitions)) option.Apply(captured);
+            captured = SetupRecipe.Parse(captured.Serialize(), catalogue.ListText);
+            Check(captured.Apps.Count == 1 && captured.Apps[0] == "winget:Example.New" && captured.Tweaks.Contains(toggle.FeatureId), "Capture records confirmed apps, including out-of-catalog winget packages, and verified settings");
+            Check(captured.ManualApps.Count == 1 && captured.ManualApps[0] == "GitHub Tool", "An unlinked GitHub namesake stays manual, and hidden components and matched apps stay out of the manual checklist");
+            var capturedTarget = new AuditTarget { Recipe = captured, Stages = new List<SetupStage>() };
+            var finish = SetupAudit.Evaluate(capturedTarget, facts, definitions);
+            string finishReport = SetupReport.Html(null, null, finish, DateTime.UtcNow, "fixture", s => s);
+            Check(finishReport.Contains("Finish setup checklist") && finishReport.Contains("publisher&#39;s site") && finishReport.Contains("GitHub Tool"), "Manual install steps are exported in the finish setup checklist");
             string folder = Path.Combine(Path.GetTempPath(), "Freshkit-audit-test-" + Guid.NewGuid().ToString("N"));
             string previous = Engine.SessionList;
             try

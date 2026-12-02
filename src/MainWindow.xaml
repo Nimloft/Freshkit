@@ -989,6 +989,9 @@
                 <Border Style="{StaticResource IconBadge}"><TextBlock x:Name="KitGlyph" Style="{StaticResource BadgeGlyph}" Text="&#xE8B7;"/></Border>
                 <TextBlock x:Name="KitStatus" Style="{StaticResource CardTitle}" Text="No kit found"/>
                 <TextBlock x:Name="KitDetail" Style="{StaticResource CardText}" Text=""/>
+                <Expander Header="Offline readiness for selected apps" Margin="0,8,0,6">
+                  <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="KitReadiness" Style="{StaticResource CardText}"/></ScrollViewer>
+                </Expander>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="BtnKitInstall" Style="{StaticResource Primary}" Content="Install from kit" Margin="0,0,10,0"/>
                   <Button x:Name="BtnKitOpen" Style="{StaticResource Ghost}" Content="Choose kit folder"/>
@@ -1046,6 +1049,8 @@
             <WrapPanel Margin="0,16,0,0">
               <Button x:Name="BtnRetryFailed" Style="{StaticResource Primary}" Content="Retry failed" Margin="0,0,10,0"/>
               <Button x:Name="BtnResume" Style="{StaticResource Secondary}" Content="Continue saved install" Margin="0,0,10,0"/>
+              <Button x:Name="BtnRestartNow" Style="{StaticResource Primary}" Content="Restart now" Margin="0,0,10,0" Visibility="Collapsed"/>
+              <Button x:Name="BtnRestartLater" Style="{StaticResource Secondary}" Content="Resume after I restart" Margin="0,0,10,0" Visibility="Collapsed"/>
               <Button x:Name="BtnCancelResume" Style="{StaticResource Secondary}" Content="Cancel saved install" Margin="0,0,10,0"/>
               <Button x:Name="BtnSaveReport" Style="{StaticResource Secondary}" Content="Save report…" Margin="0,0,10,0" Visibility="Collapsed" ToolTip="Save a one-page summary of this setup (HTML) to keep or share. It leaves out your user name, PC name and user folder."/>
               <Button x:Name="BtnOpenLogs" Style="{StaticResource Ghost}" Content="Open log folder"/>
@@ -1053,7 +1058,7 @@
             </WrapPanel>
             <TextBlock x:Name="VerificationSummary" Text="Verification runs after setup finishes." Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
             <WrapPanel Margin="0,8,0,0">
-              <Button x:Name="BtnViewVerification" Style="{StaticResource Secondary}" Content="View verification" Visibility="Collapsed" Margin="0,0,8,0"/>
+              <Button x:Name="BtnViewVerification" Style="{StaticResource Secondary}" Content="Finish setup checklist" Visibility="Collapsed" Margin="0,0,8,0"/>
               <Button x:Name="BtnVerifySetup" Style="{StaticResource Ghost}" Content="Verify again" Visibility="Collapsed"/>
             </WrapPanel>
           </StackPanel>
@@ -1242,6 +1247,7 @@
                 <TextBlock Style="{StaticResource CardText}" Text="Prepare for reinstall saves your recipe (apps, tweaks and backup choices), a settings backup and your Steam library locations to one folder. Drivers aren't copied. After reinstalling, restore from that folder to set everything up again."/>
                 <StackPanel Orientation="Horizontal">
                   <Button x:Name="BtnPrepareReinstall" Style="{StaticResource Primary}" Content="Prepare for reinstall..." Margin="0,0,10,0"/>
+                  <Button x:Name="BtnCapturePc" Style="{StaticResource Secondary}" Content="Capture my current PC…" Margin="0,0,10,0"/>
                   <Button x:Name="BtnRestoreReinstall" Style="{StaticResource Secondary}" Content="Restore from folder..."/>
                 </StackPanel>
               </StackPanel>
@@ -1403,8 +1409,11 @@
               <Border x:Name="ReviewKitCard" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,10">
                 <StackPanel>
                   <DockPanel Margin="0,0,0,12"><Button x:Name="BtnReviewKit" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Edit kit"/><TextBlock Text="Offline kit" FontWeight="SemiBold"/></DockPanel>
-                  <CheckBox x:Name="ReviewKit" Style="{StaticResource Switch}"><TextBlock Text="Apply kit drivers and saved Wi-Fi before setup" TextWrapping="Wrap"/></CheckBox>
-                  <TextBlock x:Name="ReviewKitDetail" Foreground="{StaticResource Muted}" Margin="0,10,0,0"/>
+                  <CheckBox x:Name="ReviewKit" Style="{StaticResource Switch}"><TextBlock Text="Use kit drivers, Wi-Fi profiles and cached app installers" TextWrapping="Wrap"/></CheckBox>
+                  <TextBlock x:Name="ReviewKitDetail" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                  <Expander Header="Offline readiness for selected apps" Margin="0,8,0,0">
+                    <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="ReviewKitReadiness" Style="{StaticResource CardText}"/></ScrollViewer>
+                  </Expander>
                 </StackPanel>
               </Border>
               <Border x:Name="ReviewRestoreCard" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,10">
@@ -1418,7 +1427,7 @@
             </StackPanel>
           </ScrollViewer>
           <StackPanel Grid.Row="2" Margin="0,16,0,0">
-            <TextBlock Text="Windows will ask for administrator permission. Your PC may restart; sign back in to the same account and Freshkit will continue." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" LineHeight="18"/>
+            <TextBlock Text="Windows will ask for administrator permission. If setup needs a restart, Progress shows when to restart and what will continue after sign-in." Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12" LineHeight="18"/>
             <TextBlock x:Name="ReviewValidation" Foreground="{StaticResource Warn}" TextWrapping="Wrap" Margin="0,6,0,0"/>
             <Grid Margin="0,12,0,0">
               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

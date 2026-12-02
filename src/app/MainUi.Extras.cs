@@ -33,7 +33,7 @@ namespace Freshkit
 
         void SaveSetupReport()
         {
-            if (lastSnapshot == null) return;
+            if (lastSnapshot == null && postAuditReport == null) return;
             var picker = new Microsoft.Win32.SaveFileDialog { Filter = "Web page (*.html)|*.html", FileName = "freshkit-setup-report-" + DateTime.Now.ToString("yyyyMMdd") + ".html", OverwritePrompt = true, Title = "Save setup report" };
             if (picker.ShowDialog(Window) != true) return;
             try { File.WriteAllText(picker.FileName, SetupReportHtml(DateTime.Now), new UTF8Encoding(false)); Log("Saved the setup report."); }

@@ -23,7 +23,7 @@ namespace Freshkit
 
     internal sealed class RunSnapshot
     {
-        public string RunId = "", Status = "", Failure = "", Current = "";
+        public string RunId = "", Status = "", Failure = "", Current = "", RestartReason = "", Next = "";
         public bool IsReport;
         public DateTime When;
         public readonly List<RunRow> Rows = new List<RunRow>();
@@ -131,7 +131,7 @@ namespace Freshkit
         internal static RunSnapshot Parse(string id, object st, bool workerAlive, DateTime nowUtc)
         {
             {
-                var s = new RunSnapshot { RunId = id, Status = J.S(st, "Status"), Failure = J.S(st, "Failure") };
+                var s = new RunSnapshot { RunId = id, Status = J.S(st, "Status"), Failure = J.S(st, "Failure"), RestartReason = J.S(st, "LastRebootReason") };
                 DateTime.TryParse(J.S(st, "UpdatedUtc"), null, DateTimeStyles.RoundtripKind, out s.When);
                 if (!workerAlive && (s.Status == "Running" || (s.Status == "Ready" && nowUtc - s.When.ToUniversalTime() > TimeSpan.FromMinutes(2))))
                     s.Status = "Interrupted";
@@ -159,6 +159,7 @@ namespace Freshkit
                             running ? "Installing..." : stopped ? "Interrupted" : (s.Status == "AwaitingReboot" ? "After restart" : "Queued"),
                             running ? "In progress" : stopped ? "Stopped part-way. Continue saved install checks it and tries again." : "", KindOf(pkg, driver));
                         if (running || stopped) s.Current = row.Name;
+                        if (s.Next.Length == 0) s.Next = row.Name;
                         s.Rows.Add(row); Count(s, row);
                     }
                 }

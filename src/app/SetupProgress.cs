@@ -19,12 +19,14 @@ namespace Freshkit
         public JobSpec Recipe;
         public JobSpec VerificationJob;
         public List<SetupStage> Steps;
+        public List<AuditRow> SettingsIssues;
+        public AuditRow SteamResult;
     }
     internal static class SetupProgress
     {
         public static bool VerifyAfterExit(JobSpec spec, int exitCode, bool engineActive, bool engineReportAvailable)
         {
-            return spec.Action != "CancelResume" && exitCode != 3010 && exitCode != Proc.UacDeclined &&
+            return spec.Action != "CancelResume" && spec.Action != "Resume" && exitCode != 3010 && exitCode != Proc.UacDeclined &&
                 !engineActive && (!spec.TrackAsInstall || !engineReportAvailable);
         }
 
@@ -34,6 +36,11 @@ namespace Freshkit
             var original = retry ? previous.VerificationJob ?? previous.Recipe : spec;
             var record = new SetupRecord { StartedUtc = DateTime.UtcNow.ToString("o"), Recipe = spec, Steps = Create(spec),
                 VerificationJob = Engine.Json.Deserialize<JobSpec>(Engine.Json.Serialize(original)) };
+            if (retry)
+            {
+                record.SettingsIssues = previous.SettingsIssues;
+                record.SteamResult = previous.SteamResult;
+            }
             if (retry && previous.Steps != null) foreach (var step in record.Steps)
             {
                 var old = previous.Steps.Find(s => s.Id == step.Id);

@@ -35,6 +35,7 @@ namespace Freshkit
         public bool AllowMismatch;
         public string ListText;
         public List<string> RestoreProfiles;
+        public List<string> ManualApps;
         public List<string> SteamLibraries; // from a reinstall folder; added to Steam after setup
     }
 
@@ -109,7 +110,7 @@ namespace Freshkit
                 if (openProgress || (job != null && job.Stage == "running")) Get<RadioButton>("NavProgress").IsChecked = true;
                 // Mark installed apps without a click. Read-only; skipped while an install is running.
                 else ScanInstalled(false);
-                new Thread(delegate () { bool online = Engine.HasInternet(); Ui(delegate { Get<TextBlock>("SysNet").Text = online ? "Online" : "No internet connection"; RefreshKit(); }); }) { IsBackground = true }.Start();
+                new Thread(delegate () { bool connected = Engine.HasInternet(); Ui(delegate { online = connected; Get<TextBlock>("SysNet").Text = online ? "Online" : "No internet connection"; RefreshKit(); }); }) { IsBackground = true }.Start();
             };
         }
 
@@ -223,7 +224,7 @@ namespace Freshkit
         {
             string meaning; Brush dot;
             if (rc == 0) { meaning = "done"; dot = DotOk; }
-            else if (rc == 3010) { meaning = "restarting to continue"; dot = DotWarn; }
+            else if (rc == 3010) { meaning = "waiting for a restart"; dot = DotWarn; }
             else if (rc == 2) { meaning = "done, some items skipped"; dot = DotWarn; }
             else if (rc == Proc.UacDeclined) { meaning = "cancelled at the administrator prompt"; dot = DotWarn; }
             else { meaning = "finished with errors"; dot = DotBad; }

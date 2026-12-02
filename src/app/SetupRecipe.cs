@@ -12,6 +12,7 @@ namespace Freshkit
         public int Version = 1;
         public string ListText;
         public List<string> Apps = new List<string>(), Tweaks = new List<string>(), Remove = new List<string>(), Backups = new List<string>();
+        public List<string> ManualApps = new List<string>();
         public bool HasWindowsSelections = true, RestorePoint, ForceEdge;
 
         public string Serialize() { return new JavaScriptSerializer { MaxJsonLength = 4 * 1024 * 1024 }.Serialize(this); }
@@ -27,6 +28,7 @@ namespace Freshkit
                 if (J.S(json, "Format") != "FreshkitRecipe" || !(J.Get(json, "Version") is int) || (int)J.Get(json, "Version") != 1) throw new InvalidDataException("Unsupported recipe format or version.");
                 var recipe = new SetupRecipe { ListText = J.Get(json, "ListText") as string, Apps = Strings(json, "Apps"), Tweaks = Strings(json, "Tweaks"), Remove = Strings(json, "Remove"), Backups = Strings(json, "Backups"),
                     HasWindowsSelections = Bool(json, "HasWindowsSelections"), RestorePoint = Bool(json, "RestorePoint"), ForceEdge = Bool(json, "ForceEdge") };
+                if (json.ContainsKey("ManualApps")) recipe.ManualApps = Strings(json, "ManualApps");
                 recipe.Validate(); return recipe;
             }
             catch (ArgumentException ex) { throw new InvalidDataException("Invalid recipe JSON: " + ex.Message, ex); }
@@ -84,16 +86,22 @@ namespace Freshkit
                     string id = J.S(package, "PackageIdentifier");
                     if (!Regex.IsMatch(id, @"\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,199}\z") || (name == "msstore") != Data.IsStoreId(id)) throw new InvalidDataException("Invalid package identifier for " + name + ": " + id);
                     if (selected.Add(id)) recipe.Apps.Add("winget:" + id);
-                    if (known.Add(id))
-                    {
-                        int begin = recipe.ListText.IndexOf("::BEGIN_WINGET", StringComparison.Ordinal);
-                        if (begin < 0) { recipe.ListText += "\r\n::BEGIN_WINGET\r\n::END_WINGET\r\n"; begin = recipe.ListText.IndexOf("::BEGIN_WINGET", StringComparison.Ordinal); }
-                        int at = recipe.ListText.IndexOf('\n', begin) + 1;
-                        recipe.ListText = recipe.ListText.Insert(at, "::WINGET " + id + "|" + id + "|\r\n");
-                    }
+                    if (known.Add(id)) recipe.AddWingetApp(id, id);
                 }
             }
             recipe.Validate(); return recipe;
+        }
+
+        internal void AddWingetApp(string id, string name)
+        {
+            int begin = ListText.IndexOf("::BEGIN_WINGET", StringComparison.Ordinal);
+            if (begin < 0)
+            {
+                ListText += "\r\n::BEGIN_WINGET\r\n::END_WINGET\r\n";
+                begin = ListText.IndexOf("::BEGIN_WINGET", StringComparison.Ordinal);
+            }
+            int at = ListText.IndexOf('\n', begin) + 1;
+            ListText = ListText.Insert(at, "::WINGET " + id + "|" + name + "|\r\n");
         }
     }
 }

@@ -1,18 +1,22 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Freshkit
 {
     internal sealed class AuditTarget
     {
         public SetupRecipe Recipe;
-        public bool CheckDevices;
+        public bool CheckDevices, Capture;
         public List<SetupStage> Stages;
+        public List<AuditRow> ExtraChecklistItems;
 
         public static AuditTarget FromJob(JobSpec spec)
         {
             var recipe = new SetupRecipe { ListText = spec.ListText, HasWindowsSelections = true };
+            if (spec.ManualApps != null) recipe.ManualApps.AddRange(spec.ManualApps);
             if ((spec.Action == "Install" || spec.Action == "Resume") && !string.IsNullOrEmpty(spec.Apps))
                 recipe.Apps.AddRange(spec.Apps.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
             if (spec.DebloatArgs != null)
@@ -37,6 +41,7 @@ namespace Freshkit
         public bool? RestartPending;
         public readonly Dictionary<string, string> Choco = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), Winget = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), Features = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly HashSet<string> Appx = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, string> WingetCatalog = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public readonly List<AuditDevice> Devices = new List<AuditDevice>();
         public readonly Dictionary<string, BackupAvailability> Backups = new Dictionary<string, BackupAvailability>(StringComparer.OrdinalIgnoreCase);
         public readonly List<string> Errors = new List<string>();
@@ -49,6 +54,28 @@ namespace Freshkit
         public string Status { get; set; }
         public string Detail { get; set; }
         public bool Issue { get { return Status != "Verified"; } }
+
+        public string NextStep
+        {
+            get
+            {
+                if (!Issue) return "";
+                string key = Key ?? "";
+                if (Key == "restart") return "Check Windows Update for a restart request, then restart when ready and recheck.";
+                if (Key == "default-apps") return "Choose your preferred browser and file associations in Default apps.";
+                if (Key == "windows-update") return "Open Windows Update and check for outstanding updates.";
+                if (Key == "steam") return "Exit Steam and reconnect the libraries in Freshkit, or open Steam's Settings → Storage and select Add drive.";
+                if (key.StartsWith("restore:", StringComparison.Ordinal) || Key == "stage:Settings") return "Review the restore details, then use Retry failed on Progress.";
+                if (key.StartsWith("manual:", StringComparison.Ordinal)) return "Find the installer on the publisher's site, install the app and open it once to finish setup.";
+                if (Category == "Devices") return (Detail ?? "").IndexOf("problem code 28", StringComparison.Ordinal) >= 0
+                    ? "Check Windows Update for optional drivers, or use the hardware manufacturer's support page for the device."
+                    : "Open Device Manager and review the device's status.";
+                if (Category == "Apps") return Status == "Missing" ? "Review the app's install result and retry failed items from Progress." : "Check Installed apps for this package, then run verification again.";
+                if (Category == "Windows") return "Review the setting in Windows tweaks and recheck it.";
+                if (key.StartsWith("stage:", StringComparison.Ordinal)) return "Review this stage on Progress and retry it if needed.";
+                return "Recheck when the PC is ready.";
+            }
+        }
     }
     internal sealed class AuditReport
     {
@@ -65,6 +92,76 @@ namespace Freshkit
         }
     }
 
+    internal sealed class CaptureChoice
+    {
+        public string Name, Detail;
+        public Action<SetupRecipe> Apply;
+    }
+
+    internal static class PcCapture
+    {
+        internal static List<CaptureChoice> Propose(SetupRecipe catalog, AuditSnapshot facts, Debloat definitions)
+        {
+            var result = new List<CaptureChoice>();
+            var matchedRecords = new HashSet<InstalledRecord>();
+            var catalogIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var package in ListFile.Parse(catalog.ListText).Packages)
+            {
+                string key = Data.KeyFor(package.Source, package.Id);
+                if (package.IsWinget) catalogIds.Add(package.Id);
+                var match = facts.Registry == null ? null : facts.Registry.Resolve(package.Source, package.Id, package.Name);
+                bool exact = match != null && match.Confirmed && match.Reason != "Unique installed display name";
+                bool listed = package.IsWinget ? facts.WingetCatalog.ContainsKey(package.Id) : package.Source == "choco" && facts.Choco.ContainsKey(package.Id);
+                if (!exact && !listed) continue;
+                if (match != null && match.Confirmed && match.Record != null) matchedRecords.Add(match.Record);
+                result.Add(new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key) });
+            }
+            foreach (var entry in facts.WingetCatalog)
+            {
+                string id = entry.Key, name = CleanName(entry.Value);
+                if (catalogIds.Contains(id)) continue;
+                if (name.Length == 0) name = id;
+                var match = facts.Registry == null ? null : facts.Registry.Resolve("winget", id, name);
+                if (match != null && match.Confirmed && match.Record != null && !matchedRecords.Add(match.Record)) continue;
+                result.Add(new CaptureChoice { Name = name, Detail = "winget:" + id,
+                    Apply = recipe => { recipe.AddWingetApp(id, name); recipe.Apps.Add("winget:" + id); } });
+            }
+            if (facts.Registry != null)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var record in facts.Registry.VisibleRecords)
+                {
+                    string name = CleanName(record.Name);
+                    if (name.Length == 0 || matchedRecords.Contains(record) || !seen.Add(name)) continue;
+                    result.Add(new CaptureChoice { Name = name, Detail = "Manual install · no confirmed package match", Apply = recipe => recipe.ManualApps.Add(name) });
+                }
+            }
+            result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
+            if (definitions == null) return result;
+            Func<string, bool> applied = id => { string state; return facts.Features.TryGetValue(id, out state) && state == "Applied"; };
+            foreach (var toggle in definitions.AllToggles)
+            {
+                string id = toggle.FeatureId;
+                if (applied(id)) result.Add(new CaptureChoice { Name = toggle.Label, Detail = "Verified Windows setting", Apply = recipe => { if (!recipe.Tweaks.Contains(id)) recipe.Tweaks.Add(id); } });
+            }
+            foreach (var choice in definitions.AllChoices)
+            {
+                var current = choice.Values.FindAll(ids => ids.Length > 0 && ids.All(applied));
+                if (current.Count != 1) continue;
+                string[] values = current[0];
+                result.Add(new CaptureChoice { Name = choice.Label + " · " + choice.Options[choice.Values.IndexOf(values) + 1], Detail = "Verified Windows setting",
+                    Apply = recipe => { foreach (string id in values) if (!recipe.Tweaks.Contains(id)) recipe.Tweaks.Add(id); } });
+            }
+            return result;
+        }
+
+        static string CleanName(string name)
+        {
+            string cleaned = Regex.Replace(name ?? "", @"[\x00-\x1f|]+", " ").Trim();
+            return cleaned.Length <= 240 ? cleaned : cleaned.Substring(0, 240).TrimEnd();
+        }
+    }
+
     internal static class SetupAudit
     {
         static void Add(AuditReport report, string category, string key, string name, string status, string detail)
@@ -75,10 +172,12 @@ namespace Freshkit
             var report = new AuditReport { CheckedUtc = facts.CheckedUtc };
             var recipe = target.Recipe;
             var selected = new HashSet<string>(recipe.Apps, StringComparer.OrdinalIgnoreCase);
+            bool browserSelected = false;
             foreach (var package in ListFile.Parse(recipe.ListText).Packages)
             {
                 string key = Data.KeyFor(package.Source, package.Id);
                 if (!selected.Contains(key)) continue;
+                browserSelected |= string.Equals(package.Category, "Browsers", StringComparison.OrdinalIgnoreCase);
                 string version;
                 if (package.Source == "choco" && facts.Choco.TryGetValue(package.Id, out version))
                 { Add(report, "Apps", key, package.Name, "Verified", "Chocolatey package registered · " + version + " · " + package.Id); continue; }
@@ -137,8 +236,18 @@ namespace Freshkit
             }
             if (target.CheckDevices || target.Stages != null)
                 Add(report, "Setup", "restart", "Pending restart", facts.RestartPending == false ? "Verified" : facts.RestartPending == true ? "Attention" : "Unknown", facts.RestartPending == true ? "Windows reports a pending restart. Restart when ready, then recheck." : facts.RestartPending == false ? "No standard servicing or file-rename restart signals found." : "Restart signals could not all be read.");
-            if (target.Stages != null) foreach (var stage in target.Stages)
-                if (stage.Status != "Done" && stage.Status != "Skipped") Add(report, "Setup", "stage:" + stage.Id, stage.Name, "Attention", stage.Status + " · " + stage.Detail);
+            if (target.Stages != null)
+            {
+                foreach (var stage in target.Stages)
+                    if (stage.Status != "Done" && stage.Status != "Skipped") Add(report, "Setup", "stage:" + stage.Id, stage.Name, "Attention", stage.Status + " · " + stage.Detail);
+                foreach (string app in recipe.ManualApps)
+                    Add(report, "Manual install", "manual:" + app, app, "Unknown", "The capture recorded this app for manual installation.");
+                if (target.CheckDevices)
+                    Add(report, "Setup", "windows-update", "Check Windows Update", "Unknown", "The setup scan did not check for available Windows updates.");
+                if (browserSelected)
+                    Add(report, "Setup", "default-apps", "Choose a default browser", "Unknown", "Default apps are a personal choice.");
+            }
+            if (target.ExtraChecklistItems != null) report.Rows.AddRange(target.ExtraChecklistItems);
             foreach (string error in facts.Errors) Add(report, "Scan", "error:" + report.Rows.Count, "Incomplete check", "Unknown", error);
             return report;
         }

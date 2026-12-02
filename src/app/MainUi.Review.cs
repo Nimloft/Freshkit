@@ -26,13 +26,13 @@ namespace Freshkit
             {
                 if (Get<CheckBox>("ReviewRestore").Tag == null) ChooseReviewBackup();
             };
-            foreach (string name in new[] { "ReviewTweaks", "ReviewKit" })
+            foreach (string name in new[] { "ReviewKit", "ReviewDrivers", "ReviewUpgrade" })
             {
-                Get<CheckBox>(name).Checked += delegate { UpdateReviewStart(); };
-                Get<CheckBox>(name).Unchecked += delegate { UpdateReviewStart(); };
+                Get<CheckBox>(name).Checked += delegate { RefreshReviewKitOptions(); };
+                Get<CheckBox>(name).Unchecked += delegate { RefreshReviewKitOptions(); };
             }
-            Get<CheckBox>("ReviewDrivers").Checked += delegate { UpdateReviewStart(); };
-            Get<CheckBox>("ReviewDrivers").Unchecked += delegate { UpdateReviewStart(); };
+            Get<CheckBox>("ReviewTweaks").Checked += delegate { UpdateReviewStart(); };
+            Get<CheckBox>("ReviewTweaks").Unchecked += delegate { UpdateReviewStart(); };
             Click("BtnReviewStart", delegate
             {
                 if (running) return;
@@ -46,13 +46,15 @@ namespace Freshkit
                 if (spec == null) return;
                 CloseReview();
                 Navigate("NavProgress");
-                RunJob(spec, null);
+                if (spec.Action == null && spec.DriverKit == null && spec.WifiKit == null &&
+                    spec.DebloatArgs == null && spec.OemRemovals == null) FinishLocalSetup(spec);
+                else RunJob(spec, null);
             });
         }
 
         void CloseReview()
         {
-            reviewPreflightGeneration++; reviewPreflightBusy = false;
+            reviewPreflightGeneration++; reviewPreflightBusy = false; reviewKitCheckGeneration++; reviewKitCheckBusy = false;
             Get<Grid>("ReviewSheet").Visibility = Visibility.Collapsed;
             UpdateModalSurfaces();
             Get<Button>("BtnInstall").Focus();
@@ -97,7 +99,9 @@ namespace Freshkit
             int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count;
             int removals = (debloat == null ? 0 : debloat.SelectedApps().Count) + (oemApps == null ? 0 : SelectedOemApps().Count);
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
-            if (n == 0 && tweaks + removals == 0 && !edge)
+            bool steam = pendingSteamLibraries != null && pendingSteamLibraries.Count > 0;
+            bool manual = manualApps != null && manualApps.Count > 0;
+            if (n == 0 && tweaks + removals == 0 && !edge && !steam && !manual)
             {
                 reviewInitializing = false;
                 Info("Nothing selected", "Pick apps or Windows tweaks before reviewing setup."); return;
@@ -105,11 +109,13 @@ namespace Freshkit
 
             Get<TextBlock>("ReviewSummary").Text = n + " apps · " + tweaks + " tweaks · " + (removals + (edge ? 1 : 0)) + " removals";
             Get<TextBlock>("ReviewAppsTitle").Text = "Apps · " + n + " selected";
-            Get<TextBlock>("ReviewAppsDetail").Text = n > 0 ? appText.ToString() : "No apps selected. Only the enabled sections below will run.";
+            Get<TextBlock>("ReviewAppsDetail").Text = (n > 0 ? appText.ToString() : "No apps selected.") +
+                (steam ? "\n\nSteam libraries to reconnect:\n" + string.Join("\n", pendingSteamLibraries.ToArray()) : "") +
+                (manualApps != null && manualApps.Count > 0 ? "\n\nManual install checklist:\n" + string.Join("\n", manualApps.ToArray()) : "");
             Get<TextBlock>("ReviewInstalled").Text = installed > 0 ? installed + (installed == 1 ? " selected app was" : " selected apps were") + " detected as installed. Choose whether to update below." : "Installed status is based on Scan this PC; unmarked apps may already be installed.";
             Get<CheckBox>("ReviewUpgrade").IsChecked = true;
             RefreshReviewEstimate();
-            Get<CheckBox>("ReviewDrivers").IsChecked = true;
+            Get<CheckBox>("ReviewDrivers").IsChecked = online || Engine.KitAppCount() == 0;
             Get<Border>("ReviewDriverCard").Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
             Get<CheckBox>("ReviewUpgrade").Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
             Get<TextBlock>("ReviewInstalled").Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -122,11 +128,11 @@ namespace Freshkit
 
             int kitDrivers = Engine.KitDriverCount(), kitWifi = Engine.KitWifiCount(), kitApps = Engine.KitAppCount();
             Get<TextBlock>("ReviewKitDetail").Text = kitDrivers + " driver files · " + kitWifi + " saved Wi-Fi networks" + (kitApps > 0 ? " · " + kitApps + " app installers (installed from the kit, online if that fails)" : "");
-            Get<Border>("ReviewKitCard").Visibility = kitDrivers + kitWifi + kitApps > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Get<Border>("ReviewKitCard").Visibility = !string.IsNullOrEmpty(Engine.KitDir) ? Visibility.Visible : Visibility.Collapsed;
             Get<CheckBox>("ReviewKit").IsChecked = kitDrivers + kitWifi + kitApps > 0 && !online;
 
-            string zip = n > 0 ? RestoreCandidate() : null;
-            Get<Border>("ReviewRestoreCard").Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+            string zip = n > 0 || steam ? RestoreCandidate() : null;
+            Get<Border>("ReviewRestoreCard").Visibility = n > 0 || steam ? Visibility.Visible : Visibility.Collapsed;
             Get<CheckBox>("ReviewRestore").Tag = zip;
             Get<CheckBox>("ReviewRestore").IsChecked = zip != null;
             Get<TextBlock>("ReviewBackupPath").Text = zip ?? "No backup selected. Choose a settings backup ZIP to restore after setup.";
@@ -136,6 +142,8 @@ namespace Freshkit
             Get<Grid>("ReviewSheet").Visibility = Visibility.Visible;
             reviewInitializing = false;
             UpdateModalSurfaces();
+            if (!string.IsNullOrEmpty(Engine.KitDir) && Window.IsVisible) CheckKitReadiness(true);
+            else reviewKitFiles = null;
             if (Window.IsVisible) RefreshReviewPreflight();
             UpdateReviewStart();
             Get<Button>("BtnReviewCancel").Focus();
@@ -194,7 +202,10 @@ namespace Freshkit
             int removals = hasTweaks && debloat != null ? debloat.SelectedApps().Count + (Get<CheckBox>("ForceEdgeSwitch").IsChecked == true ? 1 : 0) : 0;
             Get<TextBlock>("ReviewSummary").Text = count + (count == 1 ? " app" : " apps") + " · " + tweaks + (tweaks == 1 ? " tweak" : " tweaks") + " · " + removals + (removals == 1 ? " removal" : " removals");
             bool checkingDrivers = hasApps && Get<CheckBox>("ReviewDrivers").IsChecked == true && DriverPreviewBusy;
-            Get<Button>("BtnReviewStart").IsEnabled = !running && !checkingDrivers && ReviewPreflightReady && (hasApps || hasKit || hasTweaks);
+            bool steam = pendingSteamLibraries != null && pendingSteamLibraries.Count > 0;
+            bool manual = manualApps != null && manualApps.Count > 0;
+            bool checkingKit = reviewKitCheckBusy && Get<CheckBox>("ReviewKit").IsChecked == true;
+            Get<Button>("BtnReviewStart").IsEnabled = !running && !checkingDrivers && !checkingKit && ReviewPreflightReady && (hasApps || hasKit || hasTweaks || steam || manual);
             RenderReviewPreflight();
         }
 
@@ -212,22 +223,27 @@ namespace Freshkit
                 return null;
             }
             var spec = new JobSpec { Title = selection != null ? "Setting up this PC" : "Applying Windows tweaks" };
+            if (manualApps != null && manualApps.Count > 0) spec.ManualApps = new List<string>(manualApps);
+            if (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0)
+            {
+                spec.SteamLibraries = new List<string>(pendingSteamLibraries);
+                if (selection == null) spec.Title = "Restoring this setup";
+            }
             if (selection != null)
             {
                 spec.Action = "Install"; spec.Apps = selection; spec.TrackAsInstall = true;
                 spec.SkipDrivers = Get<CheckBox>("ReviewDrivers").IsChecked != true;
                 spec.Upgrade = Get<CheckBox>("ReviewUpgrade").IsChecked == true;
-                if (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0) spec.SteamLibraries = new List<string>(pendingSteamLibraries);
-                if (Get<CheckBox>("ReviewRestore").IsChecked == true)
+            }
+            if (Get<CheckBox>("ReviewRestore").IsChecked == true)
+            {
+                string zip = Get<CheckBox>("ReviewRestore").Tag as string;
+                if (string.IsNullOrEmpty(zip) || !File.Exists(zip))
                 {
-                    string zip = Get<CheckBox>("ReviewRestore").Tag as string;
-                    if (string.IsNullOrEmpty(zip) || !File.Exists(zip))
-                    {
-                        Get<TextBlock>("ReviewValidation").Text = "Choose an existing backup ZIP, or turn off settings restore."; return null;
-                    }
-                    spec.RestoreZip = zip;
-                    spec.AllowMismatch = Get<CheckBox>("ReviewAllowMismatch").IsChecked == true;
+                    Get<TextBlock>("ReviewValidation").Text = "Choose an existing backup ZIP, or turn off settings restore."; return null;
                 }
+                spec.RestoreZip = zip;
+                spec.AllowMismatch = Get<CheckBox>("ReviewAllowMismatch").IsChecked == true;
             }
             if (Get<CheckBox>("ReviewKit").IsChecked == true)
             {
@@ -239,11 +255,30 @@ namespace Freshkit
                 spec.DebloatArgs = debloat.BuildArguments(Get<CheckBox>("ReviewRestorePoint").IsChecked == true, Get<CheckBox>("ForceEdgeSwitch").IsChecked == true);
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && oemApps != null && SelectedOemApps().Count > 0)
             { spec.OemRemovals = OemApps.JobEntries(SelectedOemApps()); spec.OemRestorePoint = spec.DebloatArgs == null && Get<CheckBox>("ReviewRestorePoint").IsChecked == true; }
-            if (spec.Action == null && spec.DebloatArgs == null && spec.OemRemovals == null && spec.DriverKit == null && spec.WifiKit == null)
+            if (spec.Action == null && spec.DebloatArgs == null && spec.OemRemovals == null && spec.DriverKit == null && spec.WifiKit == null && spec.SteamLibraries == null && spec.RestoreZip == null && spec.ManualApps == null)
             {
                 Get<TextBlock>("ReviewValidation").Text = "Enable a section or go back and select apps to set up."; return null;
             }
             return spec;
+        }
+
+        void FinishLocalSetup(JobSpec spec)
+        {
+            if (RunningSetup()) { Info("Setup is already in progress", "Finish the saved setup before starting another one."); return; }
+            bool custom;
+            spec.ListText = Engine.CurrentListText(out custom);
+            sessionSummary = null;
+            sessionSetup = SetupProgress.Begin(spec, null);
+            if (File.Exists(SetupProgress.PathName)) SetupProgress.Save(sessionSetup);
+            InvalidateAuditResults();
+            Action finish = delegate { StartPostSetupVerification(sessionSetup); PollProgress(); };
+            if (spec.RestoreZip != null) RestoreSetupSettings(spec, delegate { finish(); });
+            else finish();
+        }
+
+        bool RunningSetup()
+        {
+            return running || jobRunning || restoreRunning || Runs.ReadActive() != null;
         }
     }
 }

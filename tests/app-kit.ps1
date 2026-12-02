@@ -29,5 +29,22 @@ try{
     $zip=Get-Kit (Kit 'zip' "InstallerType: zip`n" $null);Assert ($null -eq $zip) 'a folder without a supported installer is not used'
     Assert ($null -eq (Get-Kit (Kit 'nomanifest' $null 'setup.exe'))) 'an installer without its manifest is not used'
     Assert ($null -eq (Get-Kit (Join-Path $dir 'missing'))) 'a missing kit folder is ignored'
+    $offlinePath=Kit 'Apps\Example.Offline' "PackageIdentifier: Example.Offline`nPackageName: Example Offline`nInstallerType: msi" 'offline.msi'
+    Assert ((Get-SetupKitReadiness $offlinePath '' 'Example.Offline') -eq 'Cached installer') 'readiness uses the actual installer and matching manifest'
+    Assert ((Get-SetupKitReadiness $offlinePath '' 'Other.Package') -eq 'Missing installer or matching manifest') 'another package manifest cannot claim offline readiness'
+    Copy-Item -LiteralPath (Join-Path $root 'src\scripts\KitExport.ps1'),(Join-Path $root 'src\payload\Install-Chocolatey.Core.psm1') -Destination $dir
+    $selection=Join-Path $dir 'selection.json'
+    [IO.File]::WriteAllText($selection,'[{"Id":"Example.Offline","Parameters":""},{"Id":"Example.Missing","Parameters":""}]')
+    $readiness=& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'KitExport.ps1') -KitDir $dir -InspectSelection $selection|ConvertFrom-Json
+    Assert ($readiness.'Example.Offline' -eq 'Cached installer' -and $readiness.'Example.Missing' -eq 'Missing installer or matching manifest') 'the kit helper checks selected apps without exporting or installing'
+    & $module {
+        $script:OfflineRegistered=$false
+        function script:Test-SetupUninstallName {param($Name) $script:OfflineRegistered -and $Name -eq 'Example Offline'}
+        function script:Test-SetupWingetInstalled {throw 'An offline install must not depend on winget registration when the uninstall entry is available.'}
+        function script:Get-SetupWingetPath {throw 'App Installer is unavailable in this offline fixture.'}
+        function script:Install-SetupWingetFromKit {param($App,$Id) $script:OfflineRegistered=$true;[pscustomobject]@{ExitCode=3010;PackageName='Example Offline'}}
+    }
+    $result=Invoke-SetupWingetApp ([pscustomobject]@{wingetId='Example.Offline';kitPath=$offlinePath;packageParameters=''})
+    Assert ($result.Status -eq 'RebootRequired' -and $result.Detail -match 'offline kit') 'cached desktop apps install and report pending restarts even when winget is unavailable'
 }finally{Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue}
 Write-Host 'PASS offline app kit manifest parsing, silent switch choice and online fallback (temp folder only)'

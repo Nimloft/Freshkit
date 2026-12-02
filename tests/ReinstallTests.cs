@@ -32,6 +32,7 @@ namespace Freshkit
             check(SteamLibraries.ReadPaths(merged).Count == 4 && merged.TrimEnd().EndsWith("}"), "Merged file stays readable");
             string again = SteamLibraries.Merge(merged, @"C:\Program Files (x86)\Steam", new[] { @"E:\Games\Steam" }, out added);
             check(added == 0 && again == merged, "Merging is idempotent");
+            check(SteamLibraries.Normalize(@"E:\") == @"E:\", "Remapping a library at a drive root preserves its absolute path");
             string created = SteamLibraries.Merge("", @"C:\Program Files (x86)\Steam", new[] { @"D:\SteamLibrary" }, out added);
             var createdPaths = SteamLibraries.ReadPaths(created);
             check(added == 1 && createdPaths.Count == 2 && createdPaths[0] == @"C:\Program Files (x86)\Steam", "A fresh Steam install gets a new library file with its own folder first");
@@ -40,9 +41,21 @@ namespace Freshkit
             check(badFormat, "Unexpected library files are left alone");
 
             // Applying to an installed Steam is never fatal.
-            string message = SteamLibraries.ApplyToInstalledSteam(new List<string> { @"D:\SteamLibrary" }, delegate (string name) { return true; });
+            bool complete;
+            string message = SteamLibraries.ApplyToInstalledSteam(new List<string> { @"D:\SteamLibrary" }, delegate (string name) { return true; }, out complete);
             check(message != null && message.Contains("Steam") && message.Contains("Settings > Storage"), "Steam library problems produce manual instructions instead of failing");
-            check(SteamLibraries.ApplyToInstalledSteam(new List<string>(), delegate (string name) { return false; }) == null, "Nothing to add produces no message");
+            check(SteamLibraries.ApplyToInstalledSteam(new List<string>(), delegate (string name) { return false; }, out complete) == null && complete, "Nothing to add produces no message");
+            string moved = Path.Combine(Path.GetTempPath(), "Freshkit-steam-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(moved);
+                check(!SteamLibraries.Exists(moved), "A replacement Steam path requires a steamapps folder");
+                Directory.CreateDirectory(Path.Combine(moved, "steamapps"));
+                check(SteamLibraries.Exists(moved), "A relocated library root with steamapps can be selected");
+                var updated = SteamLibraries.ReadPaths(SteamLibraries.Merge(vdf, null, new[] { moved }, out added));
+                check(added == 1 && updated.Exists(path => SteamLibraries.SamePath(path, moved)), "The validated replacement is written under its new path");
+            }
+            finally { if (Directory.Exists(moved)) Directory.Delete(moved, true); }
         }
     }
 }

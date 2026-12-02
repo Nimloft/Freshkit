@@ -11,6 +11,7 @@ namespace Freshkit
         public bool Complete;
         public string Error;
         public readonly Dictionary<string, string> Versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, string> CatalogNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
     internal static class AuditScan
     {
@@ -34,6 +35,11 @@ namespace Freshkit
                 if (!row.TryGetValue("Id", out id) || string.IsNullOrWhiteSpace(id)) { result.Complete = false; continue; }
                 if (id.Contains("…") || id.EndsWith("...", StringComparison.Ordinal)) { result.Complete = false; continue; }
                 row.TryGetValue("Version", out version); result.Versions[id] = version ?? "Unknown";
+                string source, name;
+                if (row.TryGetValue("Source", out source) && row.TryGetValue("Name", out name) &&
+                    (source == "winget" || source == "msstore") && (source == "msstore") == Data.IsStoreId(id) &&
+                    Regex.IsMatch(id, @"\A[A-Za-z0-9][A-Za-z0-9.+_-]{0,199}\z"))
+                    result.CatalogNames[id] = name;
             }
             if (!result.Complete) result.Error = "winget truncated some package identities. Unmatched apps remain unknown.";
             return result;
@@ -94,11 +100,11 @@ namespace Freshkit
         public static AuditSnapshot Scan(AuditTarget target, Debloat definitions)
         {
             var facts = new AuditSnapshot();
-            bool needsWinget = false, needsChoco = false;
+            bool needsWinget = target.Capture, needsChoco = target.Capture;
             var selected = new HashSet<string>(target.Recipe.Apps, StringComparer.OrdinalIgnoreCase);
             foreach (var app in ListFile.Parse(target.Recipe.ListText).Packages)
                 if (selected.Contains(Data.KeyFor(app.Source, app.Id))) { needsWinget |= app.IsWinget; needsChoco |= app.Source == "choco"; }
-            bool windows = target.Recipe.HasWindowsSelections && target.Recipe.Tweaks.Count + target.Recipe.Remove.Count > 0;
+            bool windows = target.Capture || (target.Recipe.HasWindowsSelections && target.Recipe.Tweaks.Count + target.Recipe.Remove.Count > 0);
             var removals = new HashSet<string>(target.Recipe.Remove, StringComparer.OrdinalIgnoreCase);
             if (windows && definitions != null) foreach (var removal in definitions.Apps)
                 if (removal.RemovalMethod != "Appx" && (removals.Contains(removal.AppId) || removal.AppIds.Exists(id => removals.Contains(id)))) needsWinget = true;
@@ -107,7 +113,14 @@ namespace Freshkit
             var system = Task.Factory.StartNew(() => WindowsInventory(windows, target.CheckDevices));
             try { facts.Registry = InstalledSnapshot.Capture(); }
             catch (Exception ex) { facts.Errors.Add("Installed-app registry inventory: " + ex.Message); }
-            if (winget != null) { var inventory = winget.Result; facts.WingetComplete = inventory.Complete; foreach (var pair in inventory.Versions) facts.Winget[pair.Key] = pair.Value; if (inventory.Error != null) facts.Errors.Add(inventory.Error); }
+            if (winget != null)
+            {
+                var inventory = winget.Result;
+                facts.WingetComplete = inventory.Complete;
+                foreach (var pair in inventory.Versions) facts.Winget[pair.Key] = pair.Value;
+                foreach (var pair in inventory.CatalogNames) facts.WingetCatalog[pair.Key] = pair.Value;
+                if (inventory.Error != null) facts.Errors.Add(inventory.Error);
+            }
             if (choco != null) { var inventory = choco.Result; facts.ChocoComplete = inventory.Complete; foreach (var pair in inventory.Versions) facts.Choco[pair.Key] = pair.Value; if (inventory.Error != null) facts.Errors.Add(inventory.Error); }
             try
             {
