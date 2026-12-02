@@ -111,7 +111,11 @@ namespace Freshkit
                 new InstalledRecord { RegistryPath = "LocalMachine|Registry32|reader", Name = "Adobe Acrobat Reader DC - English", Publisher = "Adobe Inc." },
                 new InstalledRecord { RegistryPath = "LocalMachine|Registry64|pro", Name = "Adobe Acrobat Pro", Publisher = "Adobe Inc." }
             }, new Dictionary<string, string>());
-            foreach (var option in PcCapture.Propose(duplicates, duplicateFacts, null)) option.Apply(duplicates);
+            var grouped = PcCapture.Propose(duplicates, duplicateFacts, null);
+            Check(grouped.Find(row => row.Name == "iCloud").Grouped.Contains("iCloud Outlook") &&
+                grouped.Find(row => row.Name == "Inno Setup").Grouped.Exists(entry => entry.Contains("winget:JRSoftware.InnoSetup")),
+                "Capture exposes component names and alternate package IDs under the selected parent");
+            foreach (var option in grouped) option.Apply(duplicates);
             Check(duplicates.Apps.Count == 4 && duplicates.Apps.Contains("innosetup") && duplicates.Apps.Contains("git.install") &&
                 duplicates.Apps.Contains("winget:Adobe.Acrobat.Reader.64-bit") && duplicates.Apps.Contains("winget:9PKTQ5699M62"),
                 "Capture keeps one catalog choice per confirmed package family even when package sources report different names");

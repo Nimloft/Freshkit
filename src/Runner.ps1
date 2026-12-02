@@ -6,6 +6,7 @@ param(
     [string]$ListPath='',
     [string]$Apps='',              # comma-separated selection: choco IDs and winget:<Id>
     [string]$ArchivePath='',       # settings archive for Backup/Restore/Inspect
+    [string]$BackupResult='',      # optional session result for GUI backups
     [string]$Profiles='',          # ALL or comma-separated settings profile IDs
     [string]$RunId='',             # Resume/CancelResume target
     [string]$DriverIds='',         # specific failed driver packages to retry
@@ -161,6 +162,7 @@ try {
         if(-not $settings){if($Ui){$params.Ui=$true};if($LogDir){$params.LogDir=$LogDir};if($SkipDrivers -and $Selected -in @('Install','Menu')){$params.SkipDrivers=$true};if($DriverIds){$params.DriverIds=$DriverIds}}
         if($settings){
             if($ArchivePath){$params.ArchivePath=$ArchivePath}
+            if($BackupResult -and $Selected -eq 'Backup'){$params.BackupResult=$BackupResult}
             if($Profiles -eq 'ALL'){$params.All=$true}elseif($Profiles){$params.Apps=@($Profiles -split ','|ForEach-Object {$_.Trim()}|Where-Object {$_})}
             if($Selected -in @('BackupPlan','RestorePlan')){$params.WhatIf=$true}
             if($AllowVersionMismatch -and $childAction -eq 'Restore'){$params.AllowVersionMismatch=$true}

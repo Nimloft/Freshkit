@@ -15,6 +15,7 @@ namespace Freshkit
     {
         List<string> pendingSteamLibraries; // session-only: from the reinstall folder the user chose
         const string DailyBackupTask = "Freshkit daily settings backup";
+        const string ReinstallFolderPrompt = "Choose a folder for your reinstall kit. Use a drive that won't be wiped, such as a second drive or a USB stick.";
 
         void InitReinstallActions()
         {
@@ -78,21 +79,38 @@ namespace Freshkit
             var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);
             var apply = new Button { Content = "Apply to session", Style = StyleOf("Primary"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
+            var prepare = new Button { Content = "Prepare reinstall folder…", Style = StyleOf("Secondary"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
             var cancel = new Button { Content = "Close", Style = StyleOf("Secondary"), IsCancel = true };
-            footer.Children.Add(apply); footer.Children.Add(cancel);
+            footer.Children.Add(apply); footer.Children.Add(prepare); footer.Children.Add(cancel);
             var rows = new StackPanel();
             panel.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             var picks = new List<KeyValuePair<CheckBox, CaptureChoice>>();
             bool closed = false;
+            SetupRecipe toPrepare = null;
+            string destination = null;
             dialog.Closed += delegate { closed = true; };
-            apply.Click += delegate
+            Action<bool> confirmSelection = save =>
             {
                 if (RunningSetup()) return;
-                var chosen = SetupRecipe.Parse(recipe.Serialize(), recipe.ListText);
-                foreach (var pick in picks) if (pick.Key.IsChecked == true) pick.Value.Apply(chosen);
-                try { ApplyRecipe(chosen); dialog.DialogResult = true; Navigate("NavApps"); }
-                catch (Exception ex) { status.Text = "Couldn't apply the capture. " + ex.Message; }
+                try
+                {
+                    var chosen = SetupRecipe.Parse(recipe.Serialize(), recipe.ListText);
+                    foreach (var pick in picks) if (pick.Key.IsChecked == true) pick.Value.Apply(chosen);
+                    ValidateRecipe(chosen);
+                    if (save)
+                    {
+                        destination = ChooseReinstallFolder(ReinstallFolderPrompt, dialog);
+                        if (destination == null) return;
+                        toPrepare = chosen;
+                    }
+                    else ApplyRecipe(chosen);
+                    dialog.DialogResult = true;
+                    if (!save) Navigate("NavApps");
+                }
+                catch (Exception ex) { status.Text = "Couldn't use the capture. " + ex.Message; }
             };
+            apply.Click += delegate { confirmSelection(false); };
+            prepare.Click += delegate { confirmSelection(true); };
             dialog.Loaded += delegate
             {
                 new Thread(delegate ()
@@ -107,16 +125,25 @@ namespace Freshkit
                         {
                             if (closed) return;
                             status.Text = proposed.Count == 0 ? "No entries were identified." :
-                                "Untick anything you want to leave behind. Apply replaces this session's app and Windows tweak selections. Export a recipe or prepare a reinstall folder to keep it.";
+                                "Review what to keep. Apply to session replaces your selections. Prepare reinstall folder saves this capture directly.";
                             if (facts.Registry == null || !facts.Registry.Complete) status.Text += "\nThe Windows app inventory was incomplete.";
                             foreach (string error in facts.Errors) status.Text += "\n" + error;
                             foreach (var item in proposed)
                             {
                                 var check = new CheckBox { Content = new TextBlock { Text = item.Name + " · " + item.Detail, TextWrapping = TextWrapping.Wrap },
                                     IsChecked = true, Style = StyleOf("Switch"), Margin = new Thickness(0, 0, 0, 8) };
-                                rows.Children.Add(check); picks.Add(new KeyValuePair<CheckBox, CaptureChoice>(check, item));
+                                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                                row.Children.Add(check);
+                                if (item.Grouped.Count > 0)
+                                {
+                                    var details = new TextBlock { Text = string.Join("\n", item.Grouped.ToArray()), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 4) };
+                                    row.Children.Add(new Expander { Header = "Grouped entries (" + item.Grouped.Count + ")", Content = details,
+                                        Foreground = Frozen("#A7B0BF"), Margin = new Thickness(47, -4, 0, 6) });
+                                }
+                                rows.Children.Add(row); picks.Add(new KeyValuePair<CheckBox, CaptureChoice>(check, item));
                             }
                             apply.IsEnabled = proposed.Count > 0;
+                            prepare.IsEnabled = apply.IsEnabled;
                         });
                     }
                     catch (Exception ex)
@@ -126,6 +153,7 @@ namespace Freshkit
                 }) { IsBackground = true }.Start();
             };
             dialog.ShowDialog();
+            if (toPrepare != null) ConfirmReinstallFolder(destination, toPrepare);
         }
 
         void RefreshDailyBackup()
@@ -164,9 +192,13 @@ namespace Freshkit
         void PrepareForReinstall()
         {
             if (running) return;
-            string folder = ChooseReinstallFolder("Choose a folder for your reinstall kit. Use a drive that won't be wiped, such as a second drive or a USB stick.");
-            if (folder == null) return;
-            Action go = delegate { WriteReinstallFolder(folder); };
+            string folder = ChooseReinstallFolder(ReinstallFolderPrompt);
+            if (folder != null) ConfirmReinstallFolder(folder, CaptureRecipe());
+        }
+
+        void ConfirmReinstallFolder(string folder, SetupRecipe recipe)
+        {
+            Action go = delegate { WriteReinstallFolder(folder, recipe); };
             if (File.Exists(Path.Combine(folder, ReinstallManifest.FileName)))
             {
                 Action next = go;
@@ -177,22 +209,20 @@ namespace Freshkit
             else go();
         }
 
-        void WriteReinstallFolder(string folder)
+        void WriteReinstallFolder(string folder, SetupRecipe recipe)
         {
             if (running) return;
             var manifest = new ReinstallManifest { CreatedUtc = DateTime.UtcNow.ToString("o") };
             try
             {
-                File.WriteAllText(Path.Combine(folder, manifest.Recipe), CaptureRecipe().Serialize(), new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(folder, manifest.Recipe), recipe.Serialize(), new UTF8Encoding(false));
                 try { manifest.SteamLibraries = SteamLibraries.CollectPortable(); }
                 catch (Exception ex) { Log("Steam libraries couldn't be read: " + ex.Message); }
                 File.WriteAllText(Path.Combine(folder, ReinstallManifest.FileName), manifest.Serialize(), new UTF8Encoding(false));
             }
             catch (Exception ex) { Info("Couldn't prepare the reinstall folder", ex.Message); return; }
 
-            var ids = new List<string>();
-            foreach (ProfileItem p in settingsProfiles) if (p.IsSelected) ids.Add(p.Id);
-            string profiles = ids.Count == 0 || ids.Count == settingsProfiles.Count ? "ALL" : string.Join(",", ids.ToArray());
+            string profiles = recipe.Backups.Count == 0 ? "ALL" : string.Join(",", recipe.Backups.ToArray());
             string zipName = "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip";
             string zip = Path.Combine(folder, zipName);
             Log("Saved recipe and reinstall manifest to " + folder + ". No drivers are copied: setup installs current drivers instead.");
@@ -204,14 +234,16 @@ namespace Freshkit
                     manifest.SettingsBackup = zipName;
                     try { File.WriteAllText(Path.Combine(folder, ReinstallManifest.FileName), manifest.Serialize(), new UTF8Encoding(false)); }
                     catch (Exception ex) { Info("Couldn't update the reinstall manifest", ex.Message); return; }
-                    backupText = "App settings: " + zipName + (rc == 0 ? "" : " (some apps were skipped; see the activity log)") + ".";
+                    backupText = "App settings: " + zipName + ".";
+                    if (skippedBackupProfiles.Count > 0) backupText += " " + skippedBackupProfiles.Count + " skipped. See Needs attention on Settings backup.";
+                    else if (rc != 0) backupText += " See the activity log for details.";
                 }
                 else backupText = "App settings weren't backed up (nothing found, or every app was running). See the activity log; you can run Prepare for reinstall again after closing apps.";
                 Get<TextBox>("ArchiveBox").Text = File.Exists(zip) ? zip : Get<TextBox>("ArchiveBox").Text;
                 string steamText = manifest.SteamLibraries.Count == 0 ? "No Steam libraries outside the Windows drive." : "Steam libraries to re-add: " + string.Join(", ", manifest.SteamLibraries.ToArray()) + ".";
                 Info("Reinstall folder ready", "Saved to " + folder + ".\n\nRecipe: " + manifest.Recipe + " (apps, Windows tweaks, removals and backup choices).\n" + backupText + "\n" + steamText +
                     "\n\nAfter reinstalling Windows, open Freshkit and choose Profile ⋯ → Restore from reinstall folder…");
-            });
+            }, recipe.ListText, ApplyBackupResult);
         }
 
         void RestoreFromReinstallFolder()

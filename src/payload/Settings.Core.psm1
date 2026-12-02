@@ -135,7 +135,7 @@ function Get-SettingsHash {
 }
 function New-SettingsBackup {
     [CmdletBinding(SupportsShouldProcess=$true)]
-    param([object[]]$Profiles,[string]$ArchivePath,[hashtable]$Roots=(Get-SettingsRoots),[hashtable]$InstalledState=$null,[switch]$AllowEmpty)
+    param([object[]]$Profiles,[string]$ArchivePath,[hashtable]$Roots=(Get-SettingsRoots),[hashtable]$InstalledState=$null,[switch]$AllowEmpty,[scriptblock]$OnChecked)
     $path=[IO.Path]::GetFullPath($ArchivePath)
     if([IO.Path]::GetExtension($path) -ne '.zip'){throw 'Settings backup must be a .zip file.'}
     Assert-SettingsPlainPath $path
@@ -143,6 +143,7 @@ function New-SettingsBackup {
     if(-not(Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container)){throw 'Backup destination folder does not exist.'}
     # Freshkit: skip apps that are still running instead of failing the whole backup.
     $running=@(Get-SettingsRunningProfiles $Profiles)
+    if($OnChecked){& $OnChecked $running}
     if($running.Count){
         Write-Warning ('Skipped because still running (close them, then back up again): '+(($running|ForEach-Object {$_.name}) -join ', '))
         $Profiles=@($Profiles|Where-Object {$_.id -notin @($running.id)})

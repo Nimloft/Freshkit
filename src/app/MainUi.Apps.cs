@@ -120,7 +120,7 @@ namespace Freshkit
             groups.Clear();
             var byCat = new Dictionary<string, AppGroup>(StringComparer.OrdinalIgnoreCase);
             var extraGroups = new List<string>();
-            foreach (string c in Categories.Order) byCat[c] = new AppGroup { Name = c, Dot = Categories.Tile(c, 0xFF) };
+            foreach (string c in Categories.Order) byCat[c] = new AppGroup { Name = c };
             foreach (PackageEntry p in lf.Packages)
             {
                 string cat = p.Category ?? Categories.For(p.Id, p.IsWinget);
@@ -134,7 +134,7 @@ namespace Freshkit
                 item.Description = AppDescriptions.For(item.Key);
                 item.Installed = installedKeys.Contains(item.Key);
                 AppGroup g;
-                if (!byCat.TryGetValue(cat, out g)) { g = new AppGroup { Name = cat, Dot = Categories.Tile(cat, 0xFF) }; byCat[cat] = g; extraGroups.Add(cat); }
+                if (!byCat.TryGetValue(cat, out g)) { g = new AppGroup { Name = cat }; byCat[cat] = g; extraGroups.Add(cat); }
                 item.Changed = delegate { g.Refresh(); UpdateCount(); if (item.IsSelected && !batching && !applyingProfile) TickDependencies(item); };
                 g.Items.Add(item);
                 apps.Add(item);
@@ -154,7 +154,8 @@ namespace Freshkit
             foreach (BackupProfile p in BackupCatalog.Load(Engine.CurrentListText(out external)))
             {
                 var paths = new List<string>(); foreach (BackupRule rule in p.Rules) paths.Add(rule.Root + ":" + rule.Path);
-                settingsProfiles.Add(new ProfileItem { Id = p.Id, Name = p.Name, Tooltip = string.Join("\n", paths.ToArray()) });
+                settingsProfiles.Add(new ProfileItem { Id = p.Id, Name = p.Name, Tooltip = string.Join("\n", paths.ToArray()),
+                    SkippedLastBackup = skippedBackupProfiles != null && skippedBackupProfiles.Contains(p.Id) });
             }
             RefreshSettingsAvailability();
 
@@ -200,9 +201,9 @@ namespace Freshkit
         void BuildRail()
         {
             rail.Clear();
-            rail.Add(NewFilter("*", "All apps", (Brush)Window.FindResource("Subtle")));
-            rail.Add(NewFilter("selected", "Selected", (Brush)Window.FindResource("Accent")));
-            foreach (AppGroup g in groups) rail.Add(NewFilter(g.Name, g.Name, g.Dot));
+            rail.Add(NewFilter("*", "All apps"));
+            rail.Add(NewFilter("selected", "Selected"));
+            foreach (AppGroup g in groups) rail.Add(NewFilter(g.Name, g.Name));
             bool found = false;
             foreach (CategoryFilter c in rail) if (c.Key == categoryFilter) found = true;
             if (!found) categoryFilter = "*";
@@ -210,9 +211,9 @@ namespace Freshkit
             UpdateRailCounts();
         }
 
-        CategoryFilter NewFilter(string key, string name, Brush dot)
+        CategoryFilter NewFilter(string key, string name)
         {
-            var f = new CategoryFilter { Key = key, Name = name, Dot = dot };
+            var f = new CategoryFilter { Key = key, Name = name };
             f.Picked = delegate
             {
                 if (categoryFilter == key) return;
@@ -243,11 +244,11 @@ namespace Freshkit
             }
         }
 
-        /// Cards stretch to fill the row: as many 240px-or-wider columns as fit.
+        /// Fit the widest set of equal columns the catalog viewport can hold.
         void FitCards(double width)
         {
             if (width <= 0) return;
-            const double gap = 10, min = 230;
+            const double gap = 12, min = 225;
             // Each card carries a right margin of gap, so a row needs columns * (card + gap).
             int columns = Math.Max(1, (int)Math.Floor(width / (min + gap)));
             double card = Math.Floor(width / columns - gap - 1);
@@ -293,6 +294,12 @@ namespace Freshkit
         void OnGroupToggle(object sender, RoutedEventArgs e)
         {
             var b = e.OriginalSource as Button;
+            if (b != null && "app-card-options".Equals(b.Tag))
+            {
+                var app = b.DataContext as AppItem;
+                if (app != null) { e.Handled = true; OpenAppOptions(app); }
+                return;
+            }
             if (b == null || !"group-toggle".Equals(b.Tag)) return;
             var g = b.DataContext as AppGroup;
             if (g == null) return;
@@ -320,7 +327,7 @@ namespace Freshkit
         {
             int n = 0, detected = 0;
             foreach (AppItem a in apps) if (a.IsSelected) { n++; if (a.Installed) detected++; }
-            Get<TextBlock>("SelCount").Text = n + " of " + apps.Count + " apps selected" + (detected > 0 ? " · " + detected + " already installed" : "");
+            Get<TextBlock>("SelCount").Text = n + (n == 1 ? " app selected" : " apps selected") + (detected > 0 ? " · " + detected + " already installed" : "");
             UpdateRailCounts();
             UpdateStarterBanner(n);
             int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count, removals = debloat == null ? 0 : debloat.SelectedApps().Count;
@@ -329,7 +336,8 @@ namespace Freshkit
             if (debloat != null && debloat.SelectedFeatures().Count > tweaks) extra.Add((debloat.SelectedFeatures().Count - tweaks) + " selected settings already current");
             if (removals > 0) extra.Add(removals + " preinstalled app" + (removals == 1 ? "" : "s") + " to remove");
             if (Engine.KitDriverCount() > 0 && !online) extra.Add("offline kit drivers");
-            Get<TextBlock>("SelExtra").Text = extra.Count > 0 ? "Plus " + string.Join(" · ", extra.ToArray()) : "No Windows tweaks selected (see Windows tweaks)";
+            Get<TextBlock>("SelExtra").Text = extra.Count > 0 ? string.Join(" · ", extra.ToArray()) : "";
+            Get<TextBlock>("SelExtra").Visibility = extra.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             Get<TextBlock>("InstallText").Text = "Review setup";
             if (!running) Get<Button>("BtnInstall").IsEnabled = n > 0 || tweaks + removals > 0 || edge || (manualApps != null && manualApps.Count > 0);

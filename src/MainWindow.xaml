@@ -108,6 +108,7 @@
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{StaticResource CardHover}"/></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.85"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bd" Property="Opacity" Value="0.4"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -167,7 +168,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="bd" Background="Transparent" CornerRadius="8" Padding="12,9">
+            <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="2,0,0,0" CornerRadius="7" Padding="10,9">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <TextBlock x:Name="ic" Text="{TemplateBinding Tag}" FontFamily="{StaticResource Icons}" FontSize="16" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
@@ -181,9 +182,11 @@
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="#1D232B"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
                 <Setter Property="Foreground" Value="{StaticResource Text}"/>
                 <Setter TargetName="ic" Property="Foreground" Value="{StaticResource Accent}"/>
               </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -404,23 +407,25 @@
       <Setter Property="Margin" Value="2,6,0,10"/>
     </Style>
 
-    <!-- App card: compact, fills the column width set in code (AppCardWidth) -->
     <sys:Double x:Key="AppCardWidth">252</sys:Double>
     <SolidColorBrush x:Key="SelTint" Color="#12241F"/>
     <SolidColorBrush x:Key="SelLine" Color="#26786F"/>
+    <SolidColorBrush x:Key="LibraryCard" Color="#151922"/>
+    <SolidColorBrush x:Key="LibraryPanel" Color="#12161D"/>
     <Style x:Key="AppCard" TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Width" Value="{DynamicResource AppCardWidth}"/>
-      <Setter Property="Margin" Value="0,0,10,10"/>
+      <Setter Property="Height" Value="152"/>
+      <Setter Property="Margin" Value="0,0,12,12"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
-            <Border x:Name="bd" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="10,9,12,9">
+            <Border x:Name="bd" Background="{StaticResource LibraryCard}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,12">
               <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <Border Width="34" Height="34" CornerRadius="8" Background="{Binding TileBrush}">
+                <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Border Width="40" Height="40" HorizontalAlignment="Left" CornerRadius="10" Background="{Binding TileBrush}">
                   <Grid>
-                    <Image Source="{Binding Artwork.Image}" Width="24" Height="24" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Image Source="{Binding Artwork.Image}" Width="27" Height="27" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock Text="{Binding Monogram}" Foreground="{Binding TileForeground}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center">
                       <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -431,15 +436,24 @@
                     </TextBlock>
                   </Grid>
                 </Border>
-                <StackPanel Grid.Column="1" Margin="11,0,8,0" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"/>
-                  <DockPanel Margin="0,3,0,0" LastChildFill="True">
-                    <Border DockPanel.Dock="Right" Background="#12352B" CornerRadius="4" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding InstalledVisibility}"><TextBlock Text="Installed" FontSize="10" Foreground="#6EE7B7"/></Border>
-                    <Border DockPanel.Dock="Right" Background="#232D3E" CornerRadius="4" Padding="5,1" Margin="6,0,0,0" Visibility="{Binding WingetVisibility}"><TextBlock Text="{Binding SourceLabel}" FontSize="10" Foreground="#BED5F5"/></Border>
-                    <TextBlock Text="{Binding CardLine}" FontSize="11" Foreground="{StaticResource Subtle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  </DockPanel>
+                <StackPanel Grid.Row="1" Margin="0,7,0,0">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding CardLine}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                             LineStackingStrategy="BlockLineHeight" LineHeight="15" MaxHeight="30" Margin="0,3,0,0"/>
                 </StackPanel>
-                <Border x:Name="tick" Grid.Column="2" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5" BorderBrush="#4B5563" VerticalAlignment="Center">
+                <DockPanel Grid.Row="2" LastChildFill="True">
+                  <StackPanel DockPanel.Dock="Right" Visibility="{Binding InstalledVisibility}" Orientation="Horizontal">
+                    <Ellipse Width="5" Height="5" Fill="{StaticResource Accent}" Margin="0,0,5,0"/>
+                    <TextBlock Text="Installed" FontSize="11" Foreground="{StaticResource Accent}"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding SourceLabel}" FontSize="11" Foreground="{StaticResource Subtle}"/>
+                </DockPanel>
+                <Button Tag="app-card-options" Style="{StaticResource Ghost}" Padding="0" Width="30" Height="28"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,26,0"
+                        AutomationProperties.Name="{Binding Name, StringFormat='Installation options for {0}'}" ToolTip="Installation options">
+                  <TextBlock Text="&#xE713;" FontFamily="{StaticResource Icons}" FontSize="13" Foreground="{StaticResource Subtle}"/>
+                </Button>
+                <Border x:Name="tick" Width="20" Height="20" CornerRadius="5" BorderThickness="1" BorderBrush="#4B5563" HorizontalAlignment="Right" VerticalAlignment="Top">
                   <TextBlock x:Name="glyph" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource AccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                 </Border>
               </Grid>
@@ -470,10 +484,9 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="bd" Background="Transparent" CornerRadius="7" Padding="10,7">
+            <Border x:Name="bd" Background="Transparent" CornerRadius="6" Padding="10,8" BorderThickness="2,0,0,0" BorderBrush="Transparent">
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <Ellipse Width="7" Height="7" Fill="{Binding Dot}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                 <TextBlock x:Name="name" Grid.Column="1" Text="{Binding Name}" Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock x:Name="count" Grid.Column="2" Text="{Binding Count}" FontSize="11.5" Foreground="{StaticResource Subtle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
               </Grid>
@@ -482,10 +495,12 @@
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="#191D24"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="#1F252E"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
                 <Setter Property="Foreground" Value="{StaticResource Text}"/>
                 <Setter TargetName="name" Property="FontWeight" Value="SemiBold"/>
                 <Setter TargetName="count" Property="Foreground" Value="{StaticResource Accent}"/>
               </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -633,8 +648,7 @@
             <Image Source="{DynamicResource BrandMark}" Width="34" Height="34" Stretch="Uniform"/>
           </Border>
           <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-            <TextBlock Text="Freshkit" FontSize="18" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
-            <TextBlock Text="Fresh start. Your setup." FontSize="11.5" Foreground="{StaticResource Subtle}" TextWrapping="Wrap"/>
+            <TextBlock Text="Freshkit" FontSize="21" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
           </StackPanel>
         </StackPanel>
 
@@ -693,29 +707,30 @@
         <Grid Margin="0,0,8,0">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel>
-            <TextBlock Text="Apps" Style="{StaticResource PageTitle}"/>
-            <TextBlock x:Name="AppsSub" Style="{StaticResource PageSub}" Text="Pick what to install, then review everything before setup starts."/>
+            <TextBlock Text="App library" Style="{StaticResource PageTitle}" FontSize="36" FontWeight="SemiBold"/>
+            <TextBlock x:Name="AppsSub" Style="{StaticResource PageSub}" Text="Choose apps for your next setup."/>
           </StackPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,4,0,0">
             <Button x:Name="BtnScan" Style="{StaticResource Secondary}" Margin="0,0,8,0" ToolTip="Check which apps are already installed on this PC and find others to add to your list.">
               <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D9;" FontFamily="{StaticResource Icons}" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock Text="Scan this PC"/></StackPanel>
             </Button>
-            <Button x:Name="BtnAddApps" Style="{StaticResource Secondary}" ToolTip="Search Chocolatey, winget, the Microsoft Store and GitHub for more apps.">
+            <Button x:Name="BtnAddApps" Style="{StaticResource Primary}" ToolTip="Search Chocolatey, winget, the Microsoft Store and GitHub for more apps.">
               <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="{StaticResource Icons}" VerticalAlignment="Center" Margin="0,0,8,0"/><TextBlock Text="Add apps"/></StackPanel>
             </Button>
           </StackPanel>
         </Grid>
 
         <!-- toolbar: search, profile, more -->
-        <Grid Grid.Row="1" Margin="0,18,8,14">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="360"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Border Grid.Row="1" Margin="0,19,8,18" Background="{StaticResource LibraryPanel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="9">
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="395"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <Grid>
-            <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Tag="Search 240+ apps" Padding="32,7,10,7"/>
+            <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Tag="Search the catalog" AutomationProperties.Name="Search the catalog" Padding="32,8,10,8"/>
             <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" FontSize="12"/>
           </Grid>
           <TextBlock x:Name="ScanSummary" Grid.Column="1" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" FontSize="12" Margin="14,0,10,0" TextTrimming="CharacterEllipsis"/>
           <TextBlock Grid.Column="2" Text="Profile" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-          <ComboBox x:Name="ProfileBox" Grid.Column="3" Width="210" ToolTip="Apply a starter selection or a profile saved this session."/>
+          <ComboBox x:Name="ProfileBox" Grid.Column="3" Width="178" AutomationProperties.Name="Setup profile" ToolTip="Apply a starter selection or a profile saved this session."/>
           <Button x:Name="BtnAppsMore" Grid.Column="4" Style="{StaticResource Ghost}" AutomationProperties.Name="More actions" Margin="6,0,0,0" Padding="10,8" ToolTip="Profiles, list editing and reset">
             <TextBlock Text="&#xE712;" FontFamily="{StaticResource Icons}" FontSize="14"/>
           </Button>
@@ -728,29 +743,32 @@
             <Button x:Name="BtnAll"/>
           </StackPanel>
         </Grid>
+        </Border>
 
         <Grid Grid.Row="2">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="216"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,14,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="222"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Border Background="{StaticResource LibraryPanel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Margin="0,0,16,0" Padding="7,12,7,7">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-              <TextBlock Text="CATEGORIES" Style="{StaticResource SectionHead}" Margin="10,0,0,8" FontSize="11"/>
+              <TextBlock Text="Browse" Foreground="{StaticResource Muted}" FontWeight="SemiBold" Margin="11,0,0,8" FontSize="12"/>
               <ItemsControl x:Name="CategoryRail">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
-                    <RadioButton Style="{StaticResource RailItem}" IsChecked="{Binding IsChecked, Mode=TwoWay}" ToolTip="{Binding Name}"/>
+                    <RadioButton Style="{StaticResource RailItem}" IsChecked="{Binding IsChecked, Mode=TwoWay}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}"/>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </StackPanel>
           </ScrollViewer>
+          </Border>
           <ScrollViewer x:Name="AppScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
             <StackPanel>
               <Border x:Name="StarterBanner" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,0,10,16" Visibility="Collapsed">
                 <DockPanel>
                   <Button x:Name="BtnStarterDismiss" DockPanel.Dock="Right" Style="{StaticResource Ghost}" AutomationProperties.Name="Hide starter profiles" Padding="8,4" VerticalAlignment="Top" ToolTip="Hide until Freshkit restarts"><TextBlock Text="&#xE711;" FontFamily="{StaticResource Icons}" FontSize="11"/></Button>
                   <StackPanel>
-                    <TextBlock Text="Nothing is ticked yet" FontWeight="SemiBold"/>
-                    <TextBlock Text="Tick apps below, or start from a starter profile and adjust it. Starter profiles change only the app selection." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                    <TextBlock Text="Start with a profile" FontWeight="SemiBold" FontSize="15"/>
+                    <TextBlock Text="Load a starting selection and make it your own." Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,12"/>
                     <WrapPanel x:Name="StarterButtons"/>
                   </StackPanel>
                 </DockPanel>
@@ -762,8 +780,7 @@
                       <DockPanel Margin="2,0,10,10">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{Binding ToggleText}" Tag="group-toggle" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal">
-                          <Ellipse Width="8" Height="8" Fill="{Binding Dot}" VerticalAlignment="Center" Margin="0,0,9,0"/>
-                          <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding Name}" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Text}" VerticalAlignment="Center"/>
                           <TextBlock Text="{Binding CountText}" FontSize="12" Foreground="{StaticResource Subtle}" Margin="10,1,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                       </DockPanel>
@@ -794,7 +811,7 @@
           </ScrollViewer>
         </Grid>
 
-        <Border Grid.Row="3" Margin="0,8,8,18" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="18,12">
+        <Border Grid.Row="3" Margin="0,12,8,18" Background="{StaticResource LibraryPanel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="10" Padding="16,12">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
@@ -1163,13 +1180,15 @@
         <StackPanel Margin="32,26,32,24">
           <TextBlock Text="Settings backup" Style="{StaticResource PageTitle}"/>
           <TextBlock Style="{StaticResource PageSub}" Text="Check which settings are available, then save a backup ZIP to a location you choose. Backups are optional outputs; Freshkit itself needs only the EXE."/>
-          <StackPanel Orientation="Horizontal" Margin="2,24,0,10">
+          <WrapPanel Margin="2,24,0,10">
             <TextBlock Text="APPS TO INCLUDE" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
             <Button x:Name="BtnProfAll" Style="{StaticResource Link}" Content="All" Margin="14,0,10,0" VerticalAlignment="Center"/>
             <Button x:Name="BtnProfNone" Style="{StaticResource Link}" Content="None" Margin="0,0,10,0" VerticalAlignment="Center"/>
             <Button x:Name="BtnSettingsList" Style="{StaticResource Link}" Content="Show saved locations" VerticalAlignment="Center"/>
             <Button x:Name="BtnRefreshSettings" Style="{StaticResource Link}" Content="Refresh" Margin="14,0,0,0" VerticalAlignment="Center"/>
-          </StackPanel>
+            <CheckBox x:Name="SettingsAttentionOnly" Style="{StaticResource Switch}" Content="Needs attention" Margin="18,0,0,0" VerticalAlignment="Center"/>
+          </WrapPanel>
+          <TextBlock x:Name="SettingsAttentionEmpty" Text="No apps need attention. Turn off the filter to see all profiles." Visibility="Collapsed" Style="{StaticResource CardText}"/>
           <ItemsControl x:Name="ProfileList">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -1178,19 +1197,28 @@
                   <Border.ToolTip>
                     <StackPanel MaxWidth="420">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                      <TextBlock Text="{Binding StatusText}" Margin="0,6,0,0"/>
-                      <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding DisplayStatus}" Margin="0,6,0,0"/>
+                      <TextBlock Text="{Binding DisplayDetail}" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding Tooltip}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                     </StackPanel>
                   </Border.ToolTip>
                   <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="17"/><RowDefinition/></Grid.RowDefinitions>
                     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="{StaticResource Text}" VerticalAlignment="Top"
-                              AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Detail}">
+                              AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding DisplayDetail}">
                       <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="37" FontWeight="SemiBold"/>
                     </CheckBox>
-                    <TextBlock Grid.Row="1" Text="{Binding StatusText}" Foreground="{StaticResource Accent}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Row="2" Text="{Binding Detail}" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                    <TextBlock Grid.Row="1" Text="{Binding DisplayStatus}" FontSize="12" TextTrimming="CharacterEllipsis">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding NeedsAttention}" Value="True"><Setter Property="Foreground" Value="{StaticResource Warn}"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Grid.Row="2" Text="{Binding DisplayDetail}" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
                   </Grid>
                 </Border>
               </DataTemplate>

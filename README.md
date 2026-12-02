@@ -13,15 +13,15 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 
 ## What it does
 
-- **Apps:** 247 popular apps, from browsers, game launchers and hardware tools to VPNs, notes apps and developer tools, with nothing ticked to start. Pick your own, or start from a starter profile (essentials, gaming, developer, office & family). **Add apps** searches winget, Chocolatey, the Microsoft Store and GitHub releases. Each app has a one-line description, search matches what an app does, and apps already on the PC are marked when Freshkit opens. Apps that need another app (such as OpenRGB plugins) tick it for you.
-- **Installation options:** right-click an app to choose its language, version (e.g. Visual Studio Build Tools 2026/2022/2019, Python 3.x) or Build Tools workloads.
+- **App library:** 247 apps with searchable descriptions, category navigation, and clear source and installed labels. Pick your own, or start from an essentials, gaming, developer, or office & family profile. **Add apps** searches winget, Chocolatey, the Microsoft Store and GitHub releases. Apps that need another app (such as OpenRGB plugins) tick it for you.
+- **Installation options:** use the gear on an app card to choose its language, version (e.g. Visual Studio Build Tools 2026/2022/2019, Python 3.x) or Build Tools workloads.
 - **Windows tweaks:** privacy, AI and interface settings and removal of preinstalled apps, powered by [Win11Debloat](https://github.com/Raphire/Win11Debloat). It shows each setting's current state, and you can create a restore point first. It also finds manufacturer utilities and preinstalled trials (HP, Dell, Lenovo, Acer, ASUS, McAfee, Norton and more) and removes the ones you tick.
 - **Drivers:** detects NVIDIA, AMD and Intel graphics and AMD chipsets and shows what it will install before it starts. An offline kit can save drivers, Wi-Fi networks and eligible winget installers. Check the kit against your selected apps before reinstalling to see which have cached installers and which need internet.
 - **Review before anything runs:** readiness checks, a time and download estimate, and a summary of every change.
 - **Progress that survives restarts:** when setup needs a restart, Progress shows the reason and what runs next. Restart from Freshkit or later from Windows. Setup continues after sign-in. Failed items can be retried, and the finish setup checklist gives next steps for verification findings and manual tasks. Save it in the HTML report to keep or share.
 - **Updates:** checks winget, Chocolatey, Store and GitHub apps for updates, with optional weekly automatic updates.
-- **Settings backup:** backs up and restores settings for supported apps (Firefox, OBS, Stream Deck, Playnite, ShareX, qBittorrent, PowerShell 7 and more), with optional daily backups.
-- **Reinstalling Windows:** **Capture my current PC** proposes a recipe from installed apps and verified Windows settings. It groups known installer aliases and their registered components under one app and lists unmatched apps for manual installation. Prepare for reinstall saves the reviewed recipe, settings and Steam library locations to one folder. When restoring, you can locate Steam libraries whose drive letters or paths changed.
+- **Settings backup:** backs up and restores settings for supported apps (Firefox, OBS, Stream Deck, Playnite, ShareX, qBittorrent, PowerShell 7 and more), with optional daily backups. **Needs attention** shows running apps, profiles skipped during the last manual backup, and settings that could not be checked.
+- **Reinstalling Windows:** **Capture my current PC** proposes a recipe from installed apps and verified Windows settings. Expand **Grouped entries** to see related package IDs and components. Choose **Prepare reinstall folder** directly in the capture review to save your checked recipe, settings and Steam library locations together. During restore, locate any Steam libraries whose paths changed.
 - **Recipes:** save your whole setup as a file and reuse it on any PC (or import one from a link, such as a GitHub gist), compare it with a PC and tick what's missing, or export it for `winget import` / Chocolatey.
 - **Light or dark:** follows Windows' app colour mode, and works with screen readers.
 
@@ -37,7 +37,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 | To… | Go to |
 |---|---|
 | Save, load (from a file or link) or compare a recipe, or export for winget/Chocolatey | **Apps → ⋯** (next to Profile) |
-| Change an app's language, version or options | Right-click the app |
+| Change an app's language, version or options | Select the gear on the app card |
 | Prepare for or restore after a Windows reinstall | **Settings backup**, or **Apps → ⋯** |
 | Build a recipe from this PC's installed apps and verified settings | **Settings backup → Capture my current PC…**, or **Apps → ⋯** |
 | Turn on daily settings backups | **Settings backup → Daily backup** |

@@ -236,7 +236,7 @@ namespace Freshkit
         }
 
         // ---------------------------------------------------------------- run the engine runner (no elevation, output captured)
-        void RunRunner(string label, string action, Dictionary<string, string> values, List<string> switches, Action<int> done, string listOverride = null)
+        void RunRunner(string label, string action, Dictionary<string, string> values, List<string> switches, Action<int> done, string listOverride = null, Action<object> backupDone = null)
         {
             if (running) return;
             bool custom;
@@ -250,16 +250,19 @@ namespace Freshkit
             new Thread(delegate ()
             {
                 string work = null, engine = null; int rc = 1;
+                object backupResult = null;
                 try
                 {
                     work = Engine.ExtractWork(); engine = Engine.ExtractEngine();
                     File.WriteAllText(Path.Combine(work, "lists.txt"), listSnapshot, new UTF8Encoding(false));
+                    if (backupDone != null) values["BackupResult"] = Path.Combine(work, "backup-result.json");
                     var psi = new ProcessStartInfo(Engine.PowerShellPath, Engine.RunnerArguments(work, engine, action, values, sw, true));
                     rc = Proc.Stream(psi, Log, delegate (Process p) { current = p; });
+                    if (backupDone != null) backupResult = Engine.ReadJsonFile(values["BackupResult"]);
                 }
                 catch (Exception ex) { Log("ERROR: " + ex.Message); }
                 finally { current = null; Engine.Cleanup(work); Engine.Cleanup(engine); }
-                Ui(delegate { Finished(label, rc); if (done != null) done(rc); });
+                Ui(delegate { Finished(label, rc); if (backupDone != null) backupDone(backupResult); if (done != null) done(rc); });
             }) { IsBackground = true }.Start();
         }
 

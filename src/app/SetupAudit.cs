@@ -96,6 +96,7 @@ namespace Freshkit
     {
         public string Name, Detail;
         public Action<SetupRecipe> Apply;
+        public readonly List<string> Grouped = new List<string>();
     }
 
     internal static class PcCapture
@@ -103,9 +104,9 @@ namespace Freshkit
         internal static List<CaptureChoice> Propose(SetupRecipe catalog, AuditSnapshot facts, Debloat definitions)
         {
             var result = new List<CaptureChoice>();
-            var matchedRecords = new HashSet<InstalledRecord>();
+            var matchedRecords = new Dictionary<InstalledRecord, CaptureChoice>();
             var catalogIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var capturedFamilies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var capturedFamilies = new Dictionary<string, CaptureChoice>(StringComparer.OrdinalIgnoreCase);
             foreach (var package in ListFile.Parse(catalog.ListText).Packages)
             {
                 string key = Data.KeyFor(package.Source, package.Id);
@@ -114,9 +115,8 @@ namespace Freshkit
                 bool exact = match != null && match.Confirmed && match.Reason != "Unique installed display name";
                 bool listed = package.IsWinget ? facts.WingetCatalog.ContainsKey(package.Id) : package.Source == "choco" && facts.Choco.ContainsKey(package.Id);
                 if (!exact && !listed) continue;
-                bool newRecord = RememberRecord(matchedRecords, match);
-                if (!capturedFamilies.Add(PackageFamily(key)) || !newRecord) continue;
-                result.Add(new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key) });
+                AddPackage(result, capturedFamilies, matchedRecords, match,
+                    new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key) });
             }
             foreach (var entry in facts.WingetCatalog)
             {
@@ -124,9 +124,7 @@ namespace Freshkit
                 if (catalogIds.Contains(id)) continue;
                 if (name.Length == 0) name = id;
                 var match = facts.Registry == null ? null : facts.Registry.Resolve("winget", id, name);
-                bool newRecord = RememberRecord(matchedRecords, match);
-                if (!capturedFamilies.Add(PackageFamily("winget:" + id)) || !newRecord) continue;
-                result.Add(new CaptureChoice { Name = name, Detail = "winget:" + id,
+                AddPackage(result, capturedFamilies, matchedRecords, match, new CaptureChoice { Name = name, Detail = "winget:" + id,
                     Apply = recipe => { recipe.AddWingetApp(id, name); recipe.Apps.Add("winget:" + id); } });
             }
             if (facts.Registry != null)
@@ -135,8 +133,14 @@ namespace Freshkit
                 foreach (var record in facts.Registry.VisibleRecords)
                 {
                     string name = CleanName(record.Name);
-                    if (name.Length == 0 || matchedRecords.Contains(record) ||
-                        capturedFamilies.Contains(RegistrationFamily(record)) || !seen.Add(name)) continue;
+                    if (name.Length == 0) continue;
+                    CaptureChoice parent;
+                    if (matchedRecords.TryGetValue(record, out parent) || capturedFamilies.TryGetValue(RegistrationFamily(record), out parent))
+                    {
+                        if (!string.Equals(name, parent.Name, StringComparison.OrdinalIgnoreCase)) AddGrouped(parent, name);
+                        continue;
+                    }
+                    if (!seen.Add(name)) continue;
                     result.Add(new CaptureChoice { Name = name, Detail = "Manual install · no confirmed package match", Apply = recipe => recipe.ManualApps.Add(name) });
                 }
             }
@@ -159,9 +163,22 @@ namespace Freshkit
             return result;
         }
 
-        static bool RememberRecord(HashSet<InstalledRecord> records, InstalledMatch match)
+        static void AddPackage(List<CaptureChoice> result, Dictionary<string, CaptureChoice> families,
+            Dictionary<InstalledRecord, CaptureChoice> records, InstalledMatch match, CaptureChoice choice)
         {
-            return match == null || !match.Confirmed || match.Record == null || records.Add(match.Record);
+            string family = PackageFamily(choice.Detail);
+            var record = match != null && match.Confirmed ? match.Record : null;
+            CaptureChoice parent;
+            if (families.TryGetValue(family, out parent) || (record != null && records.TryGetValue(record, out parent)))
+                AddGrouped(parent, choice.Name + " · " + choice.Detail);
+            else { parent = choice; result.Add(choice); }
+            families[family] = parent;
+            if (record != null) records[record] = parent;
+        }
+
+        static void AddGrouped(CaptureChoice parent, string label)
+        {
+            if (!parent.Grouped.Contains(label, StringComparer.OrdinalIgnoreCase)) parent.Grouped.Add(label);
         }
 
         static string PackageFamily(string key)

@@ -3,7 +3,7 @@
 param(
     [ValidateSet('Backup','Restore','Inspect','List','Auto','Schedule','Unschedule')][string]$Action='List',
     [string]$ArchivePath='',[string[]]$Apps=@(),[switch]$All,[switch]$AllowVersionMismatch,
-    [string]$Time='03:00',[int]$Keep=7,[string]$TaskName='Freshkit daily settings backup'
+    [string]$Time='03:00',[int]$Keep=7,[string]$TaskName='Freshkit daily settings backup',[string]$BackupResult=''
 )
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'Settings.Core.psm1') -Force -DisableNameChecking
@@ -101,7 +101,13 @@ if(-not $profiles.Count){throw 'No settings profiles available.'}
 Write-Host 'Close the selected apps first. No processes will be force-closed.'
 if($Action -eq 'Backup'){
     Write-Host 'The backup ZIP is not encrypted and may contain private settings/URLs. Keep it on a drive you will not wipe.'
-    $result=New-SettingsBackup $profiles $ArchivePath -WhatIf:$WhatIfPreference -Confirm:$false
+    $options=@{}
+    if($BackupResult -and -not $WhatIfPreference){
+        $options.OnChecked={param($running)
+            @{Skipped=@($running|ForEach-Object {$_.id})}|ConvertTo-Json -Compress|Set-Content -LiteralPath $BackupResult -Encoding UTF8
+        }.GetNewClosure()
+    }
+    $result=New-SettingsBackup $profiles $ArchivePath -WhatIf:$WhatIfPreference -Confirm:$false @options
     if($null -ne $result){
         $result.Apps|Select-Object Id,Name,Version,Items|Format-Table -AutoSize
         Write-Host "Backup saved: $($result.Archive) ($($result.FileCount) files, $($result.RegistryValues) registry values)."

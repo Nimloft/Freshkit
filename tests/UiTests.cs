@@ -495,6 +495,21 @@ namespace Freshkit
                     var longCard = (FrameworkElement)profileList.ItemContainerGenerator.ContainerFromIndex(1);
                     Check(shortCard.ActualHeight > 0 && shortCard.ActualHeight == longCard.ActualHeight && shortCard.ActualWidth == longCard.ActualWidth,
                         "Settings profile cards have identical dimensions with short or long names and details");
+                    var attentionProfiles = Field<ObservableCollection<ProfileItem>>(ui, "settingsProfiles");
+                    var previousProfiles = attentionProfiles.ToArray();
+                    attentionProfiles.Clear();
+                    attentionProfiles.Add(new ProfileItem { Name = "Ready", StatusText = "Settings found", IsSelected = true });
+                    attentionProfiles.Add(new ProfileItem { Name = "Running", StatusText = "App running", IsSelected = false });
+                    attentionProfiles.Add(new ProfileItem { Name = "Skipped", StatusText = "Settings found", SkippedLastBackup = true });
+                    profileList.ItemsSource = attentionProfiles;
+                    Get<CheckBox>(ui, "SettingsAttentionOnly").IsChecked = true;
+                    Call(ui, "RefreshSettingsFilter");
+                    Check(profileList.Items.Count == 2 && attentionProfiles[0].IsSelected && !attentionProfiles[1].IsSelected &&
+                        attentionProfiles[2].DisplayStatus == "Skipped in last backup", "Attention filter shows running and skipped apps while preserving backup selections");
+                    Get<CheckBox>(ui, "SettingsAttentionOnly").IsChecked = false;
+                    Call(ui, "RefreshSettingsFilter");
+                    attentionProfiles.Clear();
+                    foreach (var profile in previousProfiles) attentionProfiles.Add(profile);
                     foreach (var size in new[] { new Size(1064, 641), new Size(1264, 801) })
                     {
                         settingsPage.ScrollToBottom();

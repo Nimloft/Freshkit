@@ -35,7 +35,24 @@ try{
     if($restore.Results[0].Status -ne 'Restored'){throw 'Restore failed'}
     if([IO.File]::ReadAllText((Join-Path $dest 'mpv\mpv.conf')) -ne 'test-setting=yes'){throw 'Settings round trip changed contents'}
     if(Test-Path (Join-Path $dest 'mpv\cache')){throw 'Excluded cache restored'}
-    Write-Host 'PASS legacy-list catalog merge, backup exclusions, checksum validation and settings round trip'
+    $skipList=Join-Path $scratch 'skip-list.txt'
+    @'
+::BEGIN_PACKAGES
+::PACKAGE steam|Steam|
+::END_PACKAGES
+::BEGIN_CONFIG
+::CONFIG fixture-skip|Always running fixture|APPDATA|freshkit-fixture|powershell
+::END_CONFIG
+'@|Set-Content -LiteralPath $skipList
+    $report=Join-Path $scratch 'skip-report.json'
+    $skipArchive=Join-Path $scratch 'skipped.zip'
+    $ErrorActionPreference='Continue'
+    $skipOutput=& $hostPath -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'src\Runner.ps1') -Action Backup -EngineDir $engine -ListPath $skipList -Profiles fixture-skip -ArchivePath $skipArchive -BackupResult $report -Capture 2>&1
+    $skipExit=$LASTEXITCODE
+    $ErrorActionPreference='Stop'
+    if($skipExit -eq 0 -or (Test-Path -LiteralPath $skipArchive) -or -not (Test-Path -LiteralPath $report)){throw ('All-running backup did not report skipped apps without creating an archive: '+($skipOutput -join "`n"))}
+    if((Get-Content -LiteralPath $report -Raw|ConvertFrom-Json).Skipped -notcontains 'fixture-skip'){throw 'Skip result did not retain the profile ID'}
+    Write-Host 'PASS settings round trip and structured skip result through the portable runner'
 }finally{
     # Test-generated directory, resolved under workspace obj before recursive cleanup.
     $resolved=[IO.Path]::GetFullPath($scratch)

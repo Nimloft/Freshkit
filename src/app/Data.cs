@@ -57,7 +57,6 @@ namespace Freshkit
                     "\nRight-click for installation options or to remove it from the list.";
             }
         }
-        public Visibility WingetVisibility { get { return IsWinget || IsGitHub ? Visibility.Visible : Visibility.Collapsed; } }
         public bool IsStore { get { return IsWinget && Data.IsStoreId(Id); } }
         public string SourceLabel { get { return IsGitHub ? "GitHub" : IsStore ? "Store" : IsWinget ? "winget" : "Chocolatey"; } }
         public Visibility InstalledVisibility { get { return installed ? Visibility.Visible : Visibility.Collapsed; } }
@@ -74,7 +73,6 @@ namespace Freshkit
     {
         Visibility visibility = Visibility.Visible;
         public string Name { get; set; }
-        public Brush Dot { get; set; }
         public ObservableCollection<AppItem> Items { get; private set; }
         public AppGroup() { Items = new ObservableCollection<AppItem>(); }
         public string Header { get { return Name.ToUpperInvariant(); } }
@@ -90,7 +88,6 @@ namespace Freshkit
         bool isChecked; string count = "";
         public string Key { get; set; }
         public string Name { get; set; }
-        public Brush Dot { get; set; }
         public Action Picked;
         public string Count { get { return count; } set { if (count == value) return; count = value; Raise("Count"); } }
         public bool IsChecked
@@ -103,12 +100,17 @@ namespace Freshkit
     public sealed class ProfileItem : Notifier
     {
         bool selected = true;
+        bool skippedLastBackup;
         string status = "Checking settings...", detail = "";
         public string Id { get; set; }
         public string Name { get; set; }
         public string Tooltip { get; set; }
-        public string StatusText { get { return status; } set { status = value; Raise("StatusText"); } }
-        public string Detail { get { return detail; } set { detail = value; Raise("Detail"); } }
+        public string StatusText { get { return status; } set { status = value; Raise("StatusText"); Raise("DisplayStatus"); Raise("DisplayDetail"); Raise("NeedsAttention"); } }
+        public string Detail { get { return detail; } set { detail = value; Raise("Detail"); Raise("DisplayDetail"); } }
+        public bool SkippedLastBackup { get { return skippedLastBackup; } set { skippedLastBackup = value; Raise("DisplayStatus"); Raise("DisplayDetail"); Raise("NeedsAttention"); } }
+        public bool NeedsAttention { get { return SkippedLastBackup || status == "App running" || status == "Unable to check"; } }
+        public string DisplayStatus { get { return SkippedLastBackup ? "Skipped in last backup" : status; } }
+        public string DisplayDetail { get { return SkippedLastBackup && status == "Settings found" ? "Settings found. Run backup again to include this app." : detail; } }
         public bool IsSelected { get { return selected; } set { selected = value; Raise("IsSelected"); } }
     }
 

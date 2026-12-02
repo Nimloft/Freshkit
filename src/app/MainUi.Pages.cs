@@ -11,6 +11,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 
 namespace Freshkit
 {
@@ -27,6 +28,7 @@ namespace Freshkit
         string runSignature = "";
         bool restoreRunning, updatesChecked;
         int settingsScanVersion;
+        readonly HashSet<string> skippedBackupProfiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void RefreshSettingsAvailability()
         {
@@ -38,16 +40,17 @@ namespace Freshkit
             new Thread(delegate ()
             {
                 var roots = BackupCatalog.Roots(); var processes = BackupCatalog.RunningProcesses();
-                foreach (BackupProfile p in profiles)
+                var found = profiles.ToDictionary(p => p.Id, p => BackupCatalog.Discover(p, roots, processes), StringComparer.OrdinalIgnoreCase);
+                Ui(delegate
                 {
-                    BackupAvailability found = BackupCatalog.Discover(p, roots, processes);
-                    string id = p.Id;
-                    Ui(delegate
+                    if (version != settingsScanVersion) return;
+                    foreach (ProfileItem row in settingsProfiles)
                     {
-                        if (version != settingsScanVersion) return;
-                        foreach (ProfileItem row in settingsProfiles) if (row.Id == id) { row.StatusText = found.Status; row.Detail = found.Detail; break; }
-                    });
-                }
+                        BackupAvailability value;
+                        if (found.TryGetValue(row.Id, out value)) { row.StatusText = value.Status; row.Detail = value.Detail; }
+                    }
+                    RefreshSettingsFilter();
+                });
             }) { IsBackground = true }.Start();
         }
 
@@ -819,6 +822,8 @@ namespace Freshkit
         void InitSettings()
         {
             Get<ItemsControl>("ProfileList").ItemsSource = settingsProfiles;
+            Get<CheckBox>("SettingsAttentionOnly").Checked += delegate { RefreshSettingsFilter(); };
+            Get<CheckBox>("SettingsAttentionOnly").Unchecked += delegate { RefreshSettingsFilter(); };
             Click("BtnProfAll", delegate { foreach (ProfileItem p in settingsProfiles) p.IsSelected = true; });
             Click("BtnProfNone", delegate { foreach (ProfileItem p in settingsProfiles) p.IsSelected = false; });
             Act("BtnSettingsList", delegate { RunRunner("Settings locations", "SettingsList", null, null, null); });
@@ -830,6 +835,26 @@ namespace Freshkit
             Act("BtnRestorePlan", delegate { Restore("RestorePlan"); });
             Act("BtnInspect", delegate { Restore("Inspect"); });
             InitReinstallAndDailyBackup();
+        }
+
+        void RefreshSettingsFilter()
+        {
+            var view = CollectionViewSource.GetDefaultView(settingsProfiles);
+            bool attentionOnly = Get<CheckBox>("SettingsAttentionOnly").IsChecked == true;
+            view.Filter = attentionOnly ? (Predicate<object>)(item => ((ProfileItem)item).NeedsAttention) : null;
+            Get<TextBlock>("SettingsAttentionEmpty").Visibility = attentionOnly && view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void ApplyBackupResult(object result)
+        {
+            if (J.Get(result, "Skipped") != null)
+            {
+                skippedBackupProfiles.Clear();
+                foreach (var item in J.A(result, "Skipped")) if (item is string) skippedBackupProfiles.Add((string)item);
+                foreach (var profile in settingsProfiles) profile.SkippedLastBackup = skippedBackupProfiles.Contains(profile.Id);
+                RefreshSettingsAvailability();
+                RefreshSettingsFilter();
+            }
         }
 
         string SelectedSettingsProfiles()
@@ -853,7 +878,8 @@ namespace Freshkit
                 path = d.FileName;
                 Get<TextBox>("ArchiveBox").Text = path;
             }
-            RunRunner(preview ? "Previewing settings backup" : "Backing up settings", preview ? "BackupPlan" : "Backup", Vals("ArchivePath", path, "Profiles", prof), null, null);
+            RunRunner(preview ? "Previewing settings backup" : "Backing up settings", preview ? "BackupPlan" : "Backup", Vals("ArchivePath", path, "Profiles", prof), null, null,
+                backupDone: preview ? null : (Action<object>)ApplyBackupResult);
         }
 
         bool BrowseArchive()
