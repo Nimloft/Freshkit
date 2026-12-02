@@ -28,7 +28,7 @@ namespace Freshkit
     }
     internal static class BackupCatalog
     {
-        public static List<BackupProfile> Load(string session)
+        internal static List<BackupProfile> LoadBuiltIn()
         {
             var profiles = new List<BackupProfile>();
             foreach (object p in J.A(Engine.Json.DeserializeObject(Engine.ReadResourceText("payload/Settings.Profiles.json")), "profiles"))
@@ -42,6 +42,12 @@ namespace Freshkit
                 foreach (object s in J.A(p, "exclude")) item.Exclude.Add(Convert.ToString(s));
                 profiles.Add(item);
             }
+            return profiles;
+        }
+
+        public static List<BackupProfile> Load(string session)
+        {
+            var profiles = LoadBuiltIn();
             foreach (ProfileEntry p in ListFile.Parse(session).Profiles)
             {
                 BackupProfile item = profiles.Find(x => x.Id.Equals(p.Id, StringComparison.OrdinalIgnoreCase));
@@ -140,6 +146,15 @@ namespace Freshkit
                 if ((File.Exists(node) || Directory.Exists(node)) && (File.GetAttributes(node) & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("A settings path contains a link. It will not be followed.");
         }
+        internal static void CheckNewArchivePath(string path)
+        {
+            path = Path.GetFullPath(path);
+            if (!string.Equals(Path.GetExtension(path), ".zip", StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Choose a .zip file for the backup.");
+            PlainPath(path);
+            if (File.Exists(path) || Directory.Exists(path)) throw new IOException("The backup destination already exists. Choose a new filename.");
+            if (!Directory.Exists(Path.GetDirectoryName(path))) throw new IOException("The backup destination folder does not exist.");
+        }
         public static BackupAvailability Discover(BackupProfile profile, Dictionary<string, string> roots, HashSet<string> running)
         {
             var result = new BackupAvailability();
@@ -172,7 +187,7 @@ namespace Freshkit
                     }
                 }
                 result.Status = appRunning ? "App running" : result.Files + result.RegistryValues > 0 ? "Settings found" : "Nothing to back up";
-                if (appRunning) result.Error = "Close the app, including its tray icon, before backup or restore.";
+                if (appRunning) result.Error = "Use Close and back up, or exit the app completely using its window or tray menu.";
             }
             catch (Exception ex) { result.Status = "Unable to check"; result.Error = ex.Message; }
             return result;

@@ -96,6 +96,7 @@ namespace Freshkit
             InitProgress();
             InitUpdates();
             InitSettings();
+            InitReinstallAndDailyBackup();
             InitExtras();
             InitOem();
 
@@ -241,7 +242,7 @@ namespace Freshkit
         }
 
         // ---------------------------------------------------------------- run the engine runner (no elevation, output captured)
-        void RunRunner(string label, string action, Dictionary<string, string> values, List<string> switches, Action<int> done, string listOverride = null, Action<object> backupDone = null)
+        void RunRunner(string label, string action, Dictionary<string, string> values, List<string> switches, Action<int> done, string listOverride = null, Action<object> backupDone = null, Action beforeRun = null)
         {
             if (running) return;
             bool custom;
@@ -262,8 +263,10 @@ namespace Freshkit
                     File.WriteAllText(Path.Combine(work, "lists.txt"), listSnapshot, new UTF8Encoding(false));
                     if (backupDone != null) values["BackupResult"] = Path.Combine(work, "backup-result.json");
                     var psi = new ProcessStartInfo(Engine.PowerShellPath, Engine.RunnerArguments(work, engine, action, values, sw, true));
+                    if (beforeRun != null) beforeRun();
                     rc = Proc.Stream(psi, Log, delegate (Process p) { current = p; });
                     if (backupDone != null) backupResult = Engine.ReadJsonFile(values["BackupResult"]);
+                    if (beforeRun != null && rc == 0 && J.A(backupResult, "Skipped").Count > 0) rc = 2;
                 }
                 catch (Exception ex) { Log("ERROR: " + ex.Message); }
                 finally { current = null; Engine.Cleanup(work); Engine.Cleanup(engine); }

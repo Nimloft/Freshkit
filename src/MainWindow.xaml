@@ -1207,6 +1207,8 @@
                 <TextBlock Style="{StaticResource CardText}" Text="The ZIP isn't encrypted and may contain private settings or URLs. Save it to a drive you won't wipe, such as the USB stick Freshkit is on."/>
                 <WrapPanel>
                   <Button x:Name="BtnBackup" Style="{StaticResource Primary}" Content="Back up settings..." Margin="0,0,10,8"/>
+                  <Button x:Name="BtnCloseAndBackup" Style="{StaticResource Secondary}" Content="Close and back up…" Margin="0,0,10,8"
+                          ToolTip="Ask selected apps with built-in backup profiles to exit before saving the ZIP."/>
                   <Button x:Name="BtnBackupPlan" Style="{StaticResource Secondary}" Content="Preview" Margin="0,0,0,8"/>
                 </WrapPanel>
               </StackPanel>

@@ -30,6 +30,9 @@ namespace Freshkit
                 Check(catalog.Exists(p => p.Id == "afterclip") && catalog.Exists(p => p.Id == "lghub"), "Incomplete session config retains built-in backup profiles");
                 Check(catalog.Find(p => p.Id == "mpv").Rules[0].Path == "custom-mpv", "Explicit session rules override a named profile");
                 Check(!BackupCatalog.Load(defaults.Replace("::END_CONFIG", "::NOCONFIG mpv|mpv|APPDATA|mpv\n::END_CONFIG")).Exists(p => p.Id == "mpv"), "Explicit backup opt-out is respected");
+                var closePlan = BackupAppClose.Plan("mpv,custom,notepadplusplus", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "mpv", "obs64", "explorer" });
+                Check(closePlan.Count == 1 && closePlan[0].Id == "mpv" && closePlan[0].Processes.Count == 1 && closePlan[0].Processes[0] == "mpv",
+                    "Close and back up only plans running processes from selected built-in profiles");
                 bool invalid = false;
                 try { BackupCatalog.Load(defaults.Replace("::CONFIG mpv|mpv|APPDATA|mpv", "::CONFIG mpv|mpv|APPDATA|..\\escape")); } catch (InvalidDataException) { invalid = true; }
                 Check(invalid, "Invalid settings paths are rejected before discovery");

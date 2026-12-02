@@ -846,13 +846,13 @@ namespace Freshkit
             Click("BtnProfNone", delegate { foreach (ProfileItem p in settingsProfiles) if (p.IsInstalled) p.IsSelected = false; });
             Act("BtnSettingsList", delegate { RunRunner("Settings locations", "SettingsList", null, null, null); });
             Click("BtnRefreshSettings", delegate { RefreshSettingsAvailability(); });
-            Act("BtnBackup", delegate { Backup(false); });
-            Act("BtnBackupPlan", delegate { Backup(true); });
+            Act("BtnBackup", delegate { Backup(false, false); });
+            Act("BtnBackupPlan", delegate { Backup(true, false); });
+            Act("BtnCloseAndBackup", delegate { Backup(false, true); });
             Click("BtnBrowse", delegate { BrowseArchive(); });
             Act("BtnRestore", delegate { Restore("Restore"); });
             Act("BtnRestorePlan", delegate { Restore("RestorePlan"); });
             Act("BtnInspect", delegate { Restore("Inspect"); });
-            InitReinstallAndDailyBackup();
         }
 
         void RefreshSettingsFilter()
@@ -891,21 +891,47 @@ namespace Freshkit
             return string.Join(",", ids.ToArray());
         }
 
-        void Backup(bool preview)
+        void Backup(bool preview, bool closeApps)
         {
+            if (running) return;
             string prof = SelectedSettingsProfiles();
             if (prof == null) return;
             string path;
             if (preview) path = Path.Combine(Engine.ExeDir, "settings-backup-preview.zip");
             else
             {
-                var d = new Microsoft.Win32.SaveFileDialog { Filter = "ZIP archive (*.zip)|*.zip", FileName = "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip", InitialDirectory = Engine.ExeDir, OverwritePrompt = true };
+                var d = new Microsoft.Win32.SaveFileDialog { Filter = "ZIP archive (*.zip)|*.zip", FileName = "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip", InitialDirectory = Engine.ExeDir, OverwritePrompt = !closeApps };
                 if (d.ShowDialog(Window) != true) return;
                 path = d.FileName;
-                Get<TextBox>("ArchiveBox").Text = path;
             }
-            RunRunner(preview ? "Previewing settings backup" : "Backing up settings", preview ? "BackupPlan" : "Backup", Vals("ArchivePath", path, "Profiles", prof), null, null,
-                backupDone: preview ? null : (Action<object>)ApplyBackupResult);
+            bool custom;
+            string list = Engine.CurrentListText(out custom);
+            Action beforeRun = null;
+            Action start = delegate
+            {
+                if (!preview) Get<TextBox>("ArchiveBox").Text = path;
+                RunRunner(preview ? "Previewing settings backup" : "Backing up settings", preview ? "BackupPlan" : "Backup", Vals("ArchivePath", path, "Profiles", prof), null, null,
+                    list, preview ? null : (Action<object>)ApplyBackupResult, beforeRun);
+            };
+            if (!closeApps) { start(); return; }
+
+            List<BackupProfile> openApps;
+            try
+            {
+                BackupCatalog.CheckNewArchivePath(path);
+                openApps = BackupAppClose.Plan(prof, BackupCatalog.RunningProcesses());
+            }
+            catch (Exception ex) { Info("Couldn't prepare the backup", ex.Message); return; }
+            if (openApps.Count == 0) { start(); return; }
+            beforeRun = delegate
+            {
+                BackupCatalog.CheckNewArchivePath(path);
+                BackupAppClose.Request(openApps, Log);
+            };
+            Confirm("Close apps and back up?", "Freshkit will ask these selected apps to close:\n\n" +
+                string.Join(", ", openApps.ConvertAll(p => p.Name).ToArray()) +
+                "\n\nYou have up to 30 seconds to answer save prompts or quit apps from the system tray. Any apps still open will be skipped.",
+                "Close and back up", start);
         }
 
         bool BrowseArchive()
