@@ -135,7 +135,12 @@ namespace Freshkit
             confirmed = Unique(confirmed); possible = Unique(possible);
             if (confirmed.Count == 1) return new InstalledMatch { Record = confirmed[0], Confirmed = true, Reason = source == "github" ? "Repository identity confirmed" : "Exact package identity" };
             if (confirmed.Count > 1) return new InstalledMatch { Reason = "Multiple installed registrations match this identity" };
-            if (possible.Count == 1) return new InstalledMatch { Record = possible[0], Confirmed = source != "github", Reason = source == "github" ? "Name matches; repository identity needs confirmation" : "Unique installed display name" };
+            if (possible.Count == 1)
+            {
+                if (source == "github") return new InstalledMatch { Record = possible[0], Reason = "Name matches; repository identity needs confirmation" };
+                if (AppOptions.Edition(source, id) != null) return new InstalledMatch { Record = possible[0], Reason = "Name matches but the package edition is unconfirmed" };
+                return new InstalledMatch { Record = possible[0], Confirmed = true, Reason = "Unique installed display name" };
+            }
             return new InstalledMatch { Reason = possible.Count > 1 ? "Multiple installed apps share this name" : "No installed match" };
         }
 

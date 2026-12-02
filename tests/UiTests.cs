@@ -159,7 +159,7 @@ namespace Freshkit
                 var whatsapp = all.Find(a => a.Name == "WhatsApp");
                 Check(whatsapp != null && whatsapp.IsStore && whatsapp.Id == "9NKSQGP7F2NH" && whatsapp.Artwork.Image != null && all.Exists(a => a.Id == "9PKTQ5699M62") && all.Exists(a => a.Id == "9N7JSXC1SJK6"), "WhatsApp, iCloud and Blip come from the Microsoft Store with bundled logos");
                 Check(all.TrueForAll(a => a.Artwork.Image != null || a.Id == "nonexistent"), "Every built-in catalog app has a bundled logo");
-                Check(all.TrueForAll(a => !string.IsNullOrEmpty(a.Description) && a.CardLine == a.Description && a.Tooltip.Contains(a.Description)), "Every built-in app has a one-line description on its card and tooltip: " + string.Join(", ", all.FindAll(a => string.IsNullOrEmpty(a.Description)).Select(a => a.Key).ToArray()));
+                Check(all.TrueForAll(a => !string.IsNullOrEmpty(a.Description) && a.CardLine == (a.Edition == null ? a.Description : a.Edition + " · " + a.Description) && a.Tooltip.Contains(a.Description)), "Every built-in app has a one-line description on its card and tooltip: " + string.Join(", ", all.FindAll(a => string.IsNullOrEmpty(a.Description)).Select(a => a.Key).ToArray()));
                 Get<TextBox>(ui, "SearchBox").Text = "monitor brightness";
                 Check(all.Find(a => a.Id == "xanderfrangos.twinkletray").Visibility == Visibility.Visible && all.Find(a => a.Id == "7zip.7zip").Visibility == Visibility.Collapsed, "Search matches what an app does, not only its name");
                 Get<TextBox>(ui, "SearchBox").Text = "";
@@ -346,6 +346,34 @@ namespace Freshkit
                 string savedSession = Engine.SessionList;
                 Call(ui, "ApplyRecipe", oldRecipe);
                 Check(Field<List<AppItem>>(ui, "apps").Exists(a => a.Id == "Microsoft.VisualStudio.BuildTools" && !a.IsSelected) && Field<List<AppItem>>(ui, "apps").Single(a => a.IsSelected).Id == "7zip.7zip", "Importing an older recipe keeps newer built-in apps available, unticked");
+                Engine.SessionList = savedSession; Call(ui, "LoadList", false);
+
+                const string mixerId = "VB-Audio.Voicemeeter";
+                const string bananaId = "VB-Audio.Voicemeeter.Banana";
+                var mixer = Field<List<AppItem>>(ui, "apps").Single(a => a.Id == mixerId);
+                var mixerEditor = (Window)Call(ui, "BuildVersionedAppOptionsWindow", mixer, fixtureVersionLookup);
+                var mixerEditions = FindNamed<ComboBox>(mixerEditor, "AppVersion");
+                Check(mixer.Name == "Voicemeeter" && mixer.Edition == "Standard" &&
+                    mixerEditions.Items.Cast<AppVersion>().Select(v => v.Label).SequenceEqual(new[] { "Standard", "Banana", "Potato" }) &&
+                    ((AppVersion)mixerEditions.SelectedItem).PackageId == mixerId && AppIcons.For(mixerId, "winget") != null,
+                    "Voicemeeter defaults to Standard and offers all three editions under one catalog name");
+                mixer.IsSelected = true;
+                mixerEditor.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                versionRequests[mixerId](LatestVersions.Label("1.1.2.2"));
+                mixerEditions.SelectedIndex = 1;
+                var mixerVersion = FindNamed<TextBlock>(mixerEditor, "LatestAppVersion");
+                Check(!mixerVersion.Text.Contains("1.1.2.2"), "Changing edition clears the previous edition's version while loading");
+                versionRequests[bananaId](LatestVersions.Label("2.1.2.2"));
+                Check(mixerVersion.Text.Contains("2.1.2.2") && FindNamed<TextBlock>(mixerEditor, "AppOptionsPreview").Text.Contains(bananaId),
+                    "Voicemeeter looks up and previews the selected edition's exact package");
+                if (args.Length > 0 && args[0] == "--render") RenderOptions(mixerEditor, "voicemeeter-edition", 720, 690);
+                var mixerSave = FindNamed<Button>(mixerEditor, "SaveAppOptions");
+                mixerSave.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, mixerSave));
+                var savedMixer = Field<List<AppItem>>(ui, "apps").Single(a => a.Name == "Voicemeeter");
+                Check(savedMixer.IsSelected && savedMixer.Id == bananaId && savedMixer.Edition == "Banana" &&
+                    ListFile.Parse(Engine.SessionList).Packages.Single(p => p.Name == "Voicemeeter").Id == bananaId,
+                    "Saving an edition keeps the app selected and saves the exact edition under the shared catalog name");
+                savedMixer.IsSelected = false;
                 Engine.SessionList = savedSession; Call(ui, "LoadList", false);
 
                 Call(ui, "Navigate", "NavTweaks");

@@ -92,7 +92,9 @@ namespace Freshkit
             {
                 n++; if (app.Installed) installed++;
                 if (appText.Length > 0) appText.AppendLine().AppendLine();
-                appText.Append(app.Name).Append(" · ").Append(app.SourceLabel);
+                appText.Append(app.Name);
+                if (app.Edition != null) appText.Append(" · ").Append(app.Edition);
+                appText.Append(" · ").Append(app.SourceLabel);
                 if (app.Installed) appText.Append(" · Installed");
                 appText.AppendLine().Append(app.Subtitle);
             }

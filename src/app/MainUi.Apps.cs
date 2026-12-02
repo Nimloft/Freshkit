@@ -150,14 +150,18 @@ namespace Freshkit
             foreach (PackageEntry p in lf.Packages)
             {
                 string cat = p.Category ?? Categories.For(p.Id, p.IsWinget);
+                var edition = AppOptions.Edition(p.Source, p.Id);
                 var item = new AppItem
                 {
-                    Id = p.Id, Name = p.Name, Parameters = p.Parameters, DefaultOn = p.Enabled, Category = cat, IsWinget = p.IsWinget, IsGitHub = p.IsGitHub,
+                    Id = p.Id, Name = edition == null ? p.Name : edition.CatalogName, Edition = edition == null ? null : edition.Label,
+                    Parameters = p.Parameters, DefaultOn = p.Enabled, Category = cat, IsWinget = p.IsWinget, IsGitHub = p.IsGitHub,
                     TileBrush = Categories.Tile(cat, 0x2E), TileForeground = Categories.Tile(cat, 0xFF)
                 };
                 bool pick;
                 item.IsSelected = picks.TryGetValue(item.Key, out pick) ? pick : p.Enabled;
                 item.Description = AppDescriptions.For(item.Key);
+                if (edition != null && string.IsNullOrEmpty(item.Description))
+                    item.Description = AppDescriptions.For(Data.KeyFor(item.Source, AppOptions.CanonicalVersionId(item.Source, item.Id)));
                 item.Installed = installedKeys.Contains(item.Key);
                 AppGroup g;
                 if (!byCat.TryGetValue(cat, out g)) { g = new AppGroup { Name = cat }; byCat[cat] = g; extraGroups.Add(cat); }
@@ -650,11 +654,14 @@ namespace Freshkit
             foreach (InstalledApp w in winget) wingetIds.Add(w.Id);
 
             installedKeys.Clear();
+            foreach (string id in wingetIds) installedKeys.Add(Data.KeyFor("winget", id));
+            foreach (string id in choco.Keys) installedKeys.Add(Data.KeyFor("choco", id));
             int hit = 0;
             foreach (AppItem a in apps)
             {
                 bool inst = a.IsGitHub ? snapshot.Resolve("github", a.Id, a.Name).Confirmed : a.IsWinget ? wingetIds.Contains(a.Id) : choco.ContainsKey(a.Id);
-                if (!inst && !a.IsGitHub && !"Runtimes".Equals(a.Category)) inst = Sources.NameMatches(a.Name, a.Id, normalized);
+                if (!inst && a.Edition != null) inst = snapshot.Resolve(a.Source, a.Id, "").Confirmed;
+                if (!inst && !a.IsGitHub && a.Edition == null && !"Runtimes".Equals(a.Category)) inst = Sources.NameMatches(a.Name, a.Id, normalized);
                 a.Installed = inst;
                 if (inst) { installedKeys.Add(a.Key); hit++; }
             }

@@ -24,6 +24,7 @@ namespace Freshkit
             bool updating = false, open = false;
             string versionRequestId = null;
             var versions = AppOptions.Versions(item.Source, originalId);
+            var edition = AppOptions.Edition(item.Source, originalId);
             var editor = new Window { Title = "Installation options · " + item.Name, Width = 720, Height = 690, MinWidth = 540, MinHeight = 500, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#101319"), Foreground = Frozen("#EEF2FA"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window != null && (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero)) editor.Owner = Window;
             editor.Resources.MergedDictionaries.Add(Window.Resources);
@@ -53,6 +54,7 @@ namespace Freshkit
                 packageIdentity.Text = item.SourceLabel + " · " + targetId;
                 if (!open || string.Equals(versionRequestId, targetId, StringComparison.OrdinalIgnoreCase)) return;
                 string requestedId = versionRequestId = targetId;
+                latest.Text = "Checking latest version…";
                 versionLookup(item.Source, requestedId, text =>
                 {
                     if (open && string.Equals(targetId, requestedId, StringComparison.OrdinalIgnoreCase)) latest.Text = text;
@@ -66,11 +68,13 @@ namespace Freshkit
             ComboBox version = null;
             if (versions.Count > 0)
             {
-                panel.Children.Add(new TextBlock { Text = "Version", FontWeight = FontWeights.SemiBold });
+                panel.Children.Add(new TextBlock { Text = edition == null ? "Version" : "Edition", FontWeight = FontWeights.SemiBold });
                 version = new ComboBox { Name = "AppVersion", Style = (Style)Window.FindResource(typeof(ComboBox)), MinWidth = 280, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6) };
                 foreach (var v in versions) { version.Items.Add(v); if (string.Equals(v.PackageId, originalId, StringComparison.OrdinalIgnoreCase)) version.SelectedItem = v; }
                 panel.Children.Add(version);
-                panel.Children.Add(new TextBlock { Text = "Each version is a separate package; versions can be installed side by side. This changes the next installation request only.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
+                panel.Children.Add(new TextBlock { Text = edition == null ?
+                    "Each version is a separate package; versions can be installed side by side. This changes the next installation request only." :
+                    AppOptions.EditionHelp(edition), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) });
             }
             if (languageChoices.Count > 0)
             {
@@ -187,7 +191,8 @@ namespace Freshkit
                 try
                 {
                     string versionName = null;
-                    if (version != null && !string.Equals(originalId, targetId, StringComparison.OrdinalIgnoreCase) && version.SelectedItem != null) versionName = ((AppVersion)version.SelectedItem).DisplayName;
+                    if (edition != null) versionName = edition.CatalogName;
+                    else if (version != null && !string.Equals(originalId, targetId, StringComparison.OrdinalIgnoreCase) && version.SelectedItem != null) versionName = ((AppVersion)version.SelectedItem).DisplayName;
                     ListFile.SetPackageVersionOptions(item.Source, originalId, targetId, input.Text, versionName);
                     string oldKey = item.Key;
                     item.Id = targetId;

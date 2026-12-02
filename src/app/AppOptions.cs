@@ -20,43 +20,75 @@ namespace Freshkit
     }
     internal sealed class AppVersion
     {
-        public string Label, PackageId, DisplayName;
+        public string Label, PackageId, DisplayName, CatalogName;
         public override string ToString() { return Label; }
     }
     internal static class AppOptions
     {
         // One catalog entry, several installable versions. The first entry is the family's catalog default and logo.
-        // Fields: package id | picker label | display name in the app list.
+        // Each family starts with its source and optional shared catalog name.
+        // Package rows give the exact ID, picker label and installation display name.
         static readonly string[][] VersionFamilies =
         {
-            new[] { "winget",
+            new[] { "winget", null,
                 "Microsoft.VisualStudio.BuildTools|2026 (latest)|Visual Studio Build Tools 2026",
                 "Microsoft.VisualStudio.2022.BuildTools|2022|Visual Studio Build Tools 2022",
                 "Microsoft.VisualStudio.2019.BuildTools|2019 (workloads as advanced arguments only)|Visual Studio Build Tools 2019" },
-            new[] { "choco",
+            new[] { "choco", null,
                 "python3|Latest Python 3|Python 3",
                 "python314|3.14|Python 3.14",
                 "python313|3.13|Python 3.13",
                 "python312|3.12|Python 3.12",
                 "python311|3.11|Python 3.11" },
+            new[] { "winget", "Voicemeeter",
+                "VB-Audio.Voicemeeter|Standard|Voicemeeter Standard",
+                "VB-Audio.Voicemeeter.Banana|Banana|Voicemeeter Banana",
+                "VB-Audio.Voicemeeter.Potato|Potato|Voicemeeter Potato" },
+            new[] { "winget", "Revo Uninstaller",
+                "RevoUninstaller.RevoUninstaller|Free|Revo Uninstaller Free",
+                "RevoUninstaller.RevoUninstallerPro|Pro (trial or license)|Revo Uninstaller Pro" },
+            new[] { "winget", "Visual Studio 2026",
+                "Microsoft.VisualStudio.Community|Community|Visual Studio Community 2026",
+                "Microsoft.VisualStudio.Professional|Professional|Visual Studio Professional 2026",
+                "Microsoft.VisualStudio.Enterprise|Enterprise|Visual Studio Enterprise 2026" },
+            new[] { "choco", "K-Lite Codec Pack",
+                "k-litecodecpack-standard|Standard|K-Lite Codec Pack Standard",
+                "k-litecodecpackbasic|Basic|K-Lite Codec Pack Basic",
+                "k-litecodecpackfull|Full|K-Lite Codec Pack Full",
+                "k-litecodecpackmega|Mega|K-Lite Codec Pack Mega" },
         };
         public static List<AppVersion> Versions(string source, string id)
         {
-            var result = new List<AppVersion>();
             foreach (string[] family in VersionFamilies)
             {
                 if (family[0] != source) continue;
+                string packagePrefix = id + "|";
+                if (Array.FindIndex(family, 2, row => row.StartsWith(packagePrefix, StringComparison.OrdinalIgnoreCase)) < 0) continue;
                 var versions = new List<AppVersion>();
-                bool member = false;
-                for (int i = 1; i < family.Length; i++)
+                for (int i = 2; i < family.Length; i++)
                 {
                     string[] f = family[i].Split('|');
-                    versions.Add(new AppVersion { PackageId = f[0], Label = f[1], DisplayName = f[2] });
-                    if (string.Equals(f[0], id, StringComparison.OrdinalIgnoreCase)) member = true;
+                    versions.Add(new AppVersion { PackageId = f[0], Label = f[1], DisplayName = f[2], CatalogName = family[1] });
                 }
-                if (member) return versions;
+                return versions;
             }
-            return result;
+            return new List<AppVersion>();
+        }
+        public static AppVersion Edition(string source, string id)
+        {
+            return Versions(source, id).Find(v => v.CatalogName != null &&
+                string.Equals(v.PackageId, id, StringComparison.OrdinalIgnoreCase));
+        }
+        public static string EditionHelp(AppVersion edition)
+        {
+            switch (edition.CatalogName)
+            {
+                case "Voicemeeter": return "Banana includes Standard. Potato includes Standard and Banana. VB-Audio recommends restarting after installation.";
+                case "Revo Uninstaller": return "Pro is a separate installer with a trial and paid license. Free remains the default.";
+                case "Visual Studio 2026": return "Choose the IDE edition you are eligible to use. Professional and Enterprise have separate licensing.";
+                case "K-Lite Codec Pack": return "Basic supplies playback filters. Standard adds the MPC-HC player. Full and Mega include additional components.";
+                default: return "";
+            }
         }
         public static bool SameVersionFamily(string source, string a, string b)
         {

@@ -159,7 +159,7 @@
 ::DISABLED VideoLAN.VLC|VLC media player|
 ::DISABLED Audacity.Audacity|Audacity|
 ::DISABLED Stremio.Stremio|Stremio|
-::DISABLED VB-Audio.Voicemeeter.Potato|Voicemeeter Potato|
+::DISABLED VB-Audio.Voicemeeter|Voicemeeter|
 ::DISABLED Elgato.Studio|Elgato Studio|
 ::DISABLED Elgato.4KCaptureUtility|Elgato 4K Capture Utility|
 ::DISABLED HandBrake.HandBrake|HandBrake|
@@ -304,7 +304,7 @@
 ::DISABLED Microsoft.PowerShell|PowerShell 7|
 ::DISABLED JetBrains.Toolbox|JetBrains Toolbox|
 ::DISABLED Postman.Postman|Postman|
-::DISABLED Microsoft.VisualStudio.Community|Visual Studio Community 2026|
+::DISABLED Microsoft.VisualStudio.Community|Visual Studio 2026|
 ::DISABLED Google.AndroidStudio|Android Studio|
 ::DISABLED GoLang.Go|Go|
 ::DISABLED VSCodium.VSCodium|VSCodium|

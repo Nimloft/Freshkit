@@ -23,6 +23,7 @@ namespace Freshkit
         string latestVersionStatus = "Checking latest version…";
         public string Id { get; set; }
         public string Name { get; set; }
+        public string Edition { get; set; }
         public string Parameters { get; set; }
         public bool IsWinget { get; set; }
         /// GitHub release package; Id is owner/repo.
@@ -48,7 +49,7 @@ namespace Freshkit
         /// One-line description from app-descriptions.txt; empty for apps added from search.
         public string Description { get; set; }
         /// Card text: the description when there is one, otherwise the package ID.
-        public string CardLine { get { return string.IsNullOrEmpty(Description) ? Subtitle : Description; } }
+        public string CardLine { get { return (Edition == null ? "" : Edition + " · ") + (string.IsNullOrEmpty(Description) ? Subtitle : Description); } }
         public string LatestVersionStatus { get { return latestVersionStatus; } }
         internal void SetLatestVersionStatus(string status)
         {
@@ -60,7 +61,7 @@ namespace Freshkit
         {
             get
             {
-                return Name + "\n" + latestVersionStatus + (string.IsNullOrEmpty(Description) ? "" : "\n" + Description) + (IsGitHub ? "\nGitHub repository: github.com/" : IsStore ? "\nMicrosoft Store app (via winget): " : IsWinget ? "\nwinget package: " : "\nChocolatey package: ") + Id +
+                return Name + (Edition == null ? "" : " · " + Edition) + "\n" + latestVersionStatus + (string.IsNullOrEmpty(Description) ? "" : "\n" + Description) + (IsGitHub ? "\nGitHub repository: github.com/" : IsStore ? "\nMicrosoft Store app (via winget): " : IsWinget ? "\nwinget package: " : "\nChocolatey package: ") + Id +
                     (Parameters.Length > 0 ? "\nParameters: " + Parameters : "") + (installed ? "\nAlready installed on this PC" : "") +
                     "\nRight-click for installation options or to remove it from the list.";
             }

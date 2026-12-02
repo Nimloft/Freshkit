@@ -712,6 +712,10 @@
         "url":  "https://vb-audio.com/favicon.ico"
     },
     {
+        "package":  "winget-vb-audio.voicemeeter",
+        "url":  "https://vb-audio.com/favicon.ico"
+    },
+    {
         "package":  "winget-openrgb.openrgbeffectsplugin",
         "url":  "https://cdn.jsdelivr.net/gh/brogers5/chocolatey-package-openrgb.install@4559dfe2a59c5e2a7df1cb69957ab8e5125d4401/openrgb.install.png"
     },

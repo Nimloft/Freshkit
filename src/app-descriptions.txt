@@ -105,7 +105,7 @@ winget:CeruleanStudios.Trillian|Chat on many networks at once
 winget:VideoLAN.VLC|Plays almost any video or audio file
 winget:Audacity.Audacity|Audio recording and editing
 winget:Stremio.Stremio|Organise and stream films and shows
-winget:VB-Audio.Voicemeeter.Potato|Virtual audio mixer for streaming and calls
+winget:VB-Audio.Voicemeeter|Virtual audio mixer for streaming and calls
 winget:Elgato.Studio|Elgato audio and video device control
 winget:Elgato.4KCaptureUtility|Recording app for Elgato capture cards
 winget:HandBrake.HandBrake|Convert and compress video
@@ -232,7 +232,7 @@ winget:flux.flux|Warmer screen colours at night
 winget:Microsoft.PowerShell|Latest cross-platform PowerShell
 winget:JetBrains.Toolbox|Install and update JetBrains IDEs
 winget:Postman.Postman|Build and test APIs
-winget:Microsoft.VisualStudio.Community|Microsoft's full IDE for .NET and C++ (free)
+winget:Microsoft.VisualStudio.Community|Microsoft's full IDE for .NET and C++
 winget:Google.AndroidStudio|Android app development
 winget:GoLang.Go|Go programming language
 winget:VSCodium.VSCodium|VS Code without Microsoft telemetry

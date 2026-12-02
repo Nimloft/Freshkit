@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace Freshkit
 {
@@ -166,6 +167,12 @@ namespace Freshkit
             var btVersions = AppOptions.Versions("winget", "Microsoft.VisualStudio.2022.BuildTools");
             check(btVersions.Count == 3 && btVersions[0].PackageId == buildTools && btVersions[1].DisplayName == "Visual Studio Build Tools 2022" && AppOptions.Versions("choco", "python313").Count == 5 && AppOptions.Versions("winget", "7zip.7zip").Count == 0, "Build Tools and Python 3 offer version choices; other apps don't");
             check(AppOptions.SameVersionFamily("choco", "python3", "python312") && !AppOptions.SameVersionFamily("winget", "python3", "python312") && AppOptions.CanonicalVersionId("winget", "Microsoft.VisualStudio.2019.BuildTools") == buildTools && AppOptions.CanonicalVersionId("choco", "vlc") == "vlc", "Version families stay within one source and name their catalog default");
+            check(AppOptions.CanonicalVersionId("winget", "RevoUninstaller.RevoUninstallerPro") == "RevoUninstaller.RevoUninstaller" &&
+                AppOptions.CanonicalVersionId("winget", "Microsoft.VisualStudio.Professional") == "Microsoft.VisualStudio.Community" &&
+                AppOptions.CanonicalVersionId("winget", "Microsoft.VisualStudio.Enterprise") == "Microsoft.VisualStudio.Community" &&
+                AppOptions.Versions("choco", "k-litecodecpack-standard").Select(v => v.PackageId).SequenceEqual(new[] {
+                    "k-litecodecpack-standard", "k-litecodecpackbasic", "k-litecodecpackfull", "k-litecodecpackmega" }),
+                "Revo, Visual Studio, and K-Lite edition choices preserve their default packages");
             string to2022 = AppOptions.SwitchBuildToolsVersion(buildTools, "Microsoft.VisualStudio.2022.BuildTools", AppOptions.BuildToolsSilent + " --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Workload.NetCrossPlatBuildTools --includeRecommended");
             check(to2022.Contains("--add Microsoft.VisualStudio.Workload.VCTools") && to2022.Contains("XamarinBuildTools") && !to2022.Contains("NetCrossPlat") && to2022.EndsWith("--includeRecommended"), "Switching Build Tools to 2022 keeps workloads and maps .NET MAUI to its 2022 ID: " + to2022);
             check(AppOptions.Workloads("winget", "Microsoft.VisualStudio.2019.BuildTools").Count == 0 && AppOptions.SwitchBuildToolsVersion(buildTools, "Microsoft.VisualStudio.2019.BuildTools", "x y") == "x y" && AppOptions.Help("winget", "Microsoft.VisualStudio.2019.BuildTools").Contains("2019"), "Build Tools 2019 keeps its arguments as free text (no verified workload list)");
@@ -194,6 +201,16 @@ namespace Freshkit
             check(AppDependencies.Parse(merged).ContainsKey("winget:OpenRGB.OpenRGBEffectsPlugin") && mergedList.Saved.Exists(s => s.Name == "Starter: developer"), "Missing dependencies and starter profiles are added too");
             int again; CatalogMerge.AddMissing(builtin, builtin, out again);
             check(again == 0, "The current catalog merges with nothing to add");
+
+            const string mixer = "VB-Audio.Voicemeeter";
+            const string potato = "VB-Audio.Voicemeeter.Potato";
+            string potatoCatalog = builtin.Replace("::DISABLED " + mixer + "|Voicemeeter|", "::DISABLED " + potato + "|Voicemeeter Potato|");
+            string mergedPotato = CatalogMerge.AddMissing(potatoCatalog, builtin, out added);
+            var mergedMixers = ListFile.Parse(mergedPotato).Packages.FindAll(p => AppOptions.SameVersionFamily("winget", mixer, p.Id));
+            check(added == 0 && mergedMixers.Count == 1 && mergedMixers[0].Id == potato, "An older recipe keeps Potato without adding a Standard duplicate");
+            var mixerInventory = new InstalledSnapshot(new[] { new InstalledRecord { RegistryPath = "Fixture", Name = "Voicemeeter", PackageId = potato } }, null, true);
+            check(mixerInventory.Resolve("winget", potato, "Voicemeeter").Confirmed && !mixerInventory.Resolve("winget", mixer, "Voicemeeter").Confirmed,
+                "An exact Potato registration does not verify Standard by display name");
         }
     }
 }
