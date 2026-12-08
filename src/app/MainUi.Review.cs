@@ -226,6 +226,7 @@ namespace Freshkit
             }
             var spec = new JobSpec { Title = selection != null ? "Setting up this PC" : "Applying Windows tweaks" };
             if (manualApps != null && manualApps.Count > 0) spec.ManualApps = new List<string>(manualApps);
+            if (pendingStartupRules != null && pendingStartupRules.Count > 0 && selection != null) spec.StartupRules = new List<StartupRule>(pendingStartupRules);
             if (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0)
             {
                 spec.SteamLibraries = new List<string>(pendingSteamLibraries);

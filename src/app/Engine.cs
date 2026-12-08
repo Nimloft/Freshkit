@@ -20,7 +20,7 @@ namespace Freshkit
         static readonly string[] PayloadNames = {
             "Start-Setup.ps1", "Install-ChocolateyApps.ps1", "Install-Chocolatey.Core.psm1", "Install-Chocolatey.apps.json",
             "Settings.ps1", "Settings.Core.psm1", "Settings.Profiles.json", "Drivers.Core.psm1", "Install-Run.Core.psm1", "Resume-Run.ps1", "Freshkit.Status.ps1" };
-        static readonly string[] ScriptNames = { "Job.ps1", "Updates.ps1", "Schedule.ps1", "KitExport.ps1", "TweakState.ps1", "DriverPreview.ps1", "AuditScan.ps1" };
+        static readonly string[] ScriptNames = { "Job.ps1", "Updates.ps1", "Schedule.ps1", "KitExport.ps1", "TweakState.ps1", "DriverPreview.ps1", "AuditScan.ps1", "GamingTweaks.ps1", "Startup.ps1" };
 
         public static string ExePath { get { return Assembly.GetExecutingAssembly().Location; } }
         public static string ExeDir { get { return Path.GetDirectoryName(ExePath); } }

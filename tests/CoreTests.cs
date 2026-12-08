@@ -16,6 +16,7 @@ namespace Freshkit
                 SignalsTests.Run(Check);
                 ReinstallTests.Run(Check);
                 ExtrasTests.Run(Check);
+                CopyPcTests.Run(Check);
                 WorkflowTests.Updates(Check);
                 WorkflowTests.Search(Check);
                 WorkflowTests.Recipes(Check);

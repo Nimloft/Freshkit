@@ -26,14 +26,26 @@ namespace Freshkit
         void OpenTweakQuickSelect()
         {
             var menu = new ContextMenu { PlacementTarget = Get<Button>("BtnTweakQuickSelect"), Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            Action<string, string> proxy = delegate (string header, string name)
+            {
+                var item = new MenuItem { Header = header, IsEnabled = !running };
+                item.Click += delegate { Press(name); };
+                menu.Items.Add(item);
+            };
+            proxy("Recommended (Win11Debloat defaults)", "BtnTweakRecommended");
+            var gaming = new MenuItem { Header = "Gaming", Tag = GamingTweaks.CategoryId };
             var privacy = new MenuItem { Header = "Privacy and suggested content", Tag = "PrivacySuggestedContent" };
             var ai = new MenuItem { Header = "AI features", Tag = "AI" };
-            foreach (var item in new[] { privacy, ai })
+            foreach (var item in new[] { gaming, privacy, ai })
             {
                 var preset = item; preset.IsEnabled = !running;
                 preset.Click += delegate { ApplyTweakQuickSelect((string)preset.Tag); };
                 menu.Items.Add(preset);
             }
+            menu.Items.Add(new Separator());
+            proxy("Clear all", "BtnTweakClear");
+            proxy("Startup apps…", "BtnStartupApps");
+            proxy("Open Win11Debloat (all options)", "BtnDebloatGui");
             menu.IsOpen = true;
         }
 

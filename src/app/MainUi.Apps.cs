@@ -300,12 +300,8 @@ namespace Freshkit
             var compare = new MenuItem { Header = "Compare recipe with this PC…", IsEnabled = !running };
             compare.Click += delegate { CompareRecipeFile(); }; menu.Items.Add(compare);
             menu.Items.Add(new Separator { Background = (Brush)Window.FindResource("Line"), Margin = new Thickness(6, 4, 6, 4) });
-            var capture = new MenuItem { Header = "Capture my current PC…", IsEnabled = !running };
-            capture.Click += delegate { CaptureCurrentPc(); }; menu.Items.Add(capture);
-            var prepare = new MenuItem { Header = "Prepare for reinstall…", IsEnabled = !running };
-            prepare.Click += delegate { PrepareForReinstall(); }; menu.Items.Add(prepare);
-            var restore = new MenuItem { Header = "Restore from reinstall folder…", IsEnabled = !running };
-            restore.Click += delegate { RestoreFromReinstallFolder(); }; menu.Items.Add(restore);
+            add("Mark the apps installed on this PC", "BtnScan");
+            add("Game library drive…", "BtnGameLibrary");
             menu.Items.Add(new Separator { Background = (Brush)Window.FindResource("Line"), Margin = new Thickness(6, 4, 6, 4) });
             var portable = new MenuItem { Header = "Export for winget / Chocolatey…", IsEnabled = !running };
             portable.Click += delegate { ExportPortable(); }; menu.Items.Insert(menu.Items.IndexOf(compare) + 1, portable);

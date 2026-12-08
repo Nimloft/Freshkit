@@ -12,11 +12,14 @@ namespace Freshkit
 {
     internal sealed class ReinstallManifest
     {
-        public const string FileName = "freshkit-reinstall.json", RecipeFile = "setup.freshkit.json";
+        public const string FileName = "freshkit-reinstall.json", RecipeFile = "setup.freshkit.json", KitFolder = "Kit";
         public string Format = "FreshkitReinstall";
-        public int Version = 1;
+        public int Version = 2;
         public string CreatedUtc = "", Recipe = RecipeFile, SettingsBackup = "";
         public List<string> SteamLibraries = new List<string>();
+        /// Version 2 (Copy this PC): saved drivers folder, and apps that did not start with Windows.
+        public string DriverKit = "";
+        public List<StartupRule> StartupOff = new List<StartupRule>();
 
         public string Serialize() { return new JavaScriptSerializer().Serialize(this); }
 
@@ -27,11 +30,26 @@ namespace Freshkit
             try { json = new JavaScriptSerializer().DeserializeObject(text); }
             catch (ArgumentException ex) { throw new InvalidDataException("Invalid reinstall manifest: " + ex.Message, ex); }
             catch (InvalidOperationException ex) { throw new InvalidDataException("Invalid reinstall manifest: " + ex.Message, ex); }
-            if (!(json is Dictionary<string, object>) || J.S(json, "Format") != "FreshkitReinstall" || !(J.Get(json, "Version") is int) || (int)J.Get(json, "Version") != 1)
+            if (!(json is Dictionary<string, object>) || J.S(json, "Format") != "FreshkitReinstall" || !(J.Get(json, "Version") is int) || ((int)J.Get(json, "Version") < 1 || (int)J.Get(json, "Version") > 2))
                 throw new InvalidDataException("This folder's freshkit-reinstall.json isn't a supported Freshkit reinstall manifest.");
             var m = new ReinstallManifest { CreatedUtc = J.S(json, "CreatedUtc"), Recipe = J.S(json, "Recipe"), SettingsBackup = J.S(json, "SettingsBackup") };
             if (!PlainFileName(m.Recipe) || !m.Recipe.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The manifest's recipe must be a .json file in the same folder.");
             if (m.SettingsBackup.Length > 0 && (!PlainFileName(m.SettingsBackup) || !m.SettingsBackup.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException("The manifest's settings backup must be a .zip file in the same folder.");
+            m.DriverKit = J.S(json, "DriverKit");
+            if (m.DriverKit.Length > 0 && !PlainFileName(m.DriverKit)) throw new InvalidDataException("The manifest's driver folder must be a folder in the same place.");
+            object startup = J.Get(json, "StartupOff");
+            if (startup != null)
+            {
+                var rules = startup as object[];
+                if (rules == null || rules.Length > 2000) throw new InvalidDataException("Invalid startup list.");
+                foreach (object rule in rules)
+                {
+                    string app = J.S(rule, "App"), folder = J.S(rule, "Folder");
+                    if (app.Trim().Length == 0 || app.Length > 200 || Regex.IsMatch(app, @"[\x00-\x1f|]") || folder.Length > 200 || (folder.Length > 0 && !PlainFileName(folder)))
+                        throw new InvalidDataException("Invalid startup entry in the manifest.");
+                    m.StartupOff.Add(new StartupRule { App = app, Folder = folder });
+                }
+            }
             object libraries = J.Get(json, "SteamLibraries");
             if (libraries != null)
             {

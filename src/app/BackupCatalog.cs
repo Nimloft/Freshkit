@@ -187,7 +187,7 @@ namespace Freshkit
                     }
                 }
                 result.Status = appRunning ? "App running" : result.Files + result.RegistryValues > 0 ? "Settings found" : "Nothing to back up";
-                if (appRunning) result.Error = "Use Close and back up, or exit the app completely using its window or tray menu.";
+                if (appRunning) result.Error = "Back up offers to close it first, or exit the app completely using its window or tray menu.";
             }
             catch (Exception ex) { result.Status = "Unable to check"; result.Error = ex.Message; }
             return result;

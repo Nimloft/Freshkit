@@ -108,6 +108,19 @@ try {
     }
     # The built-in catalog ticks nothing, so only app actions need a selection; settings and driver actions still run.
     if(-not $configured.Count -and -not $Apps -and $action -in @('Install','Plan','List')){throw 'No apps are ticked in the built-in catalog. Pass a recipe (Freshkit.exe Install setup.freshkit.json), or choose apps in the Freshkit window.'}
+    # ---- Pinned versions (Freshkit recipes): ::PIN choco-id|version or ::PIN winget:Id|version ----
+    $pinSections=[regex]::Matches($source,'(?ms)^::BEGIN_PINS\r?\n(?<body>.*?)^::END_PINS\r?$')
+    if($pinSections.Count -gt 1){throw 'Expected at most one pinned-version section.'}
+    if($pinSections.Count -eq 1){
+        foreach($line in ($pinSections[0].Groups['body'].Value -split '\r?\n')){
+            if($line -notmatch '^::PIN\s+(?<key>[^|]+)\|(?<version>[^|]+)$'){continue}
+            $key=$Matches.key.Trim();$version=$Matches.version.Trim()
+            if($version -notmatch '\A[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}\z'){throw "Invalid pinned version: $version"}
+            $hit=if($key -like 'winget:*'){@($configured|Where-Object {$_.PSObject.Properties['wingetId'] -and $_.wingetId -ieq $key.Substring(7)})}
+                 else{@($configured|Where-Object {-not $_.PSObject.Properties['wingetId'] -and -not $_.PSObject.Properties['githubRepo'] -and $_.packageId -ieq $key})}
+            foreach($entry in $hit){$entry|Add-Member -NotePropertyName version -NotePropertyValue $version -Force}
+        }
+    }
     $catalog.apps=$configured
     $catalog|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $catalogPath -Encoding UTF8
     # Map selected package IDs to catalogue app IDs.

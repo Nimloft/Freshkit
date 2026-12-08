@@ -56,7 +56,7 @@ namespace Freshkit
             int addedApps;
             recipe.ListText = CatalogMerge.AddMissing(recipe.ListText, Engine.ReadResourceText(Engine.ListFileName), out addedApps);
             ValidateRecipe(recipe);
-            pendingSteamLibraries = null; // a reinstall folder sets these again after applying its recipe
+            pendingSteamLibraries = null; pendingStartupRules = null; // a PC copy sets these again after applying its recipe
             var backupSelections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in settingsProfiles) if (p.IsSelected) backupSelections.Add(p.Id);
             Engine.SessionList = recipe.ListText;
@@ -146,6 +146,12 @@ namespace Freshkit
                     preview.AppendLine("Restore point: " + recipe.RestorePoint + "; force Edge removal: " + recipe.ForceEdge);
                 }
                 if (recipe.ManualApps.Count > 0) preview.AppendLine("\nManual install checklist:\n" + string.Join("\n", recipe.ManualApps.ToArray()));
+                var pins = PcCopy.ReadPins(recipe.ListText);
+                if (pins.Count > 0)
+                {
+                    preview.AppendLine("\nPinned versions (installed exactly, not upgraded):");
+                    foreach (var pin in pins) preview.AppendLine(pin.Key + "  ·  " + pin.Value);
+                }
                 var details = new TextBox { Text = preview.ToString(), IsReadOnly = true, TextWrapping = System.Windows.TextWrapping.Wrap, VerticalContentAlignment = System.Windows.VerticalAlignment.Top, Height = 180, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new System.Windows.Thickness(0, 10, 0, 0), Style = StyleOf("Input") };
                 Confirm(title ?? "Import setup recipe?", recipe.Apps.Count + " selected app" + (recipe.Apps.Count == 1 ? ". " : "s. ") + (recipe.HasWindowsSelections ? "Replaces this session's list, app selection, Windows tweaks, removals and backup selections. Built-in apps missing from the recipe's list are added unticked." : "Imports app selections from winget's built-in sources; version pins are ignored and the current release will be used. Windows and backup selections stay as they are.") + " Review the source IDs and installer arguments below. Apply changes the selections; Review setup starts installation.", "Apply to session", delegate
                 {

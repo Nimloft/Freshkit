@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 
 namespace Freshkit
@@ -52,6 +53,9 @@ namespace Freshkit
             check(edge != null && edge.AppIds.Contains("XPFFTQ037JWMHS") && edge.AppId != "System.Object[]", "Vendor removable-app aliases remain exact package IDs");
             edge.IsSelected = true;
             check(catalog.SelectedApps().Contains("Microsoft.Edge") && catalog.SelectedApps().Contains("XPFFTQ037JWMHS"), "Selecting an aliased removal entry includes its defined identifiers");
+            var gaming = catalog.Categories.Find(c => c.Id == GamingTweaks.CategoryId);
+            check(gaming != null && catalog.Categories.IndexOf(gaming) == 1, "Tweaks have a Gaming category near the top");
+            check(gaming != null && gaming.Toggles.Any(t => t.FeatureId == "FreshkitGameMode") && gaming.Toggles.Any(t => t.FeatureId == "DisableMouseAcceleration"), "Gaming holds Freshkit's and Win11Debloat's gaming tweaks");
         }
     }
 }

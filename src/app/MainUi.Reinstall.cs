@@ -1,5 +1,5 @@
-// Freshkit - Prepare for reinstall / Restore from reinstall folder (Profile ⋯ menu).
-// The folder holds a recipe, a settings backup and Steam libraries. Nothing here is read without the user choosing the folder.
+// Freshkit - PC copy folder (Copy this PC / Restore a copy) and daily settings backups.
+// The folder holds a recipe, a settings backup, saved drivers, startup choices and Steam libraries. Nothing here is read without the user choosing it.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -15,12 +15,12 @@ namespace Freshkit
     {
         List<string> pendingSteamLibraries; // session-only: from the reinstall folder the user chose
         const string DailyBackupTask = "Freshkit daily settings backup";
-        const string ReinstallFolderPrompt = "Choose a folder for your reinstall kit. Use a drive that won't be wiped, such as a second drive or a USB stick.";
+        const string ReinstallFolderPrompt = "Choose a folder for your PC copy. Use a drive that won't be wiped, such as a second drive or a USB stick.";
 
         void InitReinstallActions()
         {
-            Act("BtnPrepareReinstall", delegate { PrepareForReinstall(); });
-            Act("BtnCapturePc", delegate { CaptureCurrentPc(); });
+            InitCopyPc();
+            Act("BtnPrepareReinstall", delegate { CopyThisPc(); });
             Act("BtnRestoreReinstall", delegate { RestoreFromReinstallFolder(); });
         }
 
@@ -66,95 +66,6 @@ namespace Freshkit
             return window;
         }
 
-        void CaptureCurrentPc()
-        {
-            if (RunningSetup()) return;
-            var recipe = CaptureRecipe();
-            recipe.Apps.Clear(); recipe.Tweaks.Clear(); recipe.Remove.Clear(); recipe.ManualApps.Clear(); recipe.ForceEdge = false;
-            DockPanel panel;
-            var dialog = ReinstallReviewWindow("Capture my current PC", out panel);
-            var status = new TextBlock { Text = "Checking installed apps and Windows settings…", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12) };
-            DockPanel.SetDock(status, Dock.Top); panel.Children.Add(status);
-            var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-            DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);
-            var apply = new Button { Content = "Apply to session", Style = StyleOf("Primary"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
-            var prepare = new Button { Content = "Prepare reinstall folder…", Style = StyleOf("Secondary"), IsEnabled = false, Margin = new Thickness(0, 0, 8, 0) };
-            var cancel = new Button { Content = "Close", Style = StyleOf("Secondary"), IsCancel = true };
-            footer.Children.Add(apply); footer.Children.Add(prepare); footer.Children.Add(cancel);
-            var rows = new StackPanel();
-            panel.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            var picks = new List<KeyValuePair<CheckBox, CaptureChoice>>();
-            bool closed = false;
-            SetupRecipe toPrepare = null;
-            string destination = null;
-            dialog.Closed += delegate { closed = true; };
-            Action<bool> confirmSelection = save =>
-            {
-                if (RunningSetup()) return;
-                try
-                {
-                    var chosen = SetupRecipe.Parse(recipe.Serialize(), recipe.ListText);
-                    foreach (var pick in picks) if (pick.Key.IsChecked == true) pick.Value.Apply(chosen);
-                    ValidateRecipe(chosen);
-                    if (save)
-                    {
-                        destination = ChooseReinstallFolder(ReinstallFolderPrompt, dialog);
-                        if (destination == null) return;
-                        toPrepare = chosen;
-                    }
-                    else ApplyRecipe(chosen);
-                    dialog.DialogResult = true;
-                    if (!save) Navigate("NavApps");
-                }
-                catch (Exception ex) { status.Text = "Couldn't use the capture. " + ex.Message; }
-            };
-            apply.Click += delegate { confirmSelection(false); };
-            prepare.Click += delegate { confirmSelection(true); };
-            dialog.Loaded += delegate
-            {
-                new Thread(delegate ()
-                {
-                    try
-                    {
-                        var definitions = Debloat.Load();
-                        var facts = AuditScan.Scan(new AuditTarget { Recipe = recipe, Capture = true }, definitions);
-                        var proposed = PcCapture.Propose(recipe, facts, definitions);
-                        if (Window.Dispatcher.HasShutdownStarted) return;
-                        Ui(delegate
-                        {
-                            if (closed) return;
-                            status.Text = proposed.Count == 0 ? "No entries were identified." :
-                                "Review what to keep. Apply to session replaces your selections. Prepare reinstall folder saves this capture directly.";
-                            if (facts.Registry == null || !facts.Registry.Complete) status.Text += "\nThe Windows app inventory was incomplete.";
-                            foreach (string error in facts.Errors) status.Text += "\n" + error;
-                            foreach (var item in proposed)
-                            {
-                                var check = new CheckBox { Content = new TextBlock { Text = item.Name + " · " + item.Detail, TextWrapping = TextWrapping.Wrap },
-                                    IsChecked = true, Style = StyleOf("Switch"), Margin = new Thickness(0, 0, 0, 8) };
-                                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
-                                row.Children.Add(check);
-                                if (item.Grouped.Count > 0)
-                                {
-                                    var details = new TextBlock { Text = string.Join("\n", item.Grouped.ToArray()), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 4) };
-                                    row.Children.Add(new Expander { Header = "Grouped entries (" + item.Grouped.Count + ")", Content = details,
-                                        Foreground = Frozen("#BAC7DC"), Margin = new Thickness(47, -4, 0, 6) });
-                                }
-                                rows.Children.Add(row); picks.Add(new KeyValuePair<CheckBox, CaptureChoice>(check, item));
-                            }
-                            apply.IsEnabled = proposed.Count > 0;
-                            prepare.IsEnabled = apply.IsEnabled;
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        if (!Window.Dispatcher.HasShutdownStarted) Ui(delegate { if (!closed) status.Text = "Couldn't capture this PC. " + ex.Message; });
-                    }
-                }) { IsBackground = true }.Start();
-            };
-            Host.ShowModal(dialog);
-            if (toPrepare != null) ConfirmReinstallFolder(destination, toPrepare);
-        }
-
         void RefreshDailyBackup()
         {
             new System.Threading.Thread(delegate ()
@@ -184,73 +95,103 @@ namespace Freshkit
             return Host.ChooseFolder(owner ?? Window, description);
         }
 
-        void PrepareForReinstall()
+        void ConfirmReinstallFolder(string folder, CopyPlan plan)
         {
-            if (running) return;
-            string folder = ChooseReinstallFolder(ReinstallFolderPrompt);
-            if (folder != null) ConfirmReinstallFolder(folder, CaptureRecipe());
-        }
-
-        void ConfirmReinstallFolder(string folder, SetupRecipe recipe)
-        {
-            Action go = delegate { WriteReinstallFolder(folder, recipe); };
+            Action write = delegate { WriteReinstallFolder(folder, plan); };
+            Action go = write;
+            if (plan.CloseApps.Count > 0)
+            {
+                go = delegate
+                {
+                    Confirm("Close " + plan.CloseApps.Count + " app" + (plan.CloseApps.Count == 1 ? "" : "s") + " and copy?",
+                        "So their settings are complete, Freshkit asks these apps to close before the backup:\n\n" + string.Join(", ", plan.CloseApps.ConvertAll(p => p.Name).ToArray()) +
+                        "\n\nYou have up to 30 seconds to answer save prompts or quit apps from the system tray. Apps still open are skipped; nothing is force-closed.", "Close and copy", write);
+                };
+            }
             if (File.Exists(Path.Combine(folder, ReinstallManifest.FileName)))
             {
                 Action next = go;
-                go = delegate { Confirm("Replace the reinstall kit in this folder?", "This folder already has a Freshkit reinstall kit. Its recipe and manifest are replaced; older settings backups stay in the folder.", "Replace", next); };
+                go = delegate { Confirm("Replace the PC copy in this folder?", "This folder already has a Freshkit PC copy. Its recipe and manifest are replaced; older settings backups and drivers stay in the folder.", "Replace", next); };
             }
             if (ReinstallManifest.OnWindowsDrive(folder))
-                Confirm("This folder is on the Windows drive", "Reinstalling Windows normally wipes this drive, and the kit with it. Choose a folder on another drive, or copy the folder somewhere safe before you reinstall.", "Use it anyway", go);
+            {
+                Action next = go;
+                Confirm("This folder is on the Windows drive", "Reinstalling Windows normally wipes this drive, and the copy with it. Choose a folder on another drive or a USB stick, or move the folder somewhere safe before you reinstall.", "Use it anyway", next);
+            }
             else go();
         }
 
-        void WriteReinstallFolder(string folder, SetupRecipe recipe)
+        void WriteReinstallFolder(string folder, CopyPlan plan)
         {
             if (running) return;
-            var manifest = new ReinstallManifest { CreatedUtc = DateTime.UtcNow.ToString("o") };
+            var recipe = plan.Recipe;
+            var manifest = new ReinstallManifest { CreatedUtc = DateTime.UtcNow.ToString("o"), StartupOff = new List<StartupRule>(plan.StartupOff) };
+            Action save = delegate { File.WriteAllText(Path.Combine(folder, ReinstallManifest.FileName), manifest.Serialize(), new UTF8Encoding(false)); };
             try
             {
                 File.WriteAllText(Path.Combine(folder, manifest.Recipe), recipe.Serialize(), new UTF8Encoding(false));
                 try { manifest.SteamLibraries = SteamLibraries.CollectPortable(); }
                 catch (Exception ex) { Log("Steam libraries couldn't be read: " + ex.Message); }
-                File.WriteAllText(Path.Combine(folder, ReinstallManifest.FileName), manifest.Serialize(), new UTF8Encoding(false));
+                save();
             }
-            catch (Exception ex) { Info("Couldn't prepare the reinstall folder", ex.Message); return; }
+            catch (Exception ex) { Info("Couldn't save the PC copy", ex.Message); return; }
+            Log("Saved the recipe and manifest to " + folder + ".");
 
-            string profiles = recipe.Backups.Count == 0 ? "ALL" : string.Join(",", recipe.Backups.ToArray());
+            var summary = new StringBuilder("Saved to " + folder + ".\n\n" + plan.AppCount + " apps and your Windows settings: " + manifest.Recipe + ".\n");
+            Action finish = delegate
+            {
+                summary.Append(manifest.SteamLibraries.Count == 0 ? "No Steam libraries outside the Windows drive.\n" : "Steam libraries to reconnect: " + string.Join(", ", manifest.SteamLibraries.ToArray()) + ".\n");
+                if (manifest.StartupOff.Count > 0) summary.Append(manifest.StartupOff.Count + " apps that didn't start with Windows will be kept that way.\n");
+                Info("PC copy ready", summary + "\nAfter reinstalling Windows, open Freshkit, choose Restore a copy… and pick " + ReinstallManifest.FileName + " in this folder.");
+            };
+            Action drivers = delegate
+            {
+                if (plan.DriverMode == null) { summary.Append("Drivers: not saved. Setup finds current drivers for the new install.\n"); finish(); return; }
+                string kit = Path.Combine(folder, ReinstallManifest.KitFolder);
+                RunScript("Saving drivers", "KitExport.ps1", "-KitDir " + Engine.Q(kit) + " -Mode " + plan.DriverMode, delegate (int rc)
+                {
+                    bool saved = Directory.Exists(Path.Combine(kit, "Drivers")) && Directory.GetFiles(Path.Combine(kit, "Drivers"), "*.inf", SearchOption.AllDirectories).Length > 0;
+                    if (saved)
+                    {
+                        manifest.DriverKit = ReinstallManifest.KitFolder;
+                        try { save(); } catch (Exception ex) { Log("Couldn't update the manifest: " + ex.Message); }
+                    }
+                    summary.Append(saved ? "Drivers: " + (plan.DriverMode == "All" ? "all third-party drivers" : "network drivers") + " saved in " + ReinstallManifest.KitFolder + ".\n"
+                        : "Drivers weren't saved" + (rc == Proc.UacDeclined ? " (administrator permission was declined)" : "") + ". Setup still finds current drivers for the new install.\n");
+                    finish();
+                });
+            };
+            if (recipe.Backups.Count == 0) { summary.Append("App settings: none selected.\n"); drivers(); return; }
             string zipName = "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip";
             string zip = Path.Combine(folder, zipName);
-            Log("Saved recipe and reinstall manifest to " + folder + ". No drivers are copied: setup installs current drivers instead.");
-            RunRunner("Preparing for reinstall", "Backup", Vals("ArchivePath", zip, "Profiles", profiles), null, delegate (int rc)
+            var close = plan.CloseApps;
+            Action beforeRun = close.Count == 0 ? null : (Action)delegate { BackupAppClose.Request(close, Log); };
+            RunRunner("Copying this PC", "Backup", Vals("ArchivePath", zip, "Profiles", string.Join(",", recipe.Backups.ToArray())), null, delegate (int rc)
             {
-                string backupText;
                 if (File.Exists(zip))
                 {
                     manifest.SettingsBackup = zipName;
-                    try { File.WriteAllText(Path.Combine(folder, ReinstallManifest.FileName), manifest.Serialize(), new UTF8Encoding(false)); }
-                    catch (Exception ex) { Info("Couldn't update the reinstall manifest", ex.Message); return; }
-                    backupText = "App settings: " + zipName + ".";
-                    if (skippedBackupProfiles.Count > 0) backupText += " " + skippedBackupProfiles.Count + " skipped. See Needs attention on Settings backup.";
-                    else if (rc != 0) backupText += " See the activity log for details.";
+                    try { save(); }
+                    catch (Exception ex) { Info("Couldn't update the PC copy's manifest", ex.Message); return; }
+                    summary.Append("App settings: " + zipName + (skippedBackupProfiles.Count > 0 ? " (" + skippedBackupProfiles.Count + " still open and skipped; see the activity log)" : "") + ".\n");
+                    Get<TextBox>("ArchiveBox").Text = zip;
                 }
-                else backupText = "App settings weren't backed up (nothing found, or every app was running). See the activity log; you can run Prepare for reinstall again after closing apps.";
-                Get<TextBox>("ArchiveBox").Text = File.Exists(zip) ? zip : Get<TextBox>("ArchiveBox").Text;
-                string steamText = manifest.SteamLibraries.Count == 0 ? "No Steam libraries outside the Windows drive." : "Steam libraries to re-add: " + string.Join(", ", manifest.SteamLibraries.ToArray()) + ".";
-                Info("Reinstall folder ready", "Saved to " + folder + ".\n\nRecipe: " + manifest.Recipe + " (apps, Windows tweaks, removals and backup choices).\n" + backupText + "\n" + steamText +
-                    "\n\nAfter reinstalling Windows, open Freshkit and choose Profile ⋯ → Restore from reinstall folder…");
-            }, recipe.ListText, ApplyBackupResult);
+                else summary.Append("App settings weren't backed up (nothing found, or every app was still open). See the activity log.\n");
+                drivers();
+            }, recipe.ListText, ApplyBackupResult, beforeRun);
         }
 
         void RestoreFromReinstallFolder()
         {
             if (running) return;
-            string folder = ChooseReinstallFolder("Choose the folder you saved with Prepare for reinstall.");
-            if (folder == null) return;
+            string manifestPath = Host.OpenFile(Window, "Freshkit PC copy (" + ReinstallManifest.FileName + ")|" + ReinstallManifest.FileName + "|JSON files (*.json)|*.json");
+            if (manifestPath == null) return;
+            string folder = Path.GetDirectoryName(manifestPath);
             try
             {
-                string manifestPath = Path.Combine(folder, ReinstallManifest.FileName);
-                if (!File.Exists(manifestPath)) throw new InvalidDataException("This folder has no " + ReinstallManifest.FileName + ". Choose the folder made by Prepare for reinstall.");
-                if (new FileInfo(manifestPath).Length > 1024 * 1024) throw new InvalidDataException("The reinstall manifest exceeds 1 MB.");
+                if (!string.Equals(Path.GetFileName(manifestPath), ReinstallManifest.FileName, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Choose the " + ReinstallManifest.FileName + " file saved by Copy this PC.");
+                if (new FileInfo(manifestPath).Length > 1024 * 1024) throw new InvalidDataException("The PC copy's manifest exceeds 1 MB.");
                 var manifest = ReinstallManifest.Parse(File.ReadAllText(manifestPath));
                 string recipePath = Path.Combine(folder, manifest.Recipe);
                 if (!File.Exists(recipePath)) throw new InvalidDataException("The recipe " + manifest.Recipe + " is missing from this folder.");
@@ -260,21 +201,27 @@ namespace Freshkit
                 var libraries = ReviewSteamLibraries(manifest.SteamLibraries);
                 if (libraries == null) return;
                 string zip = manifest.SettingsBackup.Length > 0 ? Path.Combine(folder, manifest.SettingsBackup) : null;
+                string kit = manifest.DriverKit.Length > 0 ? Path.Combine(folder, manifest.DriverKit) : null;
+                if (kit != null && !Directory.Exists(Path.Combine(kit, "Drivers"))) kit = null;
                 var extra = new StringBuilder();
-                extra.AppendLine("Reinstall folder: " + folder);
+                extra.AppendLine("PC copy: " + folder);
                 if (zip != null && File.Exists(zip)) extra.AppendLine("Settings restored after setup: " + manifest.SettingsBackup);
-                else { extra.AppendLine(zip == null ? "No settings backup in this kit." : "Settings backup " + manifest.SettingsBackup + " is missing, so settings won't be restored."); zip = null; }
+                else { extra.AppendLine(zip == null ? "No settings backup in this copy." : "Settings backup " + manifest.SettingsBackup + " is missing, so settings won't be restored."); zip = null; }
+                extra.AppendLine(kit != null ? "Saved drivers installed first: " + manifest.DriverKit : "No saved drivers; setup finds current drivers.");
+                if (manifest.StartupOff.Count > 0) extra.AppendLine(manifest.StartupOff.Count + " apps that didn't start with Windows are kept that way after setup.");
                 extra.Append(libraries.Count == 0 ? "No Steam libraries selected." : "Steam libraries re-added after setup: " + string.Join(", ", libraries.ToArray()));
-                PreviewRecipeWith(recipe, "Restore from reinstall folder?", extra.ToString(), delegate
+                PreviewRecipeWith(recipe, "Restore this PC copy?", extra.ToString(), delegate
                 {
                     if (zip != null) Get<TextBox>("ArchiveBox").Text = zip;
                     pendingSteamLibraries = libraries.Count > 0 ? new List<string>(libraries) : null;
-                    Log("Reinstall folder loaded. Review setup installs the apps" + (zip != null ? ", restores your settings" : "") + (libraries.Count > 0 ? " and re-adds your Steam libraries" : "") + ".");
+                    pendingStartupRules = manifest.StartupOff.Count > 0 ? new List<StartupRule>(manifest.StartupOff) : null;
+                    if (kit != null) Engine.KitDir = kit;
+                    Log("PC copy loaded. Review setup installs the apps" + (kit != null ? " and saved drivers" : "") + (zip != null ? ", restores your settings" : "") + (libraries.Count > 0 ? ", re-adds your Steam libraries" : "") + ".");
                     Navigate("NavApps");
                     OpenInstallPlan();
                 });
             }
-            catch (Exception ex) { Info("Couldn't open the reinstall folder", ex.Message); }
+            catch (Exception ex) { Info("Couldn't open the PC copy", ex.Message); }
         }
 
         List<string> ReviewSteamLibraries(List<string> saved)

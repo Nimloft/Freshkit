@@ -839,9 +839,8 @@ namespace Freshkit
             Click("BtnProfNone", delegate { foreach (ProfileItem p in settingsProfiles) if (p.IsInstalled) p.IsSelected = false; });
             Act("BtnSettingsList", delegate { RunRunner("Settings locations", "SettingsList", null, null, null); });
             Click("BtnRefreshSettings", delegate { RefreshSettingsAvailability(); });
-            Act("BtnBackup", delegate { Backup(false, false); });
+            Act("BtnBackup", delegate { Backup(false, true); });
             Act("BtnBackupPlan", delegate { Backup(true, false); });
-            Act("BtnCloseAndBackup", delegate { Backup(false, true); });
             Click("BtnBrowse", delegate { BrowseArchive(); });
             Act("BtnRestore", delegate { Restore("Restore"); });
             Act("BtnRestorePlan", delegate { Restore("RestorePlan"); });

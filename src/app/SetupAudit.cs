@@ -96,6 +96,10 @@ namespace Freshkit
     {
         public string Name, Detail;
         public Action<SetupRecipe> Apply;
+        /// Copy this PC: what was found for an app (null for Windows settings).
+        public bool IsApp;
+        public string PackageKey, Version;
+        public InstalledRecord Record;
         public readonly List<string> Grouped = new List<string>();
     }
 
@@ -115,8 +119,11 @@ namespace Freshkit
                 bool exact = match != null && match.Confirmed && match.Reason != "Unique installed display name";
                 bool listed = package.IsWinget ? facts.WingetCatalog.ContainsKey(package.Id) : package.Source == "choco" && facts.Choco.ContainsKey(package.Id);
                 if (!exact && !listed) continue;
+                string version;
+                if (!(package.IsWinget ? facts.Winget : facts.Choco).TryGetValue(package.Id, out version)) version = null;
+                if (package.IsGitHub) version = null;
                 AddPackage(result, capturedFamilies, matchedRecords, match,
-                    new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key) });
+                    new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key), IsApp = true, PackageKey = key, Version = version });
             }
             foreach (var entry in facts.WingetCatalog)
             {
@@ -124,8 +131,10 @@ namespace Freshkit
                 if (catalogIds.Contains(id)) continue;
                 if (name.Length == 0) name = id;
                 var match = facts.Registry == null ? null : facts.Registry.Resolve("winget", id, name);
+                string wingetVersion;
+                facts.Winget.TryGetValue(id, out wingetVersion);
                 AddPackage(result, capturedFamilies, matchedRecords, match, new CaptureChoice { Name = name, Detail = "winget:" + id,
-                    Apply = recipe => { recipe.AddWingetApp(id, name); recipe.Apps.Add("winget:" + id); } });
+                    Apply = recipe => { recipe.AddWingetApp(id, name); recipe.Apps.Add("winget:" + id); }, IsApp = true, PackageKey = "winget:" + id, Version = wingetVersion });
             }
             if (facts.Registry != null)
             {
@@ -141,7 +150,7 @@ namespace Freshkit
                         continue;
                     }
                     if (!seen.Add(name)) continue;
-                    result.Add(new CaptureChoice { Name = name, Detail = "Manual install · no confirmed package match", Apply = recipe => recipe.ManualApps.Add(name) });
+                    result.Add(new CaptureChoice { Name = name, Detail = "Manual install · no confirmed package match", Apply = recipe => recipe.ManualApps.Add(name), IsApp = true, Record = record, Version = record.Version });
                 }
             }
             result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase));
@@ -171,7 +180,7 @@ namespace Freshkit
             CaptureChoice parent;
             if (families.TryGetValue(family, out parent) || (record != null && records.TryGetValue(record, out parent)))
                 AddGrouped(parent, choice.Name + " · " + choice.Detail);
-            else { parent = choice; result.Add(choice); }
+            else { parent = choice; result.Add(choice); if (record != null) choice.Record = record; }
             families[family] = parent;
             if (record != null) records[record] = parent;
         }

@@ -37,6 +37,7 @@ namespace Freshkit
         public List<string> RestoreProfiles;
         public List<string> ManualApps;
         public List<string> SteamLibraries; // from a reinstall folder; added to Steam after setup
+        public List<StartupRule> StartupRules; // from a PC copy: apps that didn't start with Windows before
     }
 
     internal sealed partial class MainUi
@@ -98,6 +99,8 @@ namespace Freshkit
             InitUpdates();
             InitSettings();
             InitReinstallAndDailyBackup();
+            InitStartupApps();
+            InitGameLibrary();
             InitExtras();
             InitOem();
 
@@ -129,6 +132,8 @@ namespace Freshkit
             return o;
         }
         void Click(string name, RoutedEventHandler h) { Get<Button>(name).Click += h; }
+        /// Clicks a (possibly hidden) proxy button, so menu items share its handler.
+        void Press(string name) { Get<Button>(name).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); }
         void Act(string name, RoutedEventHandler h) { var b = Get<Button>(name); b.Click += h; actionControls.Add(b); }
         Style StyleOf(string key) { return (Style)Window.FindResource(key); }
         void Ui(Action a) { if (Window.Dispatcher.CheckAccess()) a(); else Window.Dispatcher.BeginInvoke(a); }
@@ -355,6 +360,8 @@ namespace Freshkit
                         job["DebloatRoot"] = Engine.ExtractDebloat(work);
                         job["DebloatArgs"] = spec.DebloatArgs.ToArray();
                     }
+                    if (spec.StartupRules != null && spec.StartupRules.Count > 0)
+                        job["StartupRules"] = spec.StartupRules.ConvertAll(r => (object)new Dictionary<string, object> { { "App", r.App }, { "Folder", r.Folder } }).ToArray();
                     if (spec.OemRemovals != null && spec.OemRemovals.Count > 0) { job["OemRemovals"] = spec.OemRemovals.ToArray(); if (spec.OemRestorePoint) job["OemRestorePoint"] = true; }
                     string jobFile = Path.Combine(work, "job.json");
                     File.WriteAllText(jobFile, Engine.Json.Serialize(job), new UTF8Encoding(false));

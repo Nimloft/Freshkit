@@ -128,6 +128,8 @@ function Get-ChocolateyInstallArguments {
     if($App.packageParameters){$arguments+=('--package-parameters='+$App.packageParameters)}
     if($App.PSObject.Properties['installArguments'] -and $App.installArguments){$arguments+=('--install-arguments='+$App.installArguments)}
     if($App.PSObject.Properties['force'] -and $App.force){$arguments+='--force'}
+    # Pinned in a Freshkit recipe: install exactly this version.
+    if($App.PSObject.Properties['version'] -and $App.version){$arguments+=('--version='+[string]$App.version);$arguments+='--allow-downgrade'}
     return $arguments
 }
 # Installers that create no Start menu entry when run silently. The shortcut name and the app's EXE relative to
@@ -374,6 +376,11 @@ function Invoke-SetupWingetApp {
     }
     $arguments=@($verb,'--id',$id,'--exact','--source',(Get-SetupWingetSource $id),'--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity')
     if($App.packageParameters){$arguments+=@('--override',[string]$App.packageParameters)}
+    # Pinned in a Freshkit recipe: install exactly this version (an upgrade keeps it pinned, so it changes nothing).
+    if($App.PSObject.Properties['version'] -and $App.version){
+        if($verb -eq 'upgrade'){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail=('Pinned to '+$App.version+' by the recipe; not upgraded.')}}
+        $arguments+=@('--version',[string]$App.version)
+    }
     Write-Host ('winget '+($arguments -join ' '))
     $output=@(& $winget @arguments 2>&1);$code=$LASTEXITCODE
     foreach($line in $output){$text=([string]$line).TrimEnd();if($text.Trim() -and $text -notmatch '^[\s\-\\|/]+$' -and $text -notmatch '[\u2580-\u259F]'){Write-Host $text}}   # block-element progress bars; keep this file ASCII (PS 5.1 reads BOM-less files as ANSI)

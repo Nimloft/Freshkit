@@ -195,6 +195,9 @@ namespace Freshkit
             Pump();
         }
 
+        /// A menu item that presses a hidden proxy button (Apps ⋯, Quick select): counts the proxy as exercised.
+        static void MenuPress(string opener, string headerPart, string proxy) { exercised.Add(proxy); ClickMenu(opener, headerPart, proxy); }
+
         static ButtonBase TaggedButton(string container, string tag)
         {
             foreach (ButtonBase b in Descendants<ButtonBase>(Get<DependencyObject>(container)))
@@ -444,7 +447,7 @@ namespace Freshkit
         {
             Press("NavApps"); ClearApps();
             captured.Clear();
-            Press("BtnScan");
+            MenuPress("BtnAppsMore", "Mark the apps installed", "BtnScan");
             WaitFor(() => !F<bool>("scanBusy"), 20000);
             Check(captured.Count > 0, "Scan this PC asks the package managers (read-only, " + captured.Count + " calls)");
             CloseOverlays();
@@ -532,11 +535,11 @@ namespace Freshkit
             Press("NavTweaks");
             WaitFor(() => F<bool>("tweaksScanned"), 30000);
             foreach (string n in new[] { "TweakScanStatus", "TweaksUnavailable", "TweakGroups", "RemovalSection", "RemovalCount", "RemovalList", "TweakCount", "OemSection", "OemCount", "OemStatus", "OemList" }) Touch(n);
-            Press("BtnTweakRecommended");
+            MenuPress("BtnTweakQuickSelect", "Recommended", "BtnTweakRecommended");
             var debloat = F<Debloat>("debloat");
             int recommended = debloat.SelectedFeatures().Count;
             Check(recommended > 0 && debloat.SelectedApps().Count > 0, "Recommended ticks " + recommended + " tweaks and some app removals");
-            Press("BtnTweakClear");
+            MenuPress("BtnTweakQuickSelect", "Clear all", "BtnTweakClear");
             Check(debloat.SelectedFeatures().Count == 0 && debloat.SelectedApps().Count == 0, "Clear unticks every tweak and removal");
             Press("BtnRemovalRecommended"); Check(debloat.SelectedApps().Count > 0, "Recommended removals ticks the default removals");
             Press("BtnRemovalNone"); Check(debloat.SelectedApps().Count == 0, "No removals unticks them");
@@ -549,14 +552,23 @@ namespace Freshkit
             Type("TweakSearch", "");
             ClickMenu("BtnTweakQuickSelect", "Privacy", "Quick select");
             Check(debloat.SelectedFeatures().Count > 0, "Quick select: privacy ticks privacy tweaks");
-            Press("BtnTweakClear");
+            MenuPress("BtnTweakQuickSelect", "Clear all", "BtnTweakClear");
+            ClickMenu("BtnTweakQuickSelect", "Gaming", "Quick select gaming");
+            var gaming = debloat.Categories.FirstOrDefault(c => c.Id == GamingTweaks.CategoryId);
+            Check(gaming != null && gaming.Toggles.Any(x => x.FeatureId == "FreshkitGameMode") && gaming.Toggles.Any(x => x.FeatureId == "DisableMouseAcceleration"),
+                "Tweaks has a Gaming section with Freshkit's and Win11Debloat's gaming tweaks");
+            Check(gaming != null && gaming.Toggles.All(x => x.IsSelected), "Quick select: Gaming ticks every gaming tweak");
+            var gamingArgs = debloat.BuildArguments(false, false) ?? new List<string>();
+            Check(gamingArgs.Contains("-FreshkitGameMode") && gamingArgs.Contains("-DisableGameBarIntegration"), "Gaming tweaks travel with the tweak switches (" + string.Join(" ", gamingArgs.ToArray()) + ")");
+            Check(gaming == null || gaming.Toggles.Where(x => !x.IsSelected).All(x => x.PlanText.Length == 0), "Unticked tweaks show no next-setup text");
+            MenuPress("BtnTweakQuickSelect", "Clear all", "BtnTweakClear");
             Press("ForceEdgeSwitch"); Check(Text("TweakCount").Contains("1 app"), "Force-remove Edge counts as an app removal (" + Text("TweakCount") + ")");
             Press("ForceEdgeSwitch");
             Press("RestorePointSwitch"); Press("RestorePointSwitch");
             captured.Clear(); Press("BtnTweakRefresh"); WaitFor(() => !F<bool>("tweakScanActive"), 20000);
             Check(F<bool>("tweaksScanned"), "Refresh re-reads tweak state (read-only)");
             // Apply: confirm, then the elevated job carries Win11Debloat's switches.
-            Press("BtnTweakRecommended");
+            MenuPress("BtnTweakQuickSelect", "Recommended", "BtnTweakRecommended");
             elevated.Clear();
             if (Get<Button>("BtnApplyTweaks").IsEnabled)
             {
@@ -571,9 +583,9 @@ namespace Freshkit
                 Press("NavTweaks");
             }
             else { Touch("BtnApplyTweaks"); Check(true, "Every recommended tweak already applied here; Apply stays disabled"); }
-            Press("BtnTweakClear");
+            MenuPress("BtnTweakQuickSelect", "Clear all", "BtnTweakClear");
             elevated.Clear();
-            Press("BtnDebloatGui");
+            MenuPress("BtnTweakQuickSelect", "Open Win11Debloat", "BtnDebloatGui");
             Check(WaitFor(() => elevated.Count > 0, 15000) && elevated[0].StartsWith("Win11Debloat.ps1"), "Win11Debloat's own window opens elevated");
             WaitIdle();
             // Section header buttons inside the tweak groups
@@ -581,7 +593,7 @@ namespace Freshkit
             if (sectionAll != null) { Press(sectionAll, "section select"); Check(debloat.SelectedFeatures().Count > 0, "A section's select-all ticks its tweaks"); }
             var sectionClear = TaggedButton("TweakGroups", "tweak-clear");
             if (sectionClear != null) Press(sectionClear, "section clear");
-            Press("BtnTweakClear");
+            MenuPress("BtnTweakQuickSelect", "Clear all", "BtnTweakClear");
         }
 
         static void Drivers()
@@ -732,10 +744,6 @@ namespace Freshkit
             Check(WaitFor(() => runner.Count > 0, 15000) && runner[0].Contains("-Action Backup") && runner[0].Contains(zip), "Back up writes to the chosen ZIP");
             WaitIdle();
             Check(Get<TextBox>("ArchiveBox").Text == zip, "The backup becomes the restore source");
-            nextSave = Temp("backups\\closed.zip"); runner.Clear(); Press("BtnCloseAndBackup");
-            if (DialogShown) { ExpectDialog("Close apps and back up", "Close and back up"); DialogOk(); }
-            Check(WaitFor(() => runner.Count > 0, 15000) && runner[0].Contains("-Action Backup"), "Close and back up backs up");
-            WaitIdle();
             string existing = Temp("backups\\existing.zip", "PK");
             nextOpen = existing; Press("BtnBrowse");
             Check(Get<TextBox>("ArchiveBox").Text == existing, "Browse picks the ZIP to restore");
@@ -765,24 +773,141 @@ namespace Freshkit
             WaitIdle();
         }
 
+        /// Answers the "Copy this PC" window: waits for the scan, unticks every app and Windows setting (so nothing on this
+        /// PC is backed up by the test), sets the driver switches, then presses Copy to folder.
+        static Func<Window, bool?> CopyAnswer(bool networkDrivers)
+        {
+            return delegate (Window w)
+            {
+                Button copy = null;
+                WaitFor(() => (copy = Descendants<Button>(w).FirstOrDefault(b => "Copy to folder…".Equals(b.Content))) != null && copy.IsEnabled, 90000);
+                var statusLine = Descendants<TextBlock>(w).FirstOrDefault();
+                Check(copy != null && copy.IsEnabled, "The Copy this PC scan finishes read-only (" + (statusLine == null ? "" : statusLine.Text.Split('\n')[0]) + ")");
+                if (copy == null || !copy.IsEnabled) return false;
+                foreach (CheckBox c in Descendants<CheckBox>(w).ToList())
+                {
+                    string label = c.Content as string;
+                    if (label == null) c.IsChecked = false;                       // apps and Windows settings
+                    else if (label == "Save network drivers") c.IsChecked = networkDrivers;
+                    else if (label == "Save all drivers") c.IsChecked = false;
+                    else if (label == "Pin exact versions") c.IsChecked = true;
+                }
+                Pump();
+                Press(copy, "Copy to folder");
+                return null;
+            };
+        }
+
+        static string AnswerCopyDialogs()
+        {
+            for (int i = 0; i < 6 && WaitFor(() => DialogShown, 5000); i++)
+            {
+                if (DialogTitle.Contains("PC copy ready")) { string title = DialogTitle; DialogOk(); return title; }
+                DialogOk(); WaitIdle();
+            }
+            return DialogShown ? DialogTitle : "";
+        }
+
         static void Reinstall()
         {
-            Press("NavSettings");
-            nextFolder = null; Press("BtnPrepareReinstall");
-            Check(!DialogShown && runner.Count >= 0, "Prepare for reinstall stops when no folder is chosen");
-            string folder = Path.GetDirectoryName(Temp("reinstall\\keep.txt", "x"));
-            nextFolder = folder; Press("BtnPrepareReinstall");
-            Check(DialogShown || Directory.GetFiles(folder).Length > 1, "Prepare for reinstall confirms what it will save");
-            if (DialogShown) DialogOk();
-            WaitIdle(); CloseOverlays();
-            Check(Directory.GetFiles(folder, "*.json").Length > 0, "The reinstall folder gets a recipe and manifest");
-            Press("NavSettings");
-            nextFolder = folder; int before = modals.Count; Press("BtnRestoreReinstall");
-            Check(modals.Count > before || DialogShown || Shown("ReviewSheet"), "Restore from reinstall folder reads the saved folder");
+            string folder = Path.GetDirectoryName(Temp("copy\\keep.txt", "x"));
+            string manifestPath = Path.Combine(folder, ReinstallManifest.FileName);
+            // Copy this PC: closing the review saves nothing.
+            Press("NavApps");
+            int before = modals.Count; modalAnswer = null;
+            Press("BtnCopyPc");
+            Check(modals.Count == before + 1 && modals.Last() == "Copy this PC", "Copy this PC opens its review window");
+            Check(!File.Exists(manifestPath) && !DialogShown, "Closing the review saves nothing");
+            // Choosing no folder saves nothing either.
+            nextFolder = null; modalAnswer = CopyAnswer(false);
+            Press("BtnCopyPc");
+            Check(!File.Exists(manifestPath), "Cancelling the folder picker saves nothing");
+            // Copy with drivers off: recipe and manifest (version 2), no backup or driver job.
+            nextFolder = folder; runner.Clear(); elevated.Clear(); modalAnswer = CopyAnswer(false);
+            Press("NavSettings"); Press("BtnPrepareReinstall");
+            string done = AnswerCopyDialogs();
+            modalAnswer = null;
+            Check(done.Contains("PC copy ready"), "Copy this PC reports the copy is ready (" + done + ")");
+            Check(File.Exists(manifestPath) && File.Exists(Path.Combine(folder, ReinstallManifest.RecipeFile)), "The copy folder gets a recipe and manifest");
+            var saved = File.Exists(manifestPath) ? ReinstallManifest.Parse(File.ReadAllText(manifestPath)) : null;
+            Check(saved != null && saved.Version == 2 && saved.SettingsBackup.Length == 0 && saved.DriverKit.Length == 0, "With nothing ticked the manifest has no backup or drivers");
+            Check(runner.Count == 0 && elevated.Count == 0, "With nothing ticked nothing is backed up and no driver job runs");
+            // Copy again with network drivers: the kit export asks for administrator permission (declined by the test).
+            Press("NavApps"); nextFolder = folder; elevated.Clear(); modalAnswer = CopyAnswer(true);
+            Press("BtnCopyPc");
+            done = AnswerCopyDialogs();
+            modalAnswer = null;
+            Check(elevated.Exists(e => e.Contains("KitExport.ps1") && e.Contains("-Mode Network") && e.Contains(Path.Combine(folder, "Kit"))), "Save network drivers runs the kit export into the copy folder");
+            Check(done.Contains("PC copy ready"), "The copy still finishes when the driver export is declined");
             CloseOverlays();
-            Press("NavSettings");
-            before = modals.Count; Press("BtnCapturePc");
-            Check(modals.Count == before + 1 && modals.Last().Contains("Capture"), "Capture my current PC opens its review window");
+
+            // Restore a copy: a version-2 manifest with saved drivers and an app that didn't start with Windows.
+            string kit = Path.Combine(folder, "Kit");
+            Temp("copy\\Kit\\Drivers\\PC-1\\net.inf", "; fake driver");
+            var manifest = ReinstallManifest.Parse(File.ReadAllText(manifestPath));
+            manifest.DriverKit = "Kit"; manifest.StartupOff.Add(new StartupRule { App = "Steam", Folder = "Steam" });
+            File.WriteAllText(manifestPath, manifest.Serialize());
+            Press("NavApps"); nextOpen = null; Press("BtnRestoreCopy");
+            Check(!DialogShown && !Shown("ReviewSheet"), "Restore stops when no file is chosen");
+            Press("NavSettings"); nextOpen = Temp("copy\\other.json", "{}"); Press("BtnRestoreReinstall");
+            ExpectDialog("Couldn't open the PC copy", "Restore rejects a file that isn't the copy's manifest"); DialogOk();
+            Press("NavApps"); nextOpen = manifestPath; Press("BtnRestoreCopy");
+            ExpectDialog("Restore this PC copy", "Restore a copy previews the recipe");
+            DialogOk();
+            Check(Shown("ReviewSheet"), "Restoring opens the setup review");
+            Check(Engine.KitDir == kit && F<List<StartupRule>>("pendingStartupRules").Count == 1, "The copy's saved drivers and startup choices are carried into setup");
+            CloseOverlays();
+            Press("NavApps"); ClearApps();
+            F<List<AppItem>>("apps").First(a => a.Id == "Libretro.RetroArch").IsSelected = true; Pump();
+            Press("BtnInstall");
+            if (Get<CheckBox>("ReviewKit").IsVisible && Get<CheckBox>("ReviewKit").IsChecked != true) Press("ReviewKit");
+            WaitFor(() => !F<bool>("reviewPreflightBusy") && !F<bool>("reviewKitCheckBusy") && !F<bool>("driverPreviewBusy"), 30000);
+            var snap = F<PreflightSnapshot>("reviewPreflight");
+            if (snap != null) { foreach (string s in new List<string>(snap.Sources.Keys)) snap.Sources[s] = true; snap.WingetAvailable = true; }
+            Call("RenderReviewPreflight"); Call("UpdateReviewStart");
+            elevated.Clear(); Press("BtnReviewStart");
+            Check(WaitFor(() => elevated.Count > 0, 15000), "Setup from a copy asks for administrator permission once");
+            WaitIdle(); CloseOverlays();
+            string job = elevated.FirstOrDefault() ?? "";
+            Check(job.Contains("\"StartupRules\"") && job.Contains("\"App\":\"Steam\""), "The setup job keeps apps that didn't start with Windows switched off");
+            Check(job.Contains("\"DriverKit\"") && job.Contains("Kit"), "The setup job installs the copy's saved drivers first");
+            Engine.KitDir = ""; SetF("pendingStartupRules", null); ClearApps();
+
+            // Startup apps: opened and closed only (applying would change this PC).
+            before = modals.Count;
+            Press("NavTweaks");
+            modalAnswer = delegate (Window w)
+            {
+                var apply = Descendants<Button>(w).FirstOrDefault(b => "Apply changes".Equals(b.Content));
+                Check(apply != null && !apply.IsEnabled, "Startup apps starts with nothing to apply");
+                return null;
+            };
+            MenuPress("BtnTweakQuickSelect", "Startup apps", "BtnStartupApps");
+            modalAnswer = null;
+            Check(modals.Count == before + 1 && modals.Last() == "Startup apps", "Quick select > Startup apps opens its window");
+
+            // Game library drive: only folder creation is driven (Steam and Epic settings belong to this PC).
+            string games = Path.Combine(sandbox, "Games");
+            modalAnswer = delegate (Window w)
+            {
+                var box = Descendants<TextBox>(w).First();
+                box.Text = games; Pump();
+                foreach (CheckBox c in Descendants<CheckBox>(w).ToList())
+                {
+                    string label = c.Content as string ?? "";
+                    c.IsChecked = label.StartsWith("GOG") || label.StartsWith("Emulators");
+                }
+                var apply = Descendants<Button>(w).First(b => "Set up library".Equals(b.Content));
+                if (apply.IsEnabled) Press(apply, "Set up library");
+                return null;
+            };
+            Press("NavApps");
+            MenuPress("BtnAppsMore", "Game library drive", "BtnGameLibrary");
+            modalAnswer = null;
+            ExpectDialog("Game library ready", "Game library drive");
+            DialogOk();
+            Check(Directory.Exists(Path.Combine(games, "GOG Games")) && Directory.Exists(Path.Combine(games, "Emulators", "ROMs")) && !Directory.Exists(Path.Combine(games, "SteamLibrary")),
+                "The game library gets folders only for the launchers ticked");
         }
 
         static void PickSheet()
@@ -884,7 +1009,7 @@ namespace Freshkit
                 Scenario("Progress, resume and logs", Progress);
                 Scenario("Updates and schedule", Updates);
                 Scenario("Settings backup and restore", Settings);
-                Scenario("Reinstall folder and capture", Reinstall);
+                Scenario("Copy this PC, restore, startup apps and game library", Reinstall);
                 Scenario("Pick sheet", PickSheet);
                 Scenario("Keyboard and closing", KeyboardAndClose);
                 Scenario("Coverage", Coverage);

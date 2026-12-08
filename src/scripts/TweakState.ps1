@@ -107,7 +107,8 @@ function Invoke-FreshkitTweakState {
     param(
         [Parameter(Mandatory)][string]$Root,
         [scriptblock]$RegistryReader = {param($op) Read-FreshkitRegistryOperation $op},
-        [scriptblock]$AppxReader = { Get-AppxPackage -ErrorAction Stop }
+        [scriptblock]$AppxReader = { Get-AppxPackage -ErrorAction Stop },
+        [scriptblock]$GamingReader = { . (Join-Path $PSScriptRoot 'GamingTweaks.ps1'); Get-FreshkitGamingState }
     )
     $features = [ordered]@{}
     $errors = New-Object 'System.Collections.Generic.List[string]'
@@ -138,6 +139,8 @@ function Invoke-FreshkitTweakState {
             } catch { $errors.Add(('Registry definition could not be inspected: ' + $id)) }
         }
     } catch { $errors.Add('Tweak definitions could not be read.') }
+    # Freshkit's own gaming tweaks (read-only checks; missing values stay Unknown).
+    try { $gaming = & $GamingReader; foreach ($key in @($gaming.Keys)) { $features[[string]$key] = [string]$gaming[$key] } } catch { $errors.Add('Gaming settings could not be inspected.') }
     [pscustomobject]@{Features=$features;Appx=@($appx);AppxComplete=$appxComplete;Errors=@($errors.ToArray())}
 }
 

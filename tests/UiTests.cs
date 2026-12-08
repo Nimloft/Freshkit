@@ -101,11 +101,11 @@ namespace Freshkit
                 Theme.Override = false; // UI checks use the designed dark palette whatever this PC's app mode is.
                 var ui = Fixture();
                 Call(ui, "InitSettings");
-                var closeBackup = Get<Button>(ui, "BtnCloseAndBackup");
-                Check(Field<List<UIElement>>(ui, "actionControls").Contains(closeBackup), "Close and back up is wired as a backup action");
+                var closeBackup = Get<Button>(ui, "BtnBackup");
+                Check(Field<List<UIElement>>(ui, "actionControls").Contains(closeBackup), "Back up (which closes open apps first) is wired as a backup action");
                 closeBackup.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, closeBackup));
                 Check(Get<TextBlock>(ui, "DlgTitle").Text == "Nothing selected" && !Field<bool>(ui, "running"),
-                    "Close and back up stops before choosing a ZIP or closing an app when nothing is selected");
+                    "Back up stops before choosing a ZIP or closing an app when nothing is selected");
                 Call(ui, "HideDialog");
                 var initialTweak = Field<Debloat>(ui, "debloat").Categories[0].Toggles[0];
                 Call(ui, "CompleteTweakDetection", new Dictionary<string, string> { { initialTweak.FeatureId, "Applied" } }, new List<string>(), true, new List<string>(), true, new List<string>());
@@ -592,10 +592,10 @@ namespace Freshkit
                         var closeOrigin = closeBackup.TranslatePoint(new Point(), settingsPage);
                         Check(closeBackup.ActualWidth > 0 && closeOrigin.X >= 0 && closeOrigin.X + closeBackup.ActualWidth <= settingsPage.ViewportWidth &&
                             closeOrigin.Y >= 0 && closeOrigin.Y + closeBackup.ActualHeight <= settingsPage.ViewportHeight,
-                            "Close and back up is fully visible at " + size.Width + " pixels");
+                            "Back up is fully visible at " + size.Width + " pixels");
                         settingsPage.ScrollToBottom();
                         Render(ui, "reinstall-actions-" + size.Width, (int)size.Width, (int)size.Height);
-                        foreach (string name in new[] { "BtnPrepareReinstall", "BtnCapturePc", "BtnRestoreReinstall" })
+                        foreach (string name in new[] { "BtnPrepareReinstall", "BtnRestoreReinstall" })
                         {
                             var reinstallButton = Get<Button>(ui, name);
                             var position = reinstallButton.TranslatePoint(new Point(), settingsPage);

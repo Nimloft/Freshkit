@@ -64,12 +64,31 @@ try{
             }
         }
     }
+    # Freshkit's own gaming tweaks travel with the Win11Debloat switches as -Freshkit...; apply them here instead.
+    $gamingTweaks=@();$vendorArgs=@()
     if(Has 'DebloatRoot'){
+        foreach($arg in @($job.DebloatArgs)){if([string]$arg -match '^-(Freshkit[A-Za-z]+)$'){$gamingTweaks+=$Matches[1]}else{$vendorArgs+=$arg}}
+    }
+    $vendorWork=@($vendorArgs|Where-Object {$_ -ne '-CreateRestorePoint'})
+    if($gamingTweaks.Count -and -not $vendorWork.Count -and $vendorArgs -contains '-CreateRestorePoint'){
+        try{Checkpoint-Computer -Description 'Freshkit: before gaming tweaks' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop;Write-Host 'Restore point created.'}
+        catch{Write-Host ('Restore point not created: '+$_.Exception.Message)}
+    }
+    if($gamingTweaks.Count){
+        Step 'Applying gaming tweaks'
+        . (Join-Path $PSScriptRoot 'GamingTweaks.ps1')
+        Invoke-FreshkitStep 'Tweaks' {
+            $failed=@()
+            foreach($id in $gamingTweaks){try{Set-FreshkitGamingTweak $id}catch{Write-Host ('Could not apply '+$id+': '+$_.Exception.Message);$failed+=$id}}
+            if($failed.Count){throw ('Gaming tweaks not applied: '+($failed -join ', '))}
+        }
+    }
+    if((Has 'DebloatRoot') -and $vendorWork.Count){
         Step 'Applying Windows tweaks (Win11Debloat)'
         # No undo backups, and no %LOCALAPPDATA%\Win11Debloat left behind (unless it was already there).
         $w11dData=Join-Path $env:LOCALAPPDATA 'Win11Debloat';$w11dExisted=Test-Path -LiteralPath $w11dData
-        $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $job.DebloatRoot 'Win11Debloat.ps1'),'-Silent','-SkipRegistryBackup','-LogPath',$job.LogDir)+@($job.DebloatArgs)
-        Write-Host ('Win11Debloat '+((@($job.DebloatArgs)) -join ' '))
+        $arguments=@('-NoProfile','-ExecutionPolicy','Bypass','-File',(Join-Path $job.DebloatRoot 'Win11Debloat.ps1'),'-Silent','-SkipRegistryBackup','-LogPath',$job.LogDir)+@($vendorArgs)
+        Write-Host ('Win11Debloat '+((@($vendorArgs)) -join ' '))
         try {
             Invoke-FreshkitStep 'Tweaks' {
                 & (Join-Path $PSHOME 'powershell.exe') @arguments 2>&1|ForEach-Object {$t=([string]$_).TrimEnd();if($t){Write-Host $t}}
@@ -106,6 +125,15 @@ try{
         $global:LASTEXITCODE=0
         & $job.RunnerPath @params
         $code=[int]$global:LASTEXITCODE
+    }
+    if((Has 'StartupRules') -and $code -in @(0,3010)){
+        # From a PC copy: apps that didn't start with Windows before the reinstall shouldn't start now either.
+        Step 'Matching startup apps to your old PC'
+        try{
+            . (Join-Path $PSScriptRoot 'Startup.ps1')
+            $off=@(Disable-FreshkitStartupFor @($job.StartupRules))
+            if(-not $off.Count){Write-Host 'No new startup entries needed switching off. Apps that add one the first time they run can be switched off in Tweaks > Quick select > Startup apps.'}
+        }catch{Write-Host ('Startup apps could not be checked: '+$_.Exception.Message)}
     }
     Step ('Finished (exit code '+$code+')')
 }catch{

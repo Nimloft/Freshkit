@@ -65,6 +65,7 @@ namespace Freshkit
             var backupIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in BackupCatalog.Load(ListText)) backupIds.Add(p.Id);
             foreach (string id in Backups) if (!backupIds.Contains(id)) throw new InvalidDataException("Unknown backup profile: " + id);
+            PcCopy.ReadPins(ListText); // throws on an invalid pinned version
         }
 
         static SetupRecipe FromWinget(object json, string baseline)

@@ -18,7 +18,7 @@ namespace Freshkit
             check(rejects("{\"Format\":\"FreshkitReinstall\",\"Version\":1,\"Recipe\":\"C:\\\\Windows\\\\setup.json\"}"), "Manifest recipe paths can't be absolute");
             check(rejects("{\"Format\":\"FreshkitReinstall\",\"Version\":1,\"Recipe\":\"setup.freshkit.json\",\"SettingsBackup\":\"sub\\\\backup.zip\"}"), "Manifest backups must be a ZIP in the same folder");
             check(rejects("{\"Format\":\"FreshkitReinstall\",\"Version\":1,\"Recipe\":\"setup.freshkit.json\",\"SteamLibraries\":[\"relative\\\\path\"]}"), "Steam libraries must be absolute folders");
-            check(rejects("{\"Format\":\"FreshkitReinstall\",\"Version\":2,\"Recipe\":\"setup.freshkit.json\"}"), "Future manifest versions are rejected");
+            check(rejects("{\"Format\":\"FreshkitReinstall\",\"Version\":3,\"Recipe\":\"setup.freshkit.json\"}"), "Future manifest versions are rejected");
 
             // Steam's libraryfolders.vdf.
             string vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"apps\"\n\t\t{\n\t\t\t\"228980\"\t\t\"1\"\n\t\t}\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"D:\\\\SteamLibrary\"\n\t\t\"apps\"\n\t\t{\n\t\t}\n\t}\n\t\"2\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Games\\\\Steam\"\n\t}\n}\n";

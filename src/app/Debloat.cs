@@ -21,7 +21,7 @@ namespace Freshkit
         string state = "Not checked";
         public string StateText { get { return state; } internal set { state = value; Raise("StateText"); Raise("CurrentText"); Raise("PlanText"); } }
         public string CurrentText { get { return "Current: " + state; } }
-        public string PlanText { get { return !selected ? "Next setup: no change" : state == "Applied" ? "Next setup: already applied · skip" : "Next setup: apply this tweak"; } }
+        public string PlanText { get { return !selected ? "" : state == "Applied" ? "Next setup: already applied · skip" : "Next setup: apply this tweak"; } }
         public Action Changed;
         public bool IsSelected { get { return selected; } set { SelectionVersion++; if (selected == value) return; selected = value; Raise("IsSelected"); Raise("PlanText"); if (Changed != null) Changed(); } }
         public Visibility Visibility { get { return visibility; } set { visibility = value; Raise("Visibility"); } }
@@ -204,6 +204,7 @@ namespace Freshkit
                     if (t.Tooltip.Length == 0) t.Tooltip = t.Label;
                     cat.Toggles.Add(t);
                 }
+                AddGaming(d);
                 d.Categories.RemoveAll(c => c.Toggles.Count == 0 && c.Choices.Count == 0);
 
                 // defaults
@@ -240,6 +241,23 @@ namespace Freshkit
                 }
             }
             return d;
+        }
+
+        /// Gaming: Freshkit's own tweaks (applied by Job.ps1, detected by TweakState.ps1) next to
+        /// the two Win11Debloat features that matter for games.
+        static void AddGaming(Debloat d)
+        {
+            var gaming = new TweakCategory { Id = GamingTweaks.CategoryId, Name = "Gaming", Glyph = "" };
+            foreach (string id in GamingTweaks.VendorFeatures)
+                foreach (TweakCategory c in d.Categories)
+                {
+                    TweakToggle t = null;
+                    foreach (TweakToggle x in c.Toggles) if (x.FeatureId.Equals(id, StringComparison.OrdinalIgnoreCase)) t = x;
+                    if (t == null) continue;
+                    c.Toggles.Remove(t); gaming.Toggles.Add(t); break;
+                }
+            foreach (var g in GamingTweaks.All) gaming.Toggles.Add(new TweakToggle { FeatureId = g.Id, Label = g.Label, Tooltip = g.Tooltip });
+            d.Categories.Insert(Math.Min(1, d.Categories.Count), gaming);
         }
 
         // ---------------------------------------------------------------- selection
