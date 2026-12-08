@@ -990,5 +990,101 @@
     {
         "package":  "winget-microsoft.directx",
         "url":  "https://github.com/microsoft.png?size=256"
+    },
+    {
+        "package":  "winget-antimicrox.antimicrox",
+        "url":  "https://github.com/AntiMicroX.png?size=256"
+    },
+    {
+        "package":  "winget-atlauncher.atlauncher",
+        "url":  "https://github.com/ATLauncher.png?size=256"
+    },
+    {
+        "package":  "winget-cemu.cemu",
+        "url":  "https://github.com/cemu-project.png?size=256"
+    },
+    {
+        "package":  "winget-cxworld.capframex",
+        "url":  "https://github.com/CXWorld.png?size=256"
+    },
+    {
+        "package":  "winget-dolphinemulator.dolphin",
+        "url":  "https://github.com/dolphin-emu.png?size=256"
+    },
+    {
+        "package":  "winget-ebkr.r2modman",
+        "url":  "https://raw.githubusercontent.com/ebkr/r2modmanPlus/develop/src/assets/icon/192x192.png"
+    },
+    {
+        "package":  "winget-itchio.itch",
+        "url":  "https://github.com/itchio.png?size=256"
+    },
+    {
+        "package":  "winget-jeffreypfau.mgba",
+        "url":  "https://raw.githubusercontent.com/mgba-emu/mgba/master/res/mgba-256.png"
+    },
+    {
+        "package":  "winget-librehardwaremonitor.librehardwaremonitor",
+        "url":  "https://github.com/LibreHardwareMonitor.png?size=256"
+    },
+    {
+        "package":  "winget-libretro.retroarch",
+        "url":  "https://github.com/libretro.png?size=256"
+    },
+    {
+        "package":  "winget-lizardbyte.sunshine",
+        "url":  "https://raw.githubusercontent.com/LizardByte/Sunshine/master/sunshine.png"
+    },
+    {
+        "package":  "winget-melonds.melonds",
+        "url":  "https://github.com/melonDS-emu.png?size=256"
+    },
+    {
+        "package":  "winget-modrinth.modrinthapp",
+        "url":  "https://github.com/modrinth.png?size=256"
+    },
+    {
+        "package":  "winget-nefarius.hidhide",
+        "url":  "https://raw.githubusercontent.com/nefarius/HidHide/master/assets/hidhide-128x128.png"
+    },
+    {
+        "package":  "winget-nexusmods.vortex",
+        "url":  "https://github.com/Nexus-Mods.png?size=256"
+    },
+    {
+        "package":  "winget-opentabletdriver.opentabletdriver",
+        "url":  "https://github.com/OpenTabletDriver.png?size=256"
+    },
+    {
+        "package":  "winget-pcsx2team.pcsx2",
+        "url":  "https://github.com/PCSX2.png?size=256"
+    },
+    {
+        "package":  "winget-ppssppteam.ppsspp",
+        "url":  "https://raw.githubusercontent.com/hrydgard/ppsspp/master/icons/icon-512.svg"
+    },
+    {
+        "package":  "winget-rem0o.fancontrol",
+        "url":  "https://getfancontrol.com/favicon.svg"
+    },
+    {
+        "package":  "winget-scummvm.scummvm",
+        "url":  "https://github.com/scummvm.png?size=256"
+    },
+    {
+        "package":  "winget-specialk.specialk",
+        "url":  "https://github.com/SpecialKO.png?size=256"
+    },
+    {
+        "package":  "winget-steamgriddb.rommanager",
+        "url":  "https://github.com/SteamGridDB.png?size=256"
+    },
+    {
+        "package":  "winget-stenzek.duckstation",
+        "url":  "https://raw.githubusercontent.com/stenzek/duckstation/master/data/resources/images/duck.png"
+    },
+    {
+        "package":  "winget-xemu-project.xemu",
+        "url":  "https://github.com/xemu-project.png?size=256"
     }
 ]

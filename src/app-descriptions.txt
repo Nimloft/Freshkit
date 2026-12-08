@@ -247,3 +247,27 @@ winget:SoftDeluxe.FreeDownloadManager|Download manager with torrent support
 winget:Microsoft.DirectX|Older DirectX files that some games need
 github:minimalhandle/SleekMeeter|A modern face for Voicemeeter, with themes and Stream Deck controls
 github:minimalhandle/Afterclip|Lightweight game clipper with hotkeys and Stream Deck support
+winget:Libretro.RetroArch|All-in-one retro game emulator frontend
+winget:DolphinEmulator.Dolphin|GameCube and Wii emulator
+winget:PCSX2Team.PCSX2|PlayStation 2 emulator
+winget:Stenzek.DuckStation|PlayStation 1 emulator focused on accuracy and speed
+winget:PPSSPPTeam.PPSSPP|PlayStation Portable emulator
+winget:Cemu.Cemu|Wii U emulator
+winget:xemu-project.xemu|Original Xbox emulator
+winget:melonDS.melonDS|Nintendo DS emulator
+winget:JeffreyPfau.mGBA|Game Boy Advance emulator
+winget:ScummVM.ScummVM|Play classic point-and-click adventure games
+winget:SteamGridDB.RomManager|Add emulated games to Steam with artwork
+winget:NexusMods.Vortex|Nexus Mods mod manager for hundreds of games
+winget:ebkr.r2modman|Mod manager for Thunderstore games like Lethal Company and Valheim
+winget:Modrinth.ModrinthApp|Minecraft launcher and mod manager from Modrinth
+winget:ATLauncher.ATLauncher|Minecraft launcher for modpacks
+winget:ItchIo.Itch|Desktop app for itch.io indie games
+winget:LizardByte.Sunshine|Self-hosted game streaming host for Moonlight
+winget:SpecialK.SpecialK|Game modding toolkit: HDR, frame pacing and more
+winget:CXWorld.CapFrameX|Frame time capture and benchmark analysis
+winget:Rem0o.FanControl|Custom fan curves for your PC
+winget:LibreHardwareMonitor.LibreHardwareMonitor|Temperatures, fan speeds, voltages and clocks
+winget:AntiMicroX.antimicrox|Map gamepad buttons to keyboard and mouse
+winget:Nefarius.HidHide|Hide physical controllers from games to stop double input
+winget:OpenTabletDriver.OpenTabletDriver|Low-latency drawing tablet driver, popular for osu!

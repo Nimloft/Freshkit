@@ -283,6 +283,30 @@
 ::DISABLED Corsair.iCUE.5|Corsair iCUE|
 ::DISABLED SteelSeries.GG|SteelSeries GG|
 ::DISABLED Logitech.OptionsPlus|Logi Options+|
+::DISABLED Libretro.RetroArch|RetroArch|
+::DISABLED DolphinEmulator.Dolphin|Dolphin|
+::DISABLED PCSX2Team.PCSX2|PCSX2|
+::DISABLED Stenzek.DuckStation|DuckStation|
+::DISABLED PPSSPPTeam.PPSSPP|PPSSPP|
+::DISABLED Cemu.Cemu|Cemu|
+::DISABLED xemu-project.xemu|xemu|
+::DISABLED melonDS.melonDS|melonDS|
+::DISABLED JeffreyPfau.mGBA|mGBA|
+::DISABLED ScummVM.ScummVM|ScummVM|
+::DISABLED SteamGridDB.RomManager|Steam ROM Manager|
+::DISABLED NexusMods.Vortex|Vortex|
+::DISABLED ebkr.r2modman|r2modman|
+::DISABLED Modrinth.ModrinthApp|Modrinth App|
+::DISABLED ATLauncher.ATLauncher|ATLauncher|
+::DISABLED ItchIo.Itch|itch|
+::DISABLED LizardByte.Sunshine|Sunshine|
+::DISABLED SpecialK.SpecialK|Special K|
+::DISABLED CXWorld.CapFrameX|CapFrameX|
+::DISABLED Rem0o.FanControl|FanControl|
+::DISABLED LibreHardwareMonitor.LibreHardwareMonitor|LibreHardwareMonitor|
+::DISABLED AntiMicroX.antimicrox|AntiMicroX|
+::DISABLED Nefarius.HidHide|HidHide|
+::DISABLED OpenTabletDriver.OpenTabletDriver|OpenTabletDriver|
 ::GROUP Utilities
 ::DISABLED CPUID.CPU-Z|CPU-Z|
 ::DISABLED TechPowerUp.GPU-Z|GPU-Z|
