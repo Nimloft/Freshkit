@@ -141,7 +141,8 @@ namespace Freshkit
                 if (running.Contains(app.Name) || !File.Exists(app.Path)) continue;
                 try
                 {
-                    Host.Launch(new ProcessStartInfo(app.Path, app.Arguments) { UseShellExecute = false, WorkingDirectory = System.IO.Path.GetDirectoryName(app.Path) });
+                    // Through the shell, as Explorer starts apps: the reopened app inherits none of Freshkit's handles.
+                    Host.Launch(new ProcessStartInfo(app.Path, app.Arguments) { UseShellExecute = true, WorkingDirectory = System.IO.Path.GetDirectoryName(app.Path) });
                     started.Add(System.IO.Path.GetFileNameWithoutExtension(app.Path));
                     running.Add(app.Name);
                 }
@@ -170,38 +171,46 @@ namespace Freshkit
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var app in apps) names.UnionWith(app.Processes);
             log("==> Asking apps to close. Answer any save prompt within " + GraceSeconds + " seconds; apps still open after that are force-closed");
+            var asked = new List<Process>();
             using (var self = Process.GetCurrentProcess())
             using (var identity = WindowsIdentity.GetCurrent())
             {
                 foreach (string name in names)
                     foreach (var process in Process.GetProcessesByName(name))
-                        using (process) TryClose(process, self, identity.User);
+                        if (TryClose(process, self, identity.User)) asked.Add(process); else process.Dispose();
             }
 
-            // A successful window-close request is not proof of exit. Check helpers as well as the main process.
+            // Wait only for the windows that were asked to close (a save prompt may be showing). Background and tray
+            // processes can't be asked, so the engine force-closes them without a pointless wait.
             var time = Stopwatch.StartNew();
-            while (time.Elapsed < TimeSpan.FromSeconds(GraceSeconds) && names.Overlaps(BackupCatalog.RunningProcesses())) Thread.Sleep(250);
+            while (time.Elapsed < TimeSpan.FromSeconds(GraceSeconds) && asked.Exists(p => { try { return !p.HasExited; } catch (InvalidOperationException) { return false; } })) Thread.Sleep(250);
+            foreach (var process in asked) process.Dispose();
             return reopen;
         }
 
-        static void TryClose(Process process, Process self, SecurityIdentifier user)
+        [DllImport("user32.dll")]
+        static extern bool IsWindowVisible(IntPtr window);
+
+        // Asks a visible window of this user's session to close. A hidden window (a tray app's) is left to the engine.
+        static bool TryClose(Process process, Process self, SecurityIdentifier user)
         {
             try
             {
-                if (process.Id == self.Id || process.SessionId != self.SessionId || process.MainWindowHandle == IntPtr.Zero) return;
+                if (process.Id == self.Id || process.SessionId != self.SessionId || process.MainWindowHandle == IntPtr.Zero || !IsWindowVisible(process.MainWindowHandle)) return false;
                 const uint tokenQuery = 0x0008;
                 IntPtr token;
-                if (!OpenProcessToken(process.Handle, tokenQuery, out token)) return;
+                if (!OpenProcessToken(process.Handle, tokenQuery, out token)) return false;
                 try
                 {
                     using (var owner = new WindowsIdentity(token))
-                        if (user.Equals(owner.User) && !process.HasExited) process.CloseMainWindow();
+                        if (user.Equals(owner.User) && !process.HasExited) return process.CloseMainWindow();
                 }
                 finally { CloseHandle(token); }
             }
             catch (InvalidOperationException) { }
             catch (Win32Exception) { }
             catch (UnauthorizedAccessException) { }
+            return false;
         }
     }
 }
