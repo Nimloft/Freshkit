@@ -93,6 +93,14 @@ namespace Freshkit
             recipe.Validate(); return recipe;
         }
 
+        /// Points a catalog winget entry at a language or version variant of the same app (the options dialog does the same).
+        internal void SwitchWingetVariant(string fromId, string toId)
+        {
+            var version = AppOptions.Versions("winget", fromId).Find(v => string.Equals(v.PackageId, toId, StringComparison.OrdinalIgnoreCase));
+            var line = new System.Text.RegularExpressions.Regex(@"(?m)^(::(?:PACKAGE|DISABLED|WINGET)\s+)" + System.Text.RegularExpressions.Regex.Escape(fromId) + @"(\s*\|)([^|\r\n]*)");
+            ListText = line.Replace(ListText, m => m.Groups[1].Value + toId + m.Groups[2].Value + (version == null ? m.Groups[3].Value : !string.IsNullOrEmpty(version.CatalogName) ? version.CatalogName : version.DisplayName), 1);
+        }
+
         internal void AddWingetApp(string id, string name)
         {
             int begin = ListText.IndexOf("::BEGIN_WINGET", StringComparison.Ordinal);

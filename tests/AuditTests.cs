@@ -126,6 +126,27 @@ namespace Freshkit
             duplicateFacts.WingetCatalog.Remove("9PKTQ5699M62");
             Check(PcCapture.Propose(duplicates, duplicateFacts, null).Exists(row => row.Name == "iCloud Outlook"),
                 "Without a confirmed parent app, a component remains visible for manual review");
+            // Language and version variants of catalog apps select the catalog row switched to the variant.
+            var variants = new SetupRecipe { ListText = "::BEGIN_PACKAGES\n::END_PACKAGES\n::BEGIN_WINGET\n::DISABLED Mozilla.Firefox|Mozilla Firefox|\n::END_WINGET\n" };
+            var variantFacts = Facts();
+            variantFacts.WingetCatalog["Mozilla.Firefox.en-GB"] = "Mozilla Firefox (x64 en-GB)";
+            variantFacts.Winget["Mozilla.Firefox.en-GB"] = "161.0.1";
+            var variantRows = PcCapture.Propose(variants, variantFacts, null).FindAll(row => row.IsApp);
+            Check(variantRows.Count == 1 && variantRows[0].Name == "Mozilla Firefox" && variantRows[0].PackageKey == "winget:Mozilla.Firefox.en-GB", "An installed Firefox language package is the catalog Firefox, not a second app");
+            foreach (var row in variantRows) row.Apply(variants);
+            var variantPackages = ListFile.Parse(variants.ListText).Packages;
+            Check(variantPackages.Count == 1 && variantPackages[0].Id == "Mozilla.Firefox.en-GB" && variants.Apps.Count == 1 && variants.Apps[0] == "winget:Mozilla.Firefox.en-GB", "Using it switches the catalog row's language instead of adding a duplicate");
+            var editions = new SetupRecipe { ListText = "::BEGIN_PACKAGES\n::END_PACKAGES\n::BEGIN_WINGET\n::DISABLED VB-Audio.Voicemeeter|Voicemeeter|\n::DISABLED Microsoft.VisualStudio.BuildTools|Visual Studio Build Tools 2026|--quiet\n::END_WINGET\n" };
+            var editionFacts = Facts();
+            editionFacts.WingetCatalog["VB-Audio.Voicemeeter.Potato"] = "Voicemeeter, The Virtual Mixing Console";
+            editionFacts.WingetCatalog["Microsoft.VisualStudio.2022.BuildTools"] = "Visual Studio Build Tools 2022";
+            var editionRows = PcCapture.Propose(editions, editionFacts, null).FindAll(row => row.IsApp);
+            Check(editionRows.Count == 2 && editionRows.Exists(r => r.Name == "Voicemeeter") && editionRows.Exists(r => r.Name == "Visual Studio Build Tools 2022"), "Installed editions and versions are the catalog's row, named as the options dialog names them");
+            foreach (var row in editionRows) row.Apply(editions);
+            var editionPackages = ListFile.Parse(editions.ListText).Packages;
+            Check(editionPackages.Count == 2 && editionPackages.Exists(p => p.Id == "VB-Audio.Voicemeeter.Potato" && p.Name == "Voicemeeter") &&
+                editionPackages.Exists(p => p.Id == "Microsoft.VisualStudio.2022.BuildTools" && p.Name == "Visual Studio Build Tools 2022" && p.Parameters == "--quiet") && editions.Apps.Count == 2,
+                "Switching keeps one row per app and its installer options");
             string folder = Path.Combine(Path.GetTempPath(), "Freshkit-audit-test-" + Guid.NewGuid().ToString("N"));
             string previous = Engine.SessionList;
             try

@@ -127,6 +127,7 @@ namespace Freshkit
                 AddPackage(result, capturedFamilies, matchedRecords, match,
                     new CaptureChoice { Name = package.Name, Detail = key, Apply = recipe => recipe.Apps.Add(key), IsApp = true, PackageKey = key, Version = version });
             }
+            var catalogPackages = ListFile.Parse(catalog.ListText).Packages;
             foreach (var entry in facts.WingetCatalog)
             {
                 string id = entry.Key, name = CleanName(entry.Value);
@@ -135,6 +136,26 @@ namespace Freshkit
                 var match = facts.Registry == null ? null : facts.Registry.Resolve("winget", id, name);
                 string wingetVersion;
                 facts.Winget.TryGetValue(id, out wingetVersion);
+                // A language or version variant of a catalog app (Firefox en-GB, Build Tools 2022) is that app's row switched to
+                // the variant, never a second app: two entries for one app can't be told apart or switched later.
+                var family = catalogPackages.Find(p => p.IsWinget &&
+                    ((AppOptions.IsLocalizedFirefox(p.Id) && AppOptions.IsLocalizedFirefox(id)) || AppOptions.SameVersionFamily("winget", p.Id, id)));
+                if (family != null)
+                {
+                    string baseKey = "winget:" + family.Id, variantKey = "winget:" + id, baseId = family.Id;
+                    Action<SetupRecipe> apply = recipe => { recipe.SwitchWingetVariant(baseId, id); recipe.Apps.Remove(baseKey); if (!recipe.Apps.Contains(variantKey)) recipe.Apps.Add(variantKey); };
+                    var existing = result.Find(c => c.PackageKey == baseKey);
+                    if (existing != null)
+                    {
+                        // The catalog row matched too: winget's own ID says which variant is installed.
+                        existing.Apply = apply; existing.Detail = variantKey; existing.PackageKey = variantKey;
+                        if (wingetVersion != null) existing.Version = wingetVersion;
+                        continue;
+                    }
+                    AddPackage(result, capturedFamilies, matchedRecords, match, new CaptureChoice { Name = VariantName(family, id), Detail = variantKey,
+                        Apply = apply, IsApp = true, PackageKey = variantKey, Version = wingetVersion });
+                    continue;
+                }
                 AddPackage(result, capturedFamilies, matchedRecords, match, new CaptureChoice { Name = name, Detail = "winget:" + id,
                     Apply = recipe => { recipe.AddWingetApp(id, name); recipe.Apps.Add("winget:" + id); }, IsApp = true, PackageKey = "winget:" + id, Version = wingetVersion });
             }
@@ -172,6 +193,14 @@ namespace Freshkit
                     Apply = recipe => { foreach (string id in values) if (!recipe.Tweaks.Contains(id)) recipe.Tweaks.Add(id); } });
             }
             return result;
+        }
+
+        /// The name a catalog row takes when switched to a variant, as the options dialog names it.
+        static string VariantName(PackageEntry family, string variantId)
+        {
+            var version = AppOptions.Versions("winget", family.Id).Find(v => string.Equals(v.PackageId, variantId, StringComparison.OrdinalIgnoreCase));
+            if (version == null) return family.Name;
+            return !string.IsNullOrEmpty(version.CatalogName) ? version.CatalogName : version.DisplayName;
         }
 
         static void AddPackage(List<CaptureChoice> result, Dictionary<string, CaptureChoice> families,

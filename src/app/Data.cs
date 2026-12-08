@@ -359,7 +359,7 @@ namespace Freshkit
             List<string> lines = LoadLines();
             if (changedId)
                 foreach (var entry in Parse(string.Join("\r\n", lines.ToArray())).Packages)
-                    if (entry.Source == source && string.Equals(entry.Id, targetId, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(firefox ? "That Firefox language package is already in this session. Remove the duplicate before changing language." : "That version is already in this session's list. Remove the duplicate before switching.");
+                    if (entry.Source == source && string.Equals(entry.Id, targetId, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(firefox ? "\"" + entry.Name + "\" (" + entry.Id + ") is already a separate app in this session. Untick it and remove it with Edit list, or use that row instead, before changing this language." : "\"" + entry.Name + "\" (" + entry.Id + ") is already a separate app in this session. Remove it with Edit list, or use that row instead, before switching.");
             string section = SectionFor(source);
             int begin = lines.FindIndex(l => l.TrimEnd() == "::BEGIN_" + section);
             int end = lines.FindIndex(l => l.TrimEnd() == "::END_" + section);

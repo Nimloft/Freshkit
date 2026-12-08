@@ -128,8 +128,9 @@ namespace Freshkit
                 App("Microsoft Windows Desktop Runtime 10.0.15 (x64)", null, "10.0.15"),
                 App(".NET Desktop Runtime (latest)", "dotnet-desktopruntime", "11.0"),
                 App("Microsoft Windows Desktop Runtime 11.0.0 (x86)", "winget:Microsoft.DotNet.DesktopRuntime.11", "11.0.0"),
-                App("Voicemeeter, The Virtual Mixing Console", "winget:VB-Audio.Voicemeeter.Potato", "Unknown"),
-                App("Voicemeeter, The Virtual Mixing Console", null, "3.1.1.4"),
+                App("Voicemeeter", "winget:VB-Audio.Voicemeeter.Potato", "Unknown"),
+                App("Voicemeeter, The Virtual Mixing Console", null, null),
+                App("Steam Link", null, null),
                 App("Claude", "claude", "6.28899.6"),
                 App("Claude", "winget:Anthropic.Claude", "18.35363.2.0"),
                 App("PuTTY", "winget:PuTTY.PuTTY", "0.85.0.0"),
@@ -162,14 +163,15 @@ namespace Freshkit
             var recipe = new SetupRecipe();
             dotnet[0].Apply(recipe);
             check(recipe.Apps.Count == 2 && recipe.Apps.Contains("dotnet-8.0-desktopruntime") && recipe.Apps.Contains("winget:Microsoft.DotNet.DesktopRuntime.11") && recipe.ManualApps.Count == 0, ".NET row installs each kept version once and no manual entries");
-            check(count("Voicemeeter, The Virtual Mixing Console") == 1 && apps.First(a => a.Name.StartsWith("Voicemeeter")).PackageKey != null, "A package and its uninstall entry are one row");
+            check(count("Voicemeeter") == 1 && count("Voicemeeter, The Virtual Mixing Console") == 0 && count("Steam Link") == 1, "A package and its uninstall entry are one row");
             var claude = apps.Where(a => a.Name == "Claude").ToList();
             check(claude.Count == 1 && claude[0].PackageKey == "claude" && claude[0].Version == null, "The same app from two sources is one row, without a stale version to pin");
             check(count("PuTTY") == 1 && count("PuTTY release 0.85 (64-bit)") == 0, "A longer uninstall name with the same version joins its package");
             check(apps.Count(a => a.Name.StartsWith("Node.js")) == 1, "LTS and Current packages of one install are one row");
             check(count("Python 3.12") == 1 && count("Python 3.13") == 1, "Different versions of an app stay separate");
+            check(CopyList.Reason(App("Outlook for Windows", "winget:Microsoft.Outlook", "1.2026")) == CopyList.WindowsPart, "The Outlook that comes with Windows is set aside");
             check(count("Steam") == 1 && count("Sleekmeeter") == 1, "Real apps stay, with or without a package (" + names + ")");
-            check(apps.Count == 10, "Copy list size (" + names + ")");
+            check(apps.Count == 11, "Copy list size (" + names + ")");
             check(CopyList.SameAppToken("Mozilla Firefox (x64 en-GB)") == "mozillafirefox" && CopyList.SameAppToken("Node.js LTS") == "nodejs", "Same-app names ignore architecture, language and channel");
         }
     }

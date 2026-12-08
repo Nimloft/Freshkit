@@ -26,7 +26,7 @@ namespace Freshkit
         static readonly Regex WindowsNames = new Regex(
             @"^(Microsoft\.)?(WindowsAppRuntime|UI\.Xaml|VCLibs|NET\.Native)\b|^Microsoft Windows App Runtime|^Windows App Runtime|^App Installer$" +
             @"|^Microsoft (Edge|Edge Update|Edge WebView2 Runtime|OneDrive|Update Health Tools|GameInput|Teams Meeting Add-in for Microsoft Office)\b" +
-            @"|^Windows PC Health Check|^Microsoft Windows Application Compatibility|^(Security )?Update for |^Microsoft Store$|^Xbox\b|^Gaming Services$|^Windows Driver Package\b", Ci);
+            @"|^Outlook for Windows$|^Windows PC Health Check|^Microsoft Windows Application Compatibility|^(Security )?Update for |^Microsoft Store$|^Xbox\b|^Gaming Services$|^Windows Driver Package\b", Ci);
         static readonly Regex DependencyNames = new Regex(
             @"^Windows (SDK|Software Development Kit|App Certification Kit|Driver Kit|Assessment|Desktop Extension SDK|IoT Extension SDK|Mobile Extension SDK|Team Extension SDK)\b" +
             @"|^(Universal (CRT|General MIDI)|Kits Configuration Installer|WinRT Intellisense|MSI Development Tools|Application Verifier|SDK ARM|Windows Simulator)\b|^vs_|^icecap_|^IntelliTraceProfilerProxy" +
@@ -191,8 +191,13 @@ namespace Freshkit
                 return !string.IsNullOrEmpty(kept.PackageKey) && !string.IsNullOrEmpty(choice.PackageKey) && Source(kept.PackageKey) != Source(choice.PackageKey);
             }
             string shorter = a.Length <= b.Length ? a : b, longer = a.Length <= b.Length ? b : a;
-            return shorter.Length >= 4 && longer.StartsWith(shorter, StringComparison.Ordinal) && string.IsNullOrEmpty(choice.PackageKey) &&
-                ExactVersion(kept.Version, choice.Version);
+            if (!(shorter.Length >= 4 && longer.StartsWith(shorter, StringComparison.Ordinal) && string.IsNullOrEmpty(choice.PackageKey))) return false;
+            if (ExactVersion(kept.Version, choice.Version)) return true;
+            // Without versions to compare, the uninstall name must start with the whole app name: "Voicemeeter, The Virtual Mixing Console".
+            bool unknown = !Regex.IsMatch(kept.Version ?? "", @"\d") || !Regex.IsMatch(choice.Version ?? "", @"\d");
+            string name = (kept.Name ?? "").Trim();
+            return unknown && name.Length >= 4 && (choice.Name ?? "").StartsWith(name, StringComparison.OrdinalIgnoreCase) &&
+                Regex.IsMatch(choice.Name.Substring(name.Length), @"^(\s*[,:(]|\s+-\s)");
         }
 
         static string Source(string key)
