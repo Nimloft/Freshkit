@@ -100,6 +100,8 @@ namespace Freshkit
         public bool IsApp;
         public string PackageKey, Version;
         public InstalledRecord Record;
+        /// Copy this PC: one row standing for several runtime packages (no settings or startup entry of its own).
+        public bool Bundle;
         public readonly List<string> Grouped = new List<string>();
     }
 
@@ -215,7 +217,7 @@ namespace Freshkit
         {
             string name = record.Name ?? "";
             string publisher = record.Publisher ?? "";
-            if (Regex.IsMatch(name, @"^Adobe (?:Acrobat )?Reader(?:\b|$)", RegexOptions.IgnoreCase) &&
+            if (Regex.IsMatch(name, @"^Adobe (?:(?:Acrobat )?Reader(?:\b|$)|Acrobat(?: \((?:64|32)-bit\))?$)", RegexOptions.IgnoreCase) &&
                 publisher.StartsWith("Adobe", StringComparison.OrdinalIgnoreCase)) return "Adobe Reader";
             if (Regex.IsMatch(name, @"^iCloud(?: Outlook(?: Add-in)?| for Windows)?$", RegexOptions.IgnoreCase) &&
                 publisher.StartsWith("Apple", StringComparison.OrdinalIgnoreCase)) return "iCloud";

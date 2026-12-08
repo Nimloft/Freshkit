@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -31,6 +32,18 @@ namespace Freshkit
         static string Size(long bytes)
         {
             return bytes < 1048576 ? Math.Max(1, bytes / 1024) + " KB" : (bytes / 1048576.0).ToString("0.#") + " MB";
+        }
+
+        /// Where an app will come from on the new PC, in words (the package ID is the row's tooltip).
+        internal static string SourceText(CaptureChoice choice)
+        {
+            if (choice.Bundle) return choice.Detail;
+            string key = choice.PackageKey ?? "";
+            if (key.Length == 0) return "no package · goes on the setup checklist";
+            if (key.StartsWith("github:", StringComparison.OrdinalIgnoreCase)) return "GitHub";
+            if (key.StartsWith("winget:", StringComparison.OrdinalIgnoreCase))
+                return System.Text.RegularExpressions.Regex.IsMatch(key, @"^winget:[0-9A-Z]{12}$") ? "Microsoft Store" : "winget";
+            return "Chocolatey";
         }
 
         /// Executable paths of this user's running processes, by process name (paths that can't be read are skipped).
@@ -149,11 +162,13 @@ namespace Freshkit
                         var startup = StartupApps.Read(startupErrors);
                         var items = new List<CopyItem>();
                         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                        foreach (var choice in proposed)
+                        var setAside = new List<SetAside>();
+                        var catalogKeys = ListFile.Parse(recipe.ListText).Packages.ConvertAll(p => Data.KeyFor(p.Source, p.Id));
+                        foreach (var choice in CopyList.Tidy(proposed, catalogKeys, setAside))
                         {
-                            if (!choice.IsApp) continue;
                             var item = new CopyItem { Choice = choice };
                             string folder = choice.Record == null ? null : choice.Record.InstallLocation;
+                            if (choice.Bundle) { items.Add(item); continue; }
                             try
                             {
                                 item.BuiltIn = PcCopy.BuiltInFor(choice.Name, builtIns, patterns);
@@ -184,7 +199,7 @@ namespace Freshkit
                             if (closed) return;
                             int withSettings = items.FindAll(i => i.HasSettings).Count;
                             status.Text = items.Count + " apps found, " + withSettings + " with settings to back up. Untick anything you don't want on the new PC, then choose Copy to folder." +
-                                "\nApps without a winget or Chocolatey package go on a checklist with a link to find the installer. The backup ZIP isn't encrypted.";
+                                "\nApps without a package go on a checklist with a link to find the installer. Apps that don't start with Windows now won't on the new PC either. The backup ZIP isn't encrypted.";
                             if (facts.Registry == null || !facts.Registry.Complete) status.Text += "\nThe Windows app inventory was incomplete.";
                             foreach (string error in facts.Errors) status.Text += "\n" + error;
                             foreach (string error in startupErrors) status.Text += "\n" + error;
@@ -192,14 +207,16 @@ namespace Freshkit
                             rows.Children.Add(new TextBlock { Text = "APPS", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#9AA8BD"), Margin = new Thickness(0, 4, 0, 10) });
                             foreach (var item in items)
                             {
-                                var text = new TextBlock { TextWrapping = TextWrapping.Wrap };
+                                var text = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 700, ToolTip = item.Choice.PackageKey };
+                                string version = item.Choice.Version;
+                                if (version == "Unknown" || item.Choice.Bundle) version = null;
                                 text.Inlines.Add(new System.Windows.Documents.Run(item.Name) { FontWeight = FontWeights.SemiBold });
-                                text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + item.Choice.Detail + (string.IsNullOrEmpty(item.Choice.Version) ? "" : "  ·  v" + item.Choice.Version)) { Foreground = Frozen("#9AA8BD") });
+                                text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + SourceText(item.Choice) + (string.IsNullOrEmpty(version) ? "" : "  ·  v" + version)) { Foreground = Frozen("#9AA8BD") });
                                 var facts2 = new List<string>();
                                 if (item.BuiltIn != null) facts2.Add(item.SettingsNote);
                                 else if (item.Found.Count > 0) facts2.Add("Settings: " + string.Join(", ", item.Found.ConvertAll(r => "%" + r.Root + "%\\" + r.Path).ToArray()) + " (" + Size(item.Bytes) + ")");
                                 else if (item.SettingsNote.Length > 0) facts2.Add(item.SettingsNote);
-                                if (item.StartsWithWindows.HasValue) facts2.Add(item.StartsWithWindows.Value ? "starts with Windows" : "doesn't start with Windows (kept that way)");
+                                if (item.StartsWithWindows == true) facts2.Add("starts with Windows");
                                 if (item.Processes.Count > 0) facts2.Add("open now · asked to close before the backup");
                                 if (facts2.Count > 0)
                                     text.Inlines.Add(new System.Windows.Documents.Run("\n" + string.Join("  ·  ", facts2.ToArray())) { FontSize = 11.5, Foreground = Frozen("#7E8BA0") });
@@ -208,6 +225,16 @@ namespace Freshkit
                                 if (item.Choice.Grouped.Count > 0)
                                     rows.Children.Add(new Expander { Header = "Grouped entries (" + item.Choice.Grouped.Count + ")", Foreground = Frozen("#BAC7DC"), Margin = new Thickness(47, -6, 0, 10),
                                         Content = new TextBlock { Text = string.Join("\n", item.Choice.Grouped.ToArray()), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 4) } });
+                            }
+                            if (setAside.Count > 0)
+                            {
+                                var list = new StackPanel { Margin = new Thickness(0, 6, 0, 4) };
+                                foreach (var group in setAside.GroupBy(s => s.Reason))
+                                {
+                                    list.Children.Add(new TextBlock { Text = group.Key, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 2), TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
+                                    list.Children.Add(new TextBlock { Text = string.Join(", ", group.Select(s => s.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()), Foreground = Frozen("#9AA8BD"), TextWrapping = TextWrapping.Wrap, MaxWidth = 700 });
+                                }
+                                rows.Children.Add(new Expander { Header = "Not copied (" + setAside.Count + "): Windows parts, app dependencies and drivers", Foreground = Frozen("#BAC7DC"), Margin = new Thickness(0, 4, 0, 10), Content = list });
                             }
                             var settingsRows = proposed.FindAll(c => !c.IsApp);
                             if (settingsRows.Count > 0)

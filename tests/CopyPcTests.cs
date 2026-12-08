@@ -94,6 +94,83 @@ namespace Freshkit
             check(GameLibrary.SetIniValue("", "Launcher", "K", "v") == "[Launcher]\r\nK=v\r\n", "A missing section is added");
 
             check(GamingTweaks.IsGaming("FreshkitGpuScheduling") && !GamingTweaks.IsGaming("DisableTelemetry"), "Freshkit gaming tweaks are recognised");
+            TidyChecks(check);
+        }
+
+        static CaptureChoice App(string name, string key, string version, InstalledRecord record = null)
+        {
+            return new CaptureChoice { Name = name, Detail = key ?? "Manual install", IsApp = true, PackageKey = key, Version = version, Record = record,
+                Apply = r => { if (key == null) r.ManualApps.Add(name); else r.Apps.Add(key); } };
+        }
+
+        static void TidyChecks(Action<bool, string> check)
+        {
+            // Copy this PC: only what a person installed, once each.
+            var steamGame = new InstalledRecord { Name = "Stray", UninstallString = "\"C:\\Program Files (x86)\\Steam\\steam.exe\" steam://uninstall/1332010", RegistryPath = "LocalMachine|Registry64|Steam App 1332010" };
+            var epicGame = new InstalledRecord { Name = "Fortnite", UninstallString = "EpicGamesLauncher.exe \"com.epicgames.launcher://apps/fn:x:Fortnite?action=uninstall\"" };
+            var shared = new InstalledRecord { Name = "Node.js" };
+            var choices = new List<CaptureChoice> {
+                App("WindowsAppRuntime.1.7", "winget:Microsoft.WindowsAppRuntime.1.7", "1.7.9"),
+                App("Microsoft.UI.Xaml.2.8", "winget:Microsoft.UI.Xaml.2.8", "8.2501"),
+                App("App Installer", "winget:Microsoft.AppInstaller", "1.30"),
+                App("Windows SDK AddOn", null, "10.1.0.0"),
+                App("Windows Software Development Kit - Windows 10.0.26100.9457", null, "10.1.26100"),
+                App("vs_CoreEditorFonts", null, "17.7.40001"),
+                App("Mozilla Maintenance Service", null, "160.0.1"),
+                App("Microsoft Edge", "msedge", "143.0"),
+                App("NVIDIA Graphics Driver 621.47", null, "621.47"),
+                App("AMD Chipset Software", null, "8.11.26.148"),
+                App("Visual C++ 2015-2022", "vcredist140", "14.52"),
+                App("Microsoft Visual C++ 2013 Redistributable (x64) - 12.0.40660", "winget:Microsoft.VCRedist.2013.x64", "12.0.40660"),
+                App("Microsoft Visual C++ 2010  x86 Redistributable - 10.0.40219", null, "10.0.40219"),
+                App(".NET Desktop Runtime 8", "dotnet-8.0-desktopruntime", "8.0.34"),
+                App("Microsoft Windows Desktop Runtime - 8.0.34 (x86)", "winget:Microsoft.DotNet.DesktopRuntime.8", "8.0.34"),
+                App("Microsoft Windows Desktop Runtime 10.0.15 (x64)", null, "10.0.15"),
+                App(".NET Desktop Runtime (latest)", "dotnet-desktopruntime", "11.0"),
+                App("Microsoft Windows Desktop Runtime 11.0.0 (x86)", "winget:Microsoft.DotNet.DesktopRuntime.11", "11.0.0"),
+                App("Voicemeeter, The Virtual Mixing Console", "winget:VB-Audio.Voicemeeter.Potato", "Unknown"),
+                App("Voicemeeter, The Virtual Mixing Console", null, "3.1.1.4"),
+                App("Claude", "claude", "6.28899.6"),
+                App("Claude", "winget:Anthropic.Claude", "18.35363.2.0"),
+                App("PuTTY", "winget:PuTTY.PuTTY", "0.85.0.0"),
+                App("PuTTY release 0.85 (64-bit)", null, "0.85.0.0"),
+                App("Node.js LTS", "nodejs-lts", "26.13.1", shared),
+                App("Node.js Current", "nodejs.install", "26.13.1", shared),
+                App("Python 3.12", "winget:Python.Python.3.12", "3.12.8"),
+                App("Python 3.13", "winget:Python.Python.3.13", "3.13.1"),
+                App("Steam", "winget:Valve.Steam", "2.10"),
+                App("Steamworks Common Redistributables", null, "1.0"),
+                App("Stray", null, null, steamGame),
+                App("Fortnite", null, null, epicGame),
+                App("Sleekmeeter", null, "0.23.0-beta.6"),
+                new CaptureChoice { Name = "Disable telemetry", Detail = "Verified Windows setting" }
+            };
+            var aside = new List<SetAside>();
+            var catalog = new[] { "vcredist-all", "vcredist140", "dotnet-8.0-desktopruntime", "dotnet-desktopruntime", "claude", "nodejs-lts", "nodejs.install", "msedge" };
+            var apps = CopyList.Tidy(choices, catalog, aside);
+            Func<string, int> count = name => apps.Count(a => a.Name == name);
+            string names = string.Join(", ", apps.Select(a => a.Name).ToArray());
+            check(apps.All(a => a.IsApp), "Windows settings stay out of the app list");
+            foreach (string hidden in new[] { "WindowsAppRuntime.1.7", "Microsoft.UI.Xaml.2.8", "App Installer", "Windows SDK AddOn", "vs_CoreEditorFonts", "Mozilla Maintenance Service", "Microsoft Edge", "NVIDIA Graphics Driver 621.47", "AMD Chipset Software", "Steamworks Common Redistributables" })
+                check(count(hidden) == 0 && aside.Exists(s => s.Name == hidden), "Set aside, with a reason: " + hidden);
+            check(aside.Find(s => s.Name == "AMD Chipset Software").Reason == CopyList.Driver && aside.Find(s => s.Name == "App Installer").Reason == CopyList.WindowsPart, "Set-aside reasons say why");
+            check(aside.Exists(s => s.Name == "Stray" && s.Reason == CopyList.Game) && aside.Exists(s => s.Name == "Fortnite" && s.Reason == CopyList.Game), "Launcher games are set aside for their launcher");
+            var vc = apps.Where(a => a.Name.StartsWith("Visual C++")).ToList();
+            check(vc.Count == 1 && vc[0].Bundle && vc[0].PackageKey == "vcredist-all" && vc[0].Grouped.Count == 3, "Visual C++ runtimes become one all-versions row (" + names + ")");
+            var dotnet = apps.Where(a => a.Name.Contains(".NET")).ToList();
+            check(dotnet.Count == 1 && dotnet[0].Bundle && dotnet[0].Detail == "versions 8, 11", ".NET runtimes become one row with one package per version (" + (dotnet.Count == 1 ? dotnet[0].Detail : names) + ")");
+            var recipe = new SetupRecipe();
+            dotnet[0].Apply(recipe);
+            check(recipe.Apps.Count == 2 && recipe.Apps.Contains("dotnet-8.0-desktopruntime") && recipe.Apps.Contains("winget:Microsoft.DotNet.DesktopRuntime.11") && recipe.ManualApps.Count == 0, ".NET row installs each kept version once and no manual entries");
+            check(count("Voicemeeter, The Virtual Mixing Console") == 1 && apps.First(a => a.Name.StartsWith("Voicemeeter")).PackageKey != null, "A package and its uninstall entry are one row");
+            var claude = apps.Where(a => a.Name == "Claude").ToList();
+            check(claude.Count == 1 && claude[0].PackageKey == "claude" && claude[0].Version == null, "The same app from two sources is one row, without a stale version to pin");
+            check(count("PuTTY") == 1 && count("PuTTY release 0.85 (64-bit)") == 0, "A longer uninstall name with the same version joins its package");
+            check(apps.Count(a => a.Name.StartsWith("Node.js")) == 1, "LTS and Current packages of one install are one row");
+            check(count("Python 3.12") == 1 && count("Python 3.13") == 1, "Different versions of an app stay separate");
+            check(count("Steam") == 1 && count("Sleekmeeter") == 1, "Real apps stay, with or without a package (" + names + ")");
+            check(apps.Count == 10, "Copy list size (" + names + ")");
+            check(CopyList.SameAppToken("Mozilla Firefox (x64 en-GB)") == "mozillafirefox" && CopyList.SameAppToken("Node.js LTS") == "nodejs", "Same-app names ignore architecture, language and channel");
         }
     }
 }

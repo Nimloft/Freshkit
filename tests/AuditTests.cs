@@ -109,6 +109,7 @@ namespace Freshkit
                 new InstalledRecord { RegistryPath = "LocalMachine|Registry64|inno", Name = "Inno Setup version 6.7.1", Publisher = "jrsoftware.org" },
                 new InstalledRecord { RegistryPath = "LocalMachine|Registry64|outlook", Name = "iCloud Outlook", Publisher = "Apple Inc." },
                 new InstalledRecord { RegistryPath = "LocalMachine|Registry32|reader", Name = "Adobe Acrobat Reader DC - English", Publisher = "Adobe Inc." },
+                new InstalledRecord { RegistryPath = "LocalMachine|Registry64|unified", Name = "Adobe Acrobat (64-bit)", Publisher = "Adobe Inc." },
                 new InstalledRecord { RegistryPath = "LocalMachine|Registry64|pro", Name = "Adobe Acrobat Pro", Publisher = "Adobe Inc." }
             }, new Dictionary<string, string>());
             var grouped = PcCapture.Propose(duplicates, duplicateFacts, null);
@@ -119,6 +120,7 @@ namespace Freshkit
             Check(duplicates.Apps.Count == 4 && duplicates.Apps.Contains("innosetup") && duplicates.Apps.Contains("git.install") &&
                 duplicates.Apps.Contains("winget:Adobe.Acrobat.Reader.64-bit") && duplicates.Apps.Contains("winget:9PKTQ5699M62"),
                 "Capture keeps one catalog choice per confirmed package family even when package sources report different names");
+            Check(grouped.Exists(row => row.Name == "Adobe Acrobat Reader" && row.Grouped.Contains("Adobe Acrobat (64-bit)")), "Adobe's unified Acrobat entry belongs to Reader");
             Check(duplicates.ManualApps.Count == 1 && duplicates.ManualApps[0] == "Adobe Acrobat Pro",
                 "Confirmed product families cover their own registrations and leave separate editions available");
             duplicateFacts.WingetCatalog.Remove("9PKTQ5699M62");
