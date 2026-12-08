@@ -21,7 +21,8 @@ namespace Freshkit
         public int Files, RegistryValues;
         public string Detail
         {
-            get { return Error.Length > 0 ? Error : Files + " file" + (Files == 1 ? "" : "s") + ", about " +
+            get { if (Error.Length == 0 && Files == 0 && RegistryValues > 0) return RegistryValues + " registry value" + (RegistryValues == 1 ? "" : "s");
+                return Error.Length > 0 ? Error : Files + " file" + (Files == 1 ? "" : "s") + ", about " +
                 (Bytes < 1024 ? Bytes + " B" : Bytes < 1048576 ? (Bytes / 1024.0).ToString("0.#") + " KB" : (Bytes / 1048576.0).ToString("0.#") + " MB") +
                 (RegistryValues > 0 ? " + " + RegistryValues + " registry values" : ""); }
         }

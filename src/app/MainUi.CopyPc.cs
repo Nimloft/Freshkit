@@ -34,6 +34,14 @@ namespace Freshkit
             return bytes < 1048576 ? Math.Max(1, bytes / 1024) + " KB" : (bytes / 1048576.0).ToString("0.#") + " MB";
         }
 
+        /// The version to show: digits only (winget prints "> 8.12" for "newer than"), none for bundles or unknown versions.
+        internal static string CopyVersion(CaptureChoice choice)
+        {
+            if (choice.Bundle) return null;
+            var match = System.Text.RegularExpressions.Regex.Match(choice.Version ?? "", @"\d+(\.[0-9A-Za-z-]+)*");
+            return match.Success ? match.Value : null;
+        }
+
         /// Where an app will come from on the new PC, in words (the package ID is the row's tooltip).
         internal static string SourceText(CaptureChoice choice)
         {
@@ -177,7 +185,7 @@ namespace Freshkit
                                 {
                                     var found = BackupCatalog.Discover(item.BuiltIn, roots, new HashSet<string>());
                                     item.Bytes = found.Bytes; item.Files = found.Files;
-                                    item.SettingsNote = "Backup profile: " + item.BuiltIn.Name + " · " + found.Detail;
+                                    item.SettingsNote = "Settings: " + found.Detail;
                                     foreach (string name in item.BuiltIn.Processes) if (runningNames.Contains(name) && !item.Processes.Contains(name)) item.Processes.Add(name);
                                 }
                                 else
@@ -207,9 +215,11 @@ namespace Freshkit
                             rows.Children.Add(new TextBlock { Text = "APPS", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#9AA8BD"), Margin = new Thickness(0, 4, 0, 10) });
                             foreach (var item in items)
                             {
-                                var text = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 700, ToolTip = item.Choice.PackageKey };
-                                string version = item.Choice.Version;
-                                if (version == "Unknown" || item.Choice.Bundle) version = null;
+                                // Every row is the same two lines: what it is, then what was found. Related entries live in the tooltip.
+                                string tip = item.Choice.PackageKey ?? "";
+                                if (item.Choice.Grouped.Count > 0) tip = (tip.Length > 0 ? tip + "\n\n" : "") + "Also covers:\n" + string.Join("\n", item.Choice.Grouped.ToArray());
+                                var text = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 700, ToolTip = tip.Length > 0 ? tip : null };
+                                string version = CopyVersion(item.Choice);
                                 text.Inlines.Add(new System.Windows.Documents.Run(item.Name) { FontWeight = FontWeights.SemiBold });
                                 text.Inlines.Add(new System.Windows.Documents.Run("  ·  " + SourceText(item.Choice) + (string.IsNullOrEmpty(version) ? "" : "  ·  v" + version)) { Foreground = Frozen("#9AA8BD") });
                                 var facts2 = new List<string>();
@@ -217,14 +227,12 @@ namespace Freshkit
                                 else if (item.Found.Count > 0) facts2.Add("Settings: " + string.Join(", ", item.Found.ConvertAll(r => "%" + r.Root + "%\\" + r.Path).ToArray()) + " (" + Size(item.Bytes) + ")");
                                 else if (item.SettingsNote.Length > 0) facts2.Add(item.SettingsNote);
                                 if (item.StartsWithWindows == true) facts2.Add("starts with Windows");
-                                if (item.Processes.Count > 0) facts2.Add("open now · asked to close before the backup");
-                                if (facts2.Count > 0)
-                                    text.Inlines.Add(new System.Windows.Documents.Run("\n" + string.Join("  ·  ", facts2.ToArray())) { FontSize = 11.5, Foreground = Frozen("#7E8BA0") });
-                                var check = new CheckBox { Content = text, IsChecked = true, Style = StyleOf("Switch"), Margin = new Thickness(0, 0, 0, 10) };
+                                if (item.Processes.Count > 0) facts2.Add("open now, closed before the backup");
+                                if (item.Choice.Grouped.Count > 0) facts2.Add("covers " + item.Choice.Grouped.Count + " related " + (item.Choice.Grouped.Count == 1 ? "entry" : "entries"));
+                                if (facts2.Count == 0) facts2.Add(item.Choice.Bundle ? "installs the versions your apps use" : "no settings found");
+                                text.Inlines.Add(new System.Windows.Documents.Run("\n" + string.Join("  ·  ", facts2.ToArray())) { FontSize = 11.5, Foreground = Frozen("#7E8BA0") });
+                                var check = new CheckBox { Content = text, IsChecked = true, Style = StyleOf("Switch"), Margin = new Thickness(0, 0, 0, 12) };
                                 rows.Children.Add(check); picks.Add(new KeyValuePair<CheckBox, CopyItem>(check, item));
-                                if (item.Choice.Grouped.Count > 0)
-                                    rows.Children.Add(new Expander { Header = "Grouped entries (" + item.Choice.Grouped.Count + ")", Foreground = Frozen("#BAC7DC"), Margin = new Thickness(47, -6, 0, 10),
-                                        Content = new TextBlock { Text = string.Join("\n", item.Choice.Grouped.ToArray()), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 4) } });
                             }
                             if (setAside.Count > 0)
                             {
