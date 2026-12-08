@@ -295,6 +295,24 @@ namespace Freshkit
                 bool only = pages.All(p => (p == pages[i]) == Shown(p));
                 Check(only, navs[i] + " shows only " + pages[i]);
             }
+            // Keyboard shortcuts: Ctrl+1..6 in tab order, Ctrl+F to search (both ignored under a dialog).
+            var ctrl = System.Windows.Input.ModifierKeys.Control;
+            string[] order = { "PageApps", "PageTweaks", "PageDrivers", "PageProgress", "PageUpdates", "PageSettings" };
+            for (int i = order.Length - 1; i >= 0; i--)
+            {
+                Call("HandleShortcut", System.Windows.Input.Key.D1 + i, ctrl); Pump();
+                Check(Shown(order[i]), "Ctrl+" + (i + 1) + " opens " + order[i]);
+            }
+            Call("HandleShortcut", System.Windows.Input.Key.D2, ctrl); Pump();
+            Call("HandleShortcut", System.Windows.Input.Key.F, ctrl); Pump();
+            Check(Get<TextBox>("TweakSearch").IsKeyboardFocusWithin || System.Windows.Input.FocusManager.GetFocusedElement(window) == Get<TextBox>("TweakSearch"), "Ctrl+F on Windows tweaks focuses the tweak search");
+            Call("HandleShortcut", System.Windows.Input.Key.D4, ctrl); Pump();
+            Call("HandleShortcut", System.Windows.Input.Key.F, ctrl); Pump();
+            Check(Shown("PageApps") && System.Windows.Input.FocusManager.GetFocusedElement(window) == Get<TextBox>("SearchBox"), "Ctrl+F elsewhere opens Apps and focuses the app search");
+            Call("Info", "E2E", "Shortcut guard");
+            Check(!(bool)Call("HandleShortcut", System.Windows.Input.Key.D3, ctrl) && Shown("PageApps"), "Shortcuts do nothing while a dialog is open");
+            DialogOk();
+            Check(!(bool)Call("HandleShortcut", System.Windows.Input.Key.D3, System.Windows.Input.ModifierKeys.None), "Plain digits are left for typing");
         }
 
         static void ActivityLog()

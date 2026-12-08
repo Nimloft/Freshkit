@@ -52,7 +52,7 @@ namespace Freshkit
         Action dialogOk;
         DispatcherTimer timer;
 
-        static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#ADC3FF"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
+        static readonly Brush DotIdle = Frozen("#4B5563"), DotBusy = Frozen("#5EEAD4"), DotOk = Frozen("#34D399"), DotWarn = Frozen("#FBBF24"), DotBad = Frozen("#F87171");
         static Brush Frozen(string hex) { var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Theme.Map(hex))); b.Freeze(); return b; }
 
         static MainUi()
@@ -83,6 +83,7 @@ namespace Freshkit
             Click("DlgCancel", delegate { HideDialog(); dialogOk = null; });
             Window.PreviewKeyDown += delegate (object s, System.Windows.Input.KeyEventArgs e)
             {
+                if (HandleShortcut(e.Key, System.Windows.Input.Keyboard.Modifiers)) { e.Handled = true; return; }
                 if (e.Key != System.Windows.Input.Key.Escape) return;
                 if (Get<Grid>("Overlay").Visibility == Visibility.Visible) { HideDialog(); dialogOk = null; e.Handled = true; }
                 else if (Get<Grid>("PickSheet").Visibility == Visibility.Visible) { Get<Grid>("PickSheet").Visibility = Visibility.Collapsed; e.Handled = true; }
@@ -150,6 +151,24 @@ namespace Freshkit
         }
 
         void Navigate(string nav) { Get<RadioButton>(nav).IsChecked = true; }
+
+        /// Ctrl+1..6 open the pages in tab order; Ctrl+F finds an app (Apps) or a tweak (Windows tweaks).
+        /// Ignored while a sheet or dialog covers the window.
+        bool HandleShortcut(System.Windows.Input.Key key, System.Windows.Input.ModifierKeys modifiers)
+        {
+            if (modifiers != System.Windows.Input.ModifierKeys.Control) return false;
+            foreach (string sheet in new[] { "Overlay", "PickSheet", "ReviewSheet", "SearchSheet" })
+                if (Get<Grid>(sheet).Visibility == Visibility.Visible) return false;
+            int page = key >= System.Windows.Input.Key.D1 && key <= System.Windows.Input.Key.D6 ? key - System.Windows.Input.Key.D1
+                     : key >= System.Windows.Input.Key.NumPad1 && key <= System.Windows.Input.Key.NumPad6 ? key - System.Windows.Input.Key.NumPad1 : -1;
+            if (page >= 0) { Navigate(navs[page]); return true; }
+            if (key != System.Windows.Input.Key.F) return false;
+            bool tweaks = Get<FrameworkElement>("PageTweaks").Visibility == Visibility.Visible;
+            if (!tweaks) Navigate("NavApps");
+            var box = Get<TextBox>(tweaks ? "TweakSearch" : "SearchBox");
+            box.Focus(); box.SelectAll();
+            return true;
+        }
 
         void DarkTitleBar()
         {

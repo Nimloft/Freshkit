@@ -13,7 +13,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 
 ## What it does
 
-- **App catalog:** browse 247 apps in compact rows with searchable descriptions, source names and installed status. Filter by category or start with a profile. **Add apps** searches winget, Chocolatey, the Microsoft Store and GitHub releases. Apps that need another app (such as OpenRGB plugins) tick it for you.
+- **App catalog:** browse 271 apps (including emulators, mod managers and game-streaming tools such as RetroArch, Dolphin, PCSX2, Vortex, r2modman and Sunshine) in compact rows with searchable descriptions, source names and installed status. Filter by category or start with a profile. **Add apps** searches winget, Chocolatey, the Microsoft Store and GitHub releases. Apps that need another app (such as OpenRGB plugins) tick it for you.
 - **Installation options:** hover over an app row to check its latest available package version. Open the gear to choose an edition, language, package variant or Build Tools workloads. Voicemeeter defaults to Standard and offers Banana and Potato. Revo Uninstaller defaults to Free and offers Pro. Visual Studio 2026 defaults to Community and offers Professional and Enterprise. K-Lite Codec Pack defaults to Standard and offers Basic, Full, and Mega. Freshkit looks up the selected edition's package version, and recipes keep the exact edition you chose.
 - **Windows tweaks:** privacy, AI and interface settings and removal of preinstalled apps, powered by [Win11Debloat](https://github.com/Raphire/Win11Debloat). It shows each setting's current state, and you can create a restore point first. It also finds manufacturer utilities and preinstalled trials (HP, Dell, Lenovo, Acer, ASUS, McAfee, Norton and more) and removes the ones you tick.
 - **Drivers:** detects NVIDIA, AMD and Intel graphics and AMD chipsets and shows what it will install before it starts. An offline kit can save drivers, Wi-Fi networks and eligible winget installers. Check the kit against your selected apps before reinstalling to see which have cached installers and which need internet.
@@ -23,7 +23,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/rel
 - **Settings backup:** shows compact profiles for installed apps with backup support. Use **Close and back up…** to ask selected apps with built-in profiles to exit before saving the ZIP. Answer any save prompts and use the tray menu to quit apps that stay open. Any apps still running appear under **Needs attention** after the backup. Daily backups skip running apps.
 - **Reinstalling Windows:** **Capture my current PC** proposes a recipe from installed apps and verified Windows settings. Expand **Grouped entries** to see related package IDs and components. Choose **Prepare reinstall folder** directly in the capture review to save your checked recipe, settings and Steam library locations together. During restore, locate any Steam libraries whose paths changed.
 - **Recipes:** save your whole setup as a file and reuse it on any PC (or import one from a link, such as a GitHub gist), compare it with a PC and tick what's missing, or export it for `winget import` / Chocolatey.
-- **Light or dark:** follows Windows' app colour mode, and works with screen readers.
+- **Light or dark:** follows Windows' app colour mode, and works with screen readers. **Ctrl+1** to **Ctrl+6** switch pages and **Ctrl+F** jumps to search.
 
 | | |
 |---|---|

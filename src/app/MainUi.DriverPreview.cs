@@ -109,7 +109,7 @@ namespace Freshkit
                     if (row.SupportUri != null)
                     {
                         Uri target = row.SupportUri;
-                        var link = new Hyperlink(new Run("Manufacturer / driver support")) { NavigateUri = target, Foreground = Frozen("#ADC3FF") };
+                        var link = new Hyperlink(new Run("Manufacturer / driver support")) { NavigateUri = target, Foreground = Frozen("#5EEAD4") };
                         link.RequestNavigate += delegate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; try { Host.Open(target.AbsoluteUri); } catch (Exception ex) { Info("Support link unavailable", ex.Message); } };
                         var text = new TextBlock { Margin = new Thickness(0, 10, 0, 0) }; text.Inlines.Add(link); panel.Children.Add(text);
                     }

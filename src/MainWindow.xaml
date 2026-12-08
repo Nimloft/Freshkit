@@ -13,16 +13,37 @@
     <SolidColorBrush x:Key="Text" Color="#EEF2FA"/>
     <SolidColorBrush x:Key="Muted" Color="#BAC7DC"/>
     <SolidColorBrush x:Key="Subtle" Color="#93A2BB"/>
-    <SolidColorBrush x:Key="Accent" Color="#ADC3FF"/>
-    <SolidColorBrush x:Key="AccentHover" Color="#C6D6FF"/>
-    <SolidColorBrush x:Key="AccentText" Color="#182644"/>
-    <SolidColorBrush x:Key="AccentTint" Color="#1C2943"/>
+    <!-- Brand palette: the logo's teal and sky blue. -->
+    <SolidColorBrush x:Key="Accent" Color="#5EEAD4"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#99F6E4"/>
+    <SolidColorBrush x:Key="AccentText" Color="#042F2A"/>
+    <SolidColorBrush x:Key="AccentTint" Color="#10302C"/>
+    <SolidColorBrush x:Key="Sky" Color="#7DD3FC"/>
     <SolidColorBrush x:Key="Warn" Color="#FBBF24"/>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <LinearGradientBrush x:Key="LogoBrush" StartPoint="0,0" EndPoint="1,1">
-      <GradientStop Color="#ADC3FF" Offset="0"/>
-      <GradientStop Color="#0EA5E9" Offset="1"/>
+      <GradientStop Color="#5EEAD4" Offset="0"/>
+      <GradientStop Color="#7DD3FC" Offset="1"/>
     </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PrimaryFill" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#5EEAD4" Offset="0"/>
+      <GradientStop Color="#7DD3FC" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PrimaryFillHover" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#99F6E4" Offset="0"/>
+      <GradientStop Color="#BAE6FD" Offset="1"/>
+    </LinearGradientBrush>
+    <!-- Hairline under the header: brand gradient fading into the usual divider. -->
+    <LinearGradientBrush x:Key="HeaderLine" StartPoint="0,0" EndPoint="1,0">
+      <GradientStop Color="#5EEAD4" Offset="0"/>
+      <GradientStop Color="#7DD3FC" Offset="0.22"/>
+      <GradientStop Color="#2B3445" Offset="0.6"/>
+    </LinearGradientBrush>
+    <!-- A soft teal glow at the top of the workspace. -->
+    <RadialGradientBrush x:Key="WorkspaceGlow" Center="0.12,0" GradientOrigin="0.12,0" RadiusX="0.75" RadiusY="0.55">
+      <GradientStop Color="#1A2DD4BF" Offset="0"/>
+      <GradientStop Color="#002DD4BF" Offset="1"/>
+    </RadialGradientBrush>
 
     <!-- Scrollbars -->
     <DataTemplate x:Key="AppIconTemplate">
@@ -115,20 +136,22 @@
     </Style>
     <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource BaseButton}"/>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-      <Setter Property="Background" Value="{StaticResource Accent}"/>
+      <Setter Property="Background" Value="{StaticResource PrimaryFill}"/>
       <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
       <Setter Property="Foreground" Value="{StaticResource AccentText}"/>
       <Setter Property="Padding" Value="20,9"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <Border.Effect><DropShadowEffect x:Name="glow" Color="#2DD4BF" BlurRadius="16" ShadowDepth="0" Opacity="0.28"/></Border.Effect>
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{StaticResource AccentHover}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{StaticResource PrimaryFillHover}"/></Trigger>
               <Trigger Property="IsPressed" Value="True"><Setter TargetName="bd" Property="Opacity" Value="0.85"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bd" Property="Opacity" Value="0.4"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="bd" Property="Opacity" Value="0.4"/><Setter TargetName="bd" Property="Effect" Value="{x:Null}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Text}"/><Setter TargetName="bd" Property="BorderThickness" Value="1.5"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -165,13 +188,19 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2" Padding="13,0">
-              <ContentPresenter VerticalAlignment="Center"/>
+            <!-- Pill tab: an icon (Tag, Segoe Fluent glyph) and the page name; the open page is tinted teal. -->
+            <Border x:Name="bd" Background="Transparent" CornerRadius="9" Padding="12,7" Margin="2,0" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="icon" Text="{TemplateBinding Tag}" FontFamily="{StaticResource Icons}" FontSize="14" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </StackPanel>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{StaticResource CardHover}"/></Trigger>
+              <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="icon" Property="Visibility" Value="Collapsed"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bd" Property="Background" Value="{StaticResource CardHover}"/><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentTint}"/>
+                <Setter TargetName="icon" Property="Foreground" Value="{StaticResource Accent}"/>
                 <Setter Property="Foreground" Value="{StaticResource Text}"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
               </Trigger>
@@ -327,8 +356,15 @@
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Foreground="{StaticResource Text}" FontWeight="SemiBold" Margin="0,0,16,0" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding CurrentText}" FontSize="11.5" Foreground="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,16,0" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding PlanText}" FontSize="11.5" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding CurrentText}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,16,0" VerticalAlignment="Center">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{StaticResource Subtle}"/>
+                      <Style.Triggers><DataTrigger Binding="{Binding StateText}" Value="Applied"><Setter Property="Foreground" Value="{StaticResource Ok}"/></DataTrigger></Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="plan" Grid.Column="2" Text="{Binding PlanText}" FontSize="11.5" Foreground="{StaticResource Subtle}" TextWrapping="Wrap" Margin="0,0,16,0" VerticalAlignment="Center"/>
                 <Border x:Name="track" Grid.Column="3" Width="36" Height="20" CornerRadius="10" Background="#222B3B" BorderBrush="#6B7B98" BorderThickness="1" VerticalAlignment="Center">
                   <Ellipse x:Name="knob" Width="10" Height="10" Fill="#C9CED6" HorizontalAlignment="Left" Margin="4,0,0,0"/>
                 </Border>
@@ -343,6 +379,7 @@
                 <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
                 <Setter TargetName="knob" Property="Margin" Value="0,0,4,0"/>
                 <Setter TargetName="knob" Property="Fill" Value="{StaticResource AccentText}"/>
+                <Setter TargetName="plan" Property="Foreground" Value="{StaticResource Accent}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
             </ControlTemplate.Triggers>
@@ -414,7 +451,7 @@
     </Style>
 
     <SolidColorBrush x:Key="LibraryPanel" Color="#131925"/>
-    <SolidColorBrush x:Key="RowSelected" Color="#243451"/>
+    <SolidColorBrush x:Key="RowSelected" Color="#14302D"/>
     <Style x:Key="CatalogRow" TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Height" Value="42"/>
@@ -567,7 +604,7 @@
       <Setter Property="Background" Value="{StaticResource Card}"/>
       <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="20"/>
     </Style>
     <Style x:Key="PageTitle" TargetType="TextBlock">
@@ -611,7 +648,7 @@
 
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-    <Border x:Name="NavigationSurface" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+    <Border x:Name="NavigationSurface" Background="{StaticResource Side}" BorderBrush="{StaticResource HeaderLine}" BorderThickness="0,0,0,1">
       <StackPanel>
         <Grid Margin="28,0" MinHeight="65">
           <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -620,12 +657,12 @@
             <TextBlock Text="Freshkit" FontSize="21" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
           <StackPanel x:Name="WorkspaceNavigation" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
-            <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" Content="Apps" IsChecked="True"/>
-            <RadioButton x:Name="NavTweaks" Style="{StaticResource Nav}" Content="Windows tweaks"/>
-            <RadioButton x:Name="NavDrivers" Style="{StaticResource Nav}" Content="Drivers &amp; offline kit"/>
-            <RadioButton x:Name="NavProgress" Style="{StaticResource Nav}" Content="Progress"/>
-            <RadioButton x:Name="NavUpdates" Style="{StaticResource Nav}" Content="Updates"/>
-            <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Content="Settings backup"/>
+            <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" ToolTip="Ctrl+1" Tag="&#xE71D;" Content="Apps" IsChecked="True"/>
+            <RadioButton x:Name="NavTweaks" Style="{StaticResource Nav}" ToolTip="Ctrl+2" Tag="&#xE9E9;" Content="Windows tweaks"/>
+            <RadioButton x:Name="NavDrivers" Style="{StaticResource Nav}" ToolTip="Ctrl+3" Tag="&#xE964;" Content="Drivers &amp; offline kit"/>
+            <RadioButton x:Name="NavProgress" Style="{StaticResource Nav}" ToolTip="Ctrl+4" Tag="&#xE9D9;" Content="Progress"/>
+            <RadioButton x:Name="NavUpdates" Style="{StaticResource Nav}" ToolTip="Ctrl+5" Tag="&#xE895;" Content="Updates"/>
+            <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" ToolTip="Ctrl+6" Tag="&#xE753;" Content="Settings backup"/>
           </StackPanel>
           <ToggleButton x:Name="ThisPcToggle" Grid.Column="2" Style="{StaticResource InspectorToggle}" Content="This PC" VerticalAlignment="Center"/>
         </Grid>
@@ -662,7 +699,7 @@
       </StackPanel>
     </Border>
 
-    <Grid x:Name="ContentSurface" Grid.Row="1">
+    <Grid x:Name="ContentSurface" Grid.Row="1" Background="{StaticResource WorkspaceGlow}">
       <Grid.RowDefinitions>
         <RowDefinition/>
         <RowDefinition Height="Auto"/>
@@ -693,7 +730,7 @@
               <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
             </ComboBox>
             <Grid Grid.Column="1" Margin="12,0,20,0">
-              <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Tag="Find an app" AutomationProperties.Name="Search the catalog" Padding="32,7,10,7"/>
+              <TextBox x:Name="SearchBox" Style="{StaticResource Input}" Tag="Find an app   (Ctrl+F)" AutomationProperties.Name="Search the catalog" Padding="32,7,10,7"/>
               <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False" FontSize="12"/>
             </Grid>
             <StackPanel Grid.Column="2" Orientation="Horizontal">
@@ -805,7 +842,7 @@
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <Grid>
-            <TextBox x:Name="TweakSearch" Style="{StaticResource Input}" Tag="Search tweaks and apps" Padding="32,7,10,7"/>
+            <TextBox x:Name="TweakSearch" Style="{StaticResource Input}" Tag="Search tweaks and apps   (Ctrl+F)" Padding="32,7,10,7"/>
             <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" Foreground="{StaticResource Subtle}" VerticalAlignment="Center" Margin="11,0,0,0" IsHitTestVisible="False" FontSize="12"/>
           </Grid>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
@@ -1286,7 +1323,7 @@
               </Button>
             </StackPanel>
           </Grid>
-          <TextBox x:Name="LogBox" Height="190" Visibility="Collapsed" IsReadOnly="True" Background="#182644" Foreground="#C9D1D9" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}"
+          <TextBox x:Name="LogBox" Height="190" Visibility="Collapsed" IsReadOnly="True" Background="#0C1117" Foreground="#C9D1D9" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}"
                    FontFamily="Cascadia Mono, Consolas" FontSize="12" Padding="16,10" TextWrapping="NoWrap"
                    VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" SelectionBrush="{StaticResource Accent}"/>
         </DockPanel>

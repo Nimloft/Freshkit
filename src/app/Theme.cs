@@ -46,6 +46,9 @@ namespace Freshkit
             { "EEF2FA", "18233A" }, { "BAC7DC", "41516A" }, { "93A2BB", "536580" },
             { "ADC3FF", "244BAA" }, { "C6D6FF", "1C3E94" }, { "182644", "FFFFFF" },
             { "1C2943", "E6EEFF" }, { "243451", "E7EEFF" },
+            // Brand palette (teal and sky from the logo): darker in light mode so white text stays readable on it.
+            { "99F6E4", "0B5F56" }, { "7DD3FC", "0369A1" }, { "BAE6FD", "075985" },
+            { "10302C", "DDF5F1" }, { "14302D", "CDEFE9" }, { "0C1117", "F6F8FB" },
             { "6B7B98", "607493" }, { "49566F", "A9B8D0" }, { "7987A4", "879BB9" },
         };
 

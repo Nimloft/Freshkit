@@ -42,7 +42,7 @@ namespace Freshkit
             var packageIdentity = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = Frozen("#BAC7DC") };
             identity.Children.Add(packageIdentity);
             var latest = new TextBlock { Name = "LatestAppVersion", Text = "Latest version", Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#ADC3FF") };
+                TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Foreground = Frozen("#5EEAD4") };
             identity.Children.Add(latest);
             panel.Children.Add(new Border { Child = identity, Padding = new Thickness(18), Margin = new Thickness(0, 0, 0, 19),
                 Background = Frozen("#171D27"), BorderBrush = Frozen("#2B3445"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7) });
