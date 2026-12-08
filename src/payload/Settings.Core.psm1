@@ -430,9 +430,12 @@ function Restore-SettingsBackup {
                     }
                     if($null -ne $stage){
                         $base=Join-SettingsPath $Roots['PROGRAMDATA'] 'x';$base=$base.Substring(0,$base.Length-1)
-                        $copied=$false;try{$copied=[bool](& $ElevatedCopy $stage.Items $base)}catch{}
-                        if($copied){$row.Files+=$stage.Items.Count}
-                        else{$row.Detail=([string]$stage.Items.Count+' shared file(s) in ProgramData were not restored because administrator approval was declined or failed. '+$row.Detail)}
+                        $outcome=$null;try{$outcome=& $ElevatedCopy $stage.Items $base}catch{$outcome=$_.Exception.Message}
+                        if($outcome -is [bool] -and $outcome){$row.Files+=$stage.Items.Count}
+                        else{
+                            $why=if($outcome -is [string] -and $outcome){$outcome}else{'administrator approval was declined or the copy failed'}
+                            $row.Detail=([string]$stage.Items.Count+' shared file(s) in ProgramData were not restored: '+$why+'. '+$row.Detail)
+                        }
                     }
                     foreach($value in @($manifest.Registry|Where-Object AppId -eq $profile.id)){
                         $keyPath=$value.RulePath;if($value.Key){$keyPath+='\'+$value.Key}
@@ -450,7 +453,8 @@ function Restore-SettingsBackup {
 }
 function Invoke-SettingsElevatedCopy {
     # Copies staged files into ProgramData in one elevated PowerShell (one UAC prompt). The elevated script only accepts
-    # targets inside the allowed ProgramData app folders and re-checks every hash. Returns $true when every file was copied.
+    # targets inside the allowed ProgramData app folders and re-checks every hash. Returns $true when every file was copied,
+    # otherwise the reason (declined, or the elevated copy's own error).
     param([object[]]$Items,[string]$Base)
     if(Test-SettingsAdmin){
         foreach($item in $Items){[void][IO.Directory]::CreateDirectory((Split-Path -Parent $item.Target));Copy-Item -LiteralPath $item.Source -Destination $item.Target -Force}
@@ -460,28 +464,37 @@ function Invoke-SettingsElevatedCopy {
     $list=Join-Path $folder 'items.json'
     ConvertTo-Json -InputObject @($Items) -Depth 3|Set-Content -LiteralPath $list -Encoding UTF8
     $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-SettingsElevatedCopyScript $list)))
-    $process=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-EncodedCommand',$encoded) -Verb RunAs -Wait -PassThru -WindowStyle Hidden
-    return ($process.ExitCode -eq 0)
+    try{$process=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-EncodedCommand',$encoded) -Verb RunAs -PassThru -WindowStyle Hidden}
+    catch{return 'administrator approval was declined'}
+    # Read the handle before the process ends: without it, an elevated process's exit code comes back empty.
+    $null=$process.Handle;$process.WaitForExit()
+    $code=$process.ExitCode
+    if($code -eq 0){return $true}
+    $log=Join-Path $folder 'error.txt'
+    $why=if(Test-Path -LiteralPath $log){(Get-Content -LiteralPath $log -Raw).Trim()}else{'exit code '+$code}
+    return ('the administrator copy failed ('+$why+')')
 }
 function Get-SettingsElevatedCopyScript {
     # Exit codes: 0 copied, 1 failed, 3 a target outside the allowed ProgramData folders (or a link), 4 a changed file.
     param([string]$List)
     $allowed=($script:ProgramDataFolders|ForEach-Object {"'"+$_+"'"}) -join ','
+    $log=(Join-Path (Split-Path -Parent $List) 'error.txt').Replace("'","''")
     return @"
 `$ErrorActionPreference='Stop'
+function Stop-Copy([int]`$Code,[string]`$Why){try{Set-Content -LiteralPath '$log' -Value `$Why -Encoding UTF8}catch{};exit `$Code}
 try{
 `$base=[IO.Path]::GetFullPath([Environment]::GetFolderPath('CommonApplicationData')).TrimEnd('\')+'\'
 foreach(`$item in @(Get-Content -LiteralPath '$($List.Replace("'","''"))' -Raw|ConvertFrom-Json)){
     `$target=[IO.Path]::GetFullPath([string]`$item.Target)
-    if(-not `$target.StartsWith(`$base,[StringComparison]::OrdinalIgnoreCase)){exit 3}
-    if(`$target.Substring(`$base.Length).Split('\')[0] -notin @($allowed)){exit 3}
-    `$node=`$target;while(`$node.Length -gt `$base.Length){if((Test-Path -LiteralPath `$node) -and ((Get-Item -LiteralPath `$node -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 3};`$node=[IO.Path]::GetDirectoryName(`$node)}
-    if((Get-FileHash -LiteralPath ([string]`$item.Source) -Algorithm SHA256).Hash -ne [string]`$item.SHA256){exit 4}
+    if(-not `$target.StartsWith(`$base,[StringComparison]::OrdinalIgnoreCase)){Stop-Copy 3 ('target outside ProgramData: '+`$target)}
+    if(`$target.Substring(`$base.Length).Split('\')[0] -notin @($allowed)){Stop-Copy 3 ('target outside the allowed app folders: '+`$target)}
+    `$node=`$target;while(`$node.Length -gt `$base.Length){if((Test-Path -LiteralPath `$node) -and ((Get-Item -LiteralPath `$node -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){Stop-Copy 3 ('link in the path: '+`$node)};`$node=[IO.Path]::GetDirectoryName(`$node)}
+    if((Get-FileHash -LiteralPath ([string]`$item.Source) -Algorithm SHA256).Hash -ne [string]`$item.SHA256){Stop-Copy 4 ('staged file changed: '+`$item.Source)}
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName(`$target))
     Copy-Item -LiteralPath ([string]`$item.Source) -Destination `$target -Force
 }
 exit 0
-}catch{exit 1}
+}catch{Stop-Copy 1 `$_.Exception.Message}
 "@
 }
 function Remove-SettingsOldAutoBackups {

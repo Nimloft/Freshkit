@@ -97,9 +97,9 @@ try{
     $copy={param($Items,$Base);$script:copied=@($Items);foreach($item in $Items){if(-not (Test-Path -LiteralPath $item.Source)){return $false}};return $true}
     $result=Restore-SettingsBackup @($pd) $pdZip -Roots @{PROGRAMDATA=$pdDest} -InstalledState $pdInstalled -SafetyArchivePath (Join-Path $scratch 'pd-safety.zip') -ElevatedCopy $copy -Confirm:$false
     Assert-True ($result.Results[0].Status -eq 'Restored' -and $result.Results[0].Files -eq 1 -and $script:copied.Count -eq 1 -and $script:copied[0].Target -eq (Join-Path $locked 'settings.json')) 'Files ProgramData refuses are handed to one approved copy'
-    $declined={param($Items,$Base);return $false}
+    $declined={param($Items,$Base);return 'administrator approval was declined'}
     $result=Restore-SettingsBackup @($pd) $pdZip -Roots @{PROGRAMDATA=$pdDest} -InstalledState $pdInstalled -SafetyArchivePath (Join-Path $scratch 'pd-safety2.zip') -ElevatedCopy $declined -Confirm:$false
-    Assert-True ($result.Results[0].Files -eq 0 -and $result.Results[0].Detail -match 'administrator approval') 'A declined approval is reported on the app'
+    Assert-True ($result.Results[0].Files -eq 0 -and $result.Results[0].Detail -match 'not restored: administrator approval was declined') 'A declined approval is reported on the app'
     # The script the approved (elevated) copy runs parses, and refuses targets outside ProgramData's app folders.
     # It is run here without elevation and only ever pointed at the scratch folder.
     $list=Join-Path $scratch 'items.json'
@@ -110,6 +110,7 @@ try{
     Assert-True (-not @($errors).Count) 'The approved-copy script parses'
     $ErrorActionPreference='Continue';$null=& (Join-Path $PSHOME 'powershell.exe') -NoProfile -NonInteractive -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text))) 2>$null;$ErrorActionPreference='Stop'
     Assert-True ($LASTEXITCODE -eq 3 -and -not (Test-Path (Join-Path $scratch 'LGHUB\settings.json'))) 'The approved copy refuses targets outside ProgramData'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $scratch 'error.txt') -Raw) -match 'outside ProgramData') 'The approved copy writes down why it stopped'
     Write-Host 'PASS settings force-close, mirror, legacy and ProgramData rules'
 }finally{
     if($fixture -and -not $fixture.HasExited){try{$fixture.Kill()}catch{}}
