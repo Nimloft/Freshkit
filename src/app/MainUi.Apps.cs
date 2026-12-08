@@ -409,7 +409,7 @@ namespace Freshkit
                 try { ListFile.Parse(text.Text); BackupCatalog.Load(text.Text); Engine.SessionList = text.Text; editor.Close(); LoadList(true); }
                 catch (Exception ex) { MessageBox.Show(editor, ex.Message, "Check the list"); }
             };
-            editor.ShowDialog();
+            Host.ShowModal(editor);
         }
 
         // ---------------------------------------------------------------- profiles
@@ -590,7 +590,7 @@ namespace Freshkit
                 var site = b.DataContext as SearchResult;
                 Uri url;
                 if (site != null && Uri.TryCreate(site.Homepage, UriKind.Absolute, out url) && url.Scheme == Uri.UriSchemeHttps)
-                    try { Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true }); }
+                    try { Host.Open(url.AbsoluteUri); }
                     catch (Exception ex) { Get<TextBlock>("SheetStatus").Text = "Couldn't open the website: " + ex.Message; }
                 return;
             }

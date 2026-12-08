@@ -151,7 +151,7 @@ namespace Freshkit
                     }
                 }) { IsBackground = true }.Start();
             };
-            dialog.ShowDialog();
+            Host.ShowModal(dialog);
             if (toPrepare != null) ConfirmReinstallFolder(destination, toPrepare);
         }
 
@@ -181,11 +181,7 @@ namespace Freshkit
 
         string ChooseReinstallFolder(string description, Window owner = null)
         {
-            using (var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = description, ShowNewFolderButton = true })
-            {
-                if (dialog.ShowDialog(new WindowHandle(new System.Windows.Interop.WindowInteropHelper(owner ?? Window).Handle)) != System.Windows.Forms.DialogResult.OK) return null;
-                return dialog.SelectedPath;
-            }
+            return Host.ChooseFolder(owner ?? Window, description);
         }
 
         void PrepareForReinstall()
@@ -315,7 +311,7 @@ namespace Freshkit
                 };
             }
             next.Click += delegate { dialog.DialogResult = true; };
-            if (dialog.ShowDialog() != true) return null;
+            if (Host.ShowModal(dialog) != true) return null;
             foreach (string folder in mappings.Values)
                 if (!resolved.Exists(p => SteamLibraries.SamePath(p, folder))) resolved.Add(folder);
             return resolved;

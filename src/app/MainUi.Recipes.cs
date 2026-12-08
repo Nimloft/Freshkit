@@ -79,21 +79,21 @@ namespace Freshkit
         void ExportRecipe()
         {
             if (running) return;
-            var picker = new Microsoft.Win32.SaveFileDialog { Filter = "Freshkit recipe (*.freshkit.json)|*.freshkit.json", FileName = "setup.freshkit.json", OverwritePrompt = true };
-            if (picker.ShowDialog(Window) != true) return;
-            try { File.WriteAllText(picker.FileName, CaptureRecipe().Serialize(), new UTF8Encoding(false)); Log("Setup recipe exported."); }
+            string chosen = Host.SaveFile(Window, "Freshkit recipe (*.freshkit.json)|*.freshkit.json", "setup.freshkit.json");
+            if (chosen == null) return;
+            try { File.WriteAllText(chosen,CaptureRecipe().Serialize(), new UTF8Encoding(false)); Log("Setup recipe exported."); }
             catch (Exception ex) { Info("Couldn't export recipe", ex.Message); }
         }
 
         void ImportRecipe()
         {
             if (running) return;
-            var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Freshkit recipe or winget export (*.json)|*.json", CheckFileExists = true };
-            if (picker.ShowDialog(Window) != true) return;
+            string chosen = Host.OpenFile(Window, "Freshkit recipe or winget export (*.json)|*.json");
+            if (chosen == null) return;
             try
             {
-                if (new FileInfo(picker.FileName).Length > 4 * 1024 * 1024) throw new InvalidDataException("The recipe exceeds 4 MB.");
-                bool custom; var recipe = SetupRecipe.Parse(File.ReadAllText(picker.FileName), Engine.CurrentListText(out custom));
+                if (new FileInfo(chosen).Length > 4 * 1024 * 1024) throw new InvalidDataException("The recipe exceeds 4 MB.");
+                bool custom; var recipe = SetupRecipe.Parse(File.ReadAllText(chosen),Engine.CurrentListText(out custom));
                 PreviewRecipe(recipe);
             }
             catch (Exception ex) { Info("Couldn't import recipe", ex.Message); }

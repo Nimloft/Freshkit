@@ -70,12 +70,12 @@ namespace Freshkit
         void ChooseReviewBackup()
         {
             var restore = Get<CheckBox>("ReviewRestore");
-            var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Settings backup (*.zip)|*.zip", InitialDirectory = Engine.ExeDir };
-            if (picker.ShowDialog(Window) == true)
+            string chosen = Host.OpenFile(Window, "Settings backup (*.zip)|*.zip", Engine.ExeDir);
+            if (chosen != null)
             {
                 bool alreadySelected = restore.IsChecked == true;
-                restore.Tag = picker.FileName;
-                Get<TextBlock>("ReviewBackupPath").Text = picker.FileName;
+                restore.Tag = chosen;
+                Get<TextBlock>("ReviewBackupPath").Text = chosen;
                 restore.IsChecked = true;
                 if (alreadySelected) ReviewRestoreChanged();
             }

@@ -22,7 +22,7 @@ namespace Freshkit
             Act("BtnViewVerification", delegate
             {
                 if (postAuditTarget != null && postAuditReport != null && !running)
-                    BuildAuditWindow(postAuditTarget, postAuditReport, "Finish setup", true).ShowDialog();
+                    Host.ShowModal(BuildAuditWindow(postAuditTarget, postAuditReport, "Finish setup", true));
             });
             RenderPostAudit();
         }
@@ -33,20 +33,20 @@ namespace Freshkit
             // Copy desired intent; neither inspection nor filtering applies a recipe.
             var current = CaptureRecipe();
             var recipe = SetupRecipe.Parse(current.Serialize(), current.ListText);
-            BuildAuditWindow(new AuditTarget { Recipe = recipe }, null, "Setup comparison", false).ShowDialog();
+            Host.ShowModal(BuildAuditWindow(new AuditTarget { Recipe = recipe }, null, "Setup comparison", false));
         }
 
         void CompareRecipeFile()
         {
             if (running) return;
-            var picker = new Microsoft.Win32.OpenFileDialog { Filter = "Freshkit recipe or winget export (*.json)|*.json", CheckFileExists = true };
-            if (picker.ShowDialog(Window) != true) return;
+            string chosen = Host.OpenFile(Window, "Freshkit recipe or winget export (*.json)|*.json");
+            if (chosen == null) return;
             try
             {
-                if (new FileInfo(picker.FileName).Length > 4 * 1024 * 1024) throw new InvalidDataException("The recipe exceeds 4 MB.");
+                if (new FileInfo(chosen).Length > 4 * 1024 * 1024) throw new InvalidDataException("The recipe exceeds 4 MB.");
                 bool custom;
-                var recipe = SetupRecipe.Parse(File.ReadAllText(picker.FileName), Engine.CurrentListText(out custom));
-                BuildAuditWindow(new AuditTarget { Recipe = recipe }, null, "Setup comparison", false).ShowDialog();
+                var recipe = SetupRecipe.Parse(File.ReadAllText(chosen), Engine.CurrentListText(out custom));
+                Host.ShowModal(BuildAuditWindow(new AuditTarget { Recipe = recipe }, null, "Setup comparison", false));
             }
             catch (Exception ex) { Info("Couldn't compare recipe", ex.Message); }
         }
@@ -214,7 +214,7 @@ namespace Freshkit
                     if (row.Key == "steam") StartPostSetupVerification(sessionSetup); else RetryFailed();
                     return;
                 }
-                try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+                try { Host.Open(target); }
                 catch (Exception ex) { MessageBox.Show(owner, ex.Message, "Couldn't open " + label.Substring(5)); }
             };
             panel.Children.Add(button);

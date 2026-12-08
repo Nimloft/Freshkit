@@ -21,7 +21,7 @@ namespace Freshkit
             Click("BtnReviewRecheck", delegate { RefreshReviewPreflight(); });
             Click("BtnReviewStorage", delegate
             {
-                try { Process.Start(new ProcessStartInfo("ms-settings:storagesense") { UseShellExecute = true }); }
+                try { Host.Open("ms-settings:storagesense"); }
                 catch (Exception ex) { Info("Storage settings unavailable", ex.Message); }
             });
             Get<CheckBox>("ReviewRestore").Checked += delegate { ReviewRestoreChanged(); };

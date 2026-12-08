@@ -34,9 +34,9 @@ namespace Freshkit
         void SaveSetupReport()
         {
             if (lastSnapshot == null && postAuditReport == null) return;
-            var picker = new Microsoft.Win32.SaveFileDialog { Filter = "Web page (*.html)|*.html", FileName = "freshkit-setup-report-" + DateTime.Now.ToString("yyyyMMdd") + ".html", OverwritePrompt = true, Title = "Save setup report" };
-            if (picker.ShowDialog(Window) != true) return;
-            try { File.WriteAllText(picker.FileName, SetupReportHtml(DateTime.Now), new UTF8Encoding(false)); Log("Saved the setup report."); }
+            string chosen = Host.SaveFile(Window, "Web page (*.html)|*.html", "freshkit-setup-report-" + DateTime.Now.ToString("yyyyMMdd") + ".html", "Save setup report");
+            if (chosen == null) return;
+            try { File.WriteAllText(chosen,SetupReportHtml(DateTime.Now), new UTF8Encoding(false)); Log("Saved the setup report."); }
             catch (Exception ex) { Info("Couldn't save the report", ex.Message); }
         }
 
@@ -79,12 +79,12 @@ namespace Freshkit
             try { export = PortableExport.Build(Engine.CurrentListText(out custom), keys, DateTime.Now); }
             catch (Exception ex) { Info("Couldn't export", ex.Message); return; }
             if (export.WingetJson == null && export.ChocoConfig == null) { Info("Nothing to export", "The selected apps are GitHub releases, which winget and Chocolatey can't install. Export a Freshkit recipe instead."); return; }
-            var picker = new Microsoft.Win32.SaveFileDialog { Filter = "winget import file (*.winget.json)|*.winget.json", FileName = "apps.winget.json", OverwritePrompt = true, Title = "Export for winget / Chocolatey" };
-            if (picker.ShowDialog(Window) != true) return;
+            string chosen = Host.SaveFile(Window, "winget import file (*.winget.json)|*.winget.json", "apps.winget.json", "Export for winget / Chocolatey");
+            if (chosen == null) return;
             try
             {
                 var written = new List<string>();
-                string folder = Path.GetDirectoryName(picker.FileName), stem = Path.GetFileName(picker.FileName);
+                string folder = Path.GetDirectoryName(chosen), stem = Path.GetFileName(chosen);
                 if (stem.EndsWith(".winget.json", StringComparison.OrdinalIgnoreCase)) stem = stem.Substring(0, stem.Length - 12);
                 else if (stem.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) stem = stem.Substring(0, stem.Length - 5);
                 if (export.WingetJson != null)

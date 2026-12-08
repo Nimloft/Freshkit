@@ -11,7 +11,7 @@ namespace Freshkit
         void OpenAppOptions(AppItem item)
         {
             if (running || item == null) return;
-            BuildAppOptionsWindow(item).ShowDialog();
+            Host.ShowModal(BuildAppOptionsWindow(item));
         }
         Window BuildAppOptionsWindow(AppItem item)
         {

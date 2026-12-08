@@ -73,16 +73,9 @@ namespace Freshkit
 
         bool ChooseKitFolder(string description)
         {
-            using (var dialog = new System.Windows.Forms.FolderBrowserDialog { Description = description, SelectedPath = Engine.KitDir, ShowNewFolderButton = true })
-            {
-                if (dialog.ShowDialog(new WindowHandle(new System.Windows.Interop.WindowInteropHelper(Window).Handle)) != System.Windows.Forms.DialogResult.OK) return false;
-                Engine.KitDir = dialog.SelectedPath; RefreshKit(); return true;
-            }
-        }
-        sealed class WindowHandle : System.Windows.Forms.IWin32Window
-        {
-            public IntPtr Handle { get; private set; }
-            public WindowHandle(IntPtr handle) { Handle = handle; }
+            string chosen = Host.ChooseFolder(Window, description, Engine.KitDir);
+            if (chosen == null) return false;
+            Engine.KitDir = chosen; RefreshKit(); return true;
         }
 
         // ================================================================ Tweaks
@@ -399,7 +392,7 @@ namespace Freshkit
                 {
                     var active = Runs.ReadActive();
                     if (active == null || active.Status != "AwaitingReboot" || Runs.WorkerAlive(active.RunId)) return;
-                    try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
+                    try { Host.Launch(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/r /t 0") { UseShellExecute = false, CreateNoWindow = true }); }
                     catch (Exception ex) { Info("Couldn't restart Windows", ex.Message + " Restart from the Start menu to continue."); }
                 });
             });
@@ -436,7 +429,7 @@ namespace Freshkit
                     Log("Deleted Freshkit's logs and reports from this PC.");
                 });
             });
-            Click("BtnOpenLogs", delegate { try { if (Directory.Exists(Engine.LogsDir)) Process.Start("explorer.exe", "\"" + Engine.LogsDir + "\""); } catch { } });
+            Click("BtnOpenLogs", delegate { try { if (Directory.Exists(Engine.LogsDir)) Host.Launch(new ProcessStartInfo("explorer.exe", "\"" + Engine.LogsDir + "\"")); } catch { } });
         }
 
         void PollProgress()
@@ -900,9 +893,8 @@ namespace Freshkit
             if (preview) path = Path.Combine(Engine.ExeDir, "settings-backup-preview.zip");
             else
             {
-                var d = new Microsoft.Win32.SaveFileDialog { Filter = "ZIP archive (*.zip)|*.zip", FileName = "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip", InitialDirectory = Engine.ExeDir, OverwritePrompt = !closeApps };
-                if (d.ShowDialog(Window) != true) return;
-                path = d.FileName;
+                path = Host.SaveFile(Window, "ZIP archive (*.zip)|*.zip", "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip", null, Engine.ExeDir, !closeApps);
+                if (path == null) return;
             }
             bool custom;
             string list = Engine.CurrentListText(out custom);
@@ -936,9 +928,9 @@ namespace Freshkit
 
         bool BrowseArchive()
         {
-            var d = new Microsoft.Win32.OpenFileDialog { Filter = "ZIP archive (*.zip)|*.zip", InitialDirectory = Engine.ExeDir };
-            if (d.ShowDialog(Window) != true) return false;
-            Get<TextBox>("ArchiveBox").Text = d.FileName;
+            string chosen = Host.OpenFile(Window, "ZIP archive (*.zip)|*.zip", Engine.ExeDir);
+            if (chosen == null) return false;
+            Get<TextBox>("ArchiveBox").Text = chosen;
             return true;
         }
 

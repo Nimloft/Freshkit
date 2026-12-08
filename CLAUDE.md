@@ -21,7 +21,10 @@ Freshkit is a portable Windows 11 setup app. The user-facing behaviour is docume
 ```
 powershell -ExecutionPolicy Bypass -File tests\run-all.ps1
 ```
-This builds the EXE, runs every `tests\run-*.ps1` runner and every standalone `tests\*.ps1` payload script, and prints a pass/fail table in about 15 seconds. A non-zero exit code means something failed. To build only, run `build.ps1`. For a rendered UI pass, run `tests\run-ui.ps1 -Render`.
+This builds the EXE, runs every `tests\run-*.ps1` runner and every standalone `tests\*.ps1` payload script, and prints a pass/fail table in about a minute. A non-zero exit code means something failed. To build only, run `build.ps1`. For a rendered UI pass, run `tests\run-ui.ps1 -Render`. GitHub Actions (`.github/workflows/ci.yml`) runs the same suite, a portable-EXE smoke test and the screenshot render on every push and pull request.
+
+- `tests\run-e2e.ps1` (`tests\E2eTests.cs`) builds the real window with the real constructor and clicks every control in a sandbox. When you add a named control to `MainWindow.xaml`, exercise it in a scenario or the coverage gate fails.
+- Code that starts a process, opens a file/folder picker or shows a modal tool window goes through `Host` (`Host.Launch`/`Open`, `Host.OpenFile`/`SaveFile`/`ChooseFolder`, `Host.ShowModal`) or `Proc`, so the end-to-end suite can answer it. Don't call `Process.Start`, `ShowDialog()` or the Win32 dialogs directly from `MainUi`.
 
 - When you add a payload test script under `tests\`, `run-all.ps1` picks it up automatically. When you add a C# test file, add it to the `$sources` of the matching runner.
 - Tests must not install software, change Windows settings or depend on the network. Use synthetic fixtures (fake CIM, registry and inventory data).

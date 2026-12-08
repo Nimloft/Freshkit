@@ -51,7 +51,7 @@ namespace Freshkit
         void OpenDriverPreview(Action onContinue = null)
         {
             if (running) return;
-            BuildDriverPreviewWindow(onContinue).ShowDialog();
+            Host.ShowModal(BuildDriverPreviewWindow(onContinue));
         }
 
         // Construction alone is read-only and does not scan the test machine.
@@ -110,7 +110,7 @@ namespace Freshkit
                     {
                         Uri target = row.SupportUri;
                         var link = new Hyperlink(new Run("Manufacturer / driver support")) { NavigateUri = target, Foreground = Frozen("#ADC3FF") };
-                        link.RequestNavigate += delegate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; try { Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true }); } catch (Exception ex) { Info("Support link unavailable", ex.Message); } };
+                        link.RequestNavigate += delegate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e) { e.Handled = true; try { Host.Open(target.AbsoluteUri); } catch (Exception ex) { Info("Support link unavailable", ex.Message); } };
                         var text = new TextBlock { Margin = new Thickness(0, 10, 0, 0) }; text.Inlines.Add(link); panel.Children.Add(text);
                     }
                     cards.Children.Add(new Border { Child = panel, Background = Frozen("#151A23"), CornerRadius = new CornerRadius(8), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12) });

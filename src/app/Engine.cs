@@ -150,7 +150,9 @@ namespace Freshkit
         }
 
         // ---------------------------------------------------------------- per-PC data (%LOCALAPPDATA%\Freshkit)
-        public static string DataDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Freshkit"); } }
+        // End-to-end tests point these at a temporary folder (and registry key) so they never touch the real PC's state.
+        internal static string DataDirOverride, ResumeRootOverride;
+        public static string DataDir { get { return DataDirOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Freshkit"); } }
         public static string LogsDir { get { return Path.Combine(DataDir, "logs"); } }
         public static string RunsDir { get { return Path.Combine(DataDir, "runs"); } }
         public static string JobStatePath { get { return Path.Combine(DataDir, "job.json"); } }
@@ -213,7 +215,7 @@ namespace Freshkit
             TidyDataDir();
         }
 
-        public static string ResumeRoot { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "FreshWindowsSetupResume"); } }
+        public static string ResumeRoot { get { return ResumeRootOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "FreshWindowsSetupResume"); } }
 
         /// Saved (unfinished) engine runs, newest first; null if the folder can't be read.
         public static List<string> PendingRuns()
@@ -335,7 +337,7 @@ namespace Freshkit
         }
 
         // ---------------------------------------------------------------- reopen after sign-in
-        const string RunOnceKey = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
+        internal static string RunOnceKey =@"Software\Microsoft\Windows\CurrentVersion\RunOnce";
         static string ReopenCommand { get { return "\"" + ExePath + "\" --progress"; } }
         public static void SetReopenAfterRestart()
         {
@@ -475,9 +477,16 @@ namespace Freshkit
     {
         public const int UacDeclined = -2;
 
+        // Test stand-ins (always null in the app): end-to-end tests answer here instead of starting real processes.
+        public delegate int CaptureHandler(string exe, string args, out string output);
+        internal static CaptureHandler CaptureHook;
+        internal static Func<ProcessStartInfo, Action<string>, int> StreamHook;
+        internal static Func<string, string, Action<string>, int> ElevatedHook;
+
         /// Runs a console program and returns its output (UTF-8).
         public static int Capture(string exe, string args, out string output, int timeoutMs, CancellationToken cancellation = default(CancellationToken))
         {
+            if (CaptureHook != null) { cancellation.ThrowIfCancellationRequested(); return CaptureHook(exe, args, out output); }
             var psi = new ProcessStartInfo(exe, args);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
@@ -508,6 +517,7 @@ namespace Freshkit
         /// Runs a process with output streamed line by line.
         public static int Stream(ProcessStartInfo psi, Action<string> line, Action<Process> started)
         {
+            if (StreamHook != null) return StreamHook(psi, line);
             psi.UseShellExecute = false;
             psi.CreateNoWindow = true;
             psi.RedirectStandardOutput = true;
@@ -530,6 +540,7 @@ namespace Freshkit
         /// Runs a PowerShell script elevated (one UAC prompt, hidden window) and follows its transcript.
         public static int Elevated(string script, string args, string logFile, Action<string> line, Action<Process> started)
         {
+            if (ElevatedHook != null) return ElevatedHook(script, args, line);
             var psi = new ProcessStartInfo(Engine.PowerShellPath, "-NoProfile -ExecutionPolicy Bypass -File " + Engine.Q(script) + " " + args);
             psi.UseShellExecute = true;
             psi.Verb = "runas";

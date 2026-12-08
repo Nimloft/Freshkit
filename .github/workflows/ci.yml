@@ -1,0 +1,68 @@
+# Builds Freshkit and runs the whole test suite on every push and pull request:
+#   - tests/run-all.ps1: build, model tests, payload script tests, UI tests and the end-to-end UI suite
+#     (tests/E2eTests.cs drives the real window and every control in a sandbox; nothing is installed);
+#   - a portability smoke test: the lone EXE, copied to an empty folder, previews a recipe from the command line;
+#   - rendered UI screenshots, uploaded for review.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run all tests (including end-to-end UI)
+        shell: powershell
+        run: |
+          ./tests/run-all.ps1 *>&1 | Tee-Object -FilePath test-results.txt
+          $code = $LASTEXITCODE
+          "## Test results`n``````n$(Get-Content test-results.txt -Raw)`n``````" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          exit $code
+
+      - name: Portable EXE smoke test
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'portable'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item dist/Freshkit.exe $dir
+          $recipe = '{"Sources":[{"Packages":[{"PackageIdentifier":"Libretro.RetroArch"},{"PackageIdentifier":"NexusMods.Vortex"}],"SourceDetails":{"Name":"winget","Identifier":"Microsoft.Winget.Source_8wekyb3d8bbwe","Argument":"https://cdn.winget.microsoft.com/cache","Type":"Microsoft.PreIndexed.Package"}}]}'
+          Set-Content -Path (Join-Path $dir 'recipe.winget.json') -Value $recipe -Encoding UTF8
+          Push-Location $dir
+          $output = & .\Freshkit.exe List recipe.winget.json | Out-String
+          $code = $LASTEXITCODE
+          Pop-Location
+          Write-Output $output
+          if ($code -ne 0) { throw "Freshkit.exe List exited with $code" }
+          if ($output -notmatch 'winget-libretro-retroarch' -or $output -notmatch 'Preview only') { throw 'The recipe preview is missing expected lines' }
+          $extra = Get-ChildItem $dir | Where-Object { $_.Name -notin 'Freshkit.exe', 'recipe.winget.json' }
+          if ($extra) { throw ('Freshkit left files beside the EXE: ' + ($extra.Name -join ', ')) }
+
+      - name: Render UI screenshots
+        if: always()
+        shell: powershell
+        run: ./tests/run-ui.ps1 -Render
+
+      - name: Upload screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: freshkit-ui-${{ github.sha }}
+          path: |
+            obj/ui-previews/*.png
+            test-results.txt
+          if-no-files-found: warn
