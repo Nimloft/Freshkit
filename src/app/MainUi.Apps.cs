@@ -181,7 +181,10 @@ namespace Freshkit
             BuildRail();
 
             settingsProfiles.Clear();
-            foreach (BackupProfile p in BackupCatalog.Load(Engine.CurrentListText(out external)))
+            var backupProfiles = BackupCatalog.Load(Engine.CurrentListText(out external));
+            // Alphabetical by the app's name, so a long list is easy to scan.
+            backupProfiles.Sort(delegate (BackupProfile a, BackupProfile b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
+            foreach (BackupProfile p in backupProfiles)
             {
                 var paths = new List<string>(); foreach (BackupRule rule in p.Rules) paths.Add(rule.Root + ":" + rule.Path);
                 settingsProfiles.Add(new ProfileItem { Id = p.Id, Name = p.Name, Tooltip = string.Join("\n", paths.ToArray()),

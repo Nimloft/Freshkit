@@ -47,6 +47,8 @@ namespace Freshkit
             {
                 string error = null;
                 var found = new Dictionary<string, BackupAvailability>(StringComparer.OrdinalIgnoreCase);
+                var closable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var profile in profiles) if (profile.BuiltIn) closable.Add(profile.Id);
                 try
                 {
                     var installed = BackupCatalog.InstalledProfiles(list, profiles);
@@ -64,7 +66,16 @@ namespace Freshkit
                     {
                         BackupAvailability value;
                         row.IsInstalled = found.TryGetValue(row.Id, out value);
-                        if (row.IsInstalled) { row.StatusText = value.Status; row.Detail = value.Detail; }
+                        if (!row.IsInstalled) continue;
+                        row.Size = value.Status == "Unable to check" ? "" : value.Size;
+                        if (value.Running && closable.Contains(row.Id))
+                        {
+                            // Built-in profiles are closed (and reopened) by backup and restore, so an open app is fine.
+                            row.StatusText = value.Files + value.RegistryValues > 0 ? "Open · closed for backup" : "Nothing to back up";
+                            value.Error = "";
+                            row.Detail = "Back up and Restore close it first (it gets " + BackupAppClose.GraceSeconds + " seconds to close normally) and reopen it afterwards. " + value.Detail;
+                        }
+                        else { row.StatusText = value.Status; row.Detail = value.Detail; }
                     }
                     RefreshSettingsFilter();
                 });
@@ -643,8 +654,20 @@ namespace Freshkit
             // Retry uses the original session's settings rules, even after a restart.
             string profiles = spec.RestoreProfiles != null && spec.RestoreProfiles.Count > 0 ? string.Join(",", spec.RestoreProfiles.ToArray()) : "ALL";
             Engine.DeleteFile(Path.Combine(Engine.LogsDir, "settings-result.json"));
-            RunRunner("Restoring app settings", "Restore", Vals("ArchivePath", spec.RestoreZip, "Profiles", profiles), sw, delegate (int rc)
+            var values = Vals("ArchivePath", spec.RestoreZip, "Profiles", profiles);
+            // Apps that started themselves after installing (G HUB, launchers) are closed for the restore and reopened after.
+            // The person asked for this restore when they started setup, and the apps were only just installed.
+            var openApps = BackupAppClose.Plan(profiles == "ALL" ? string.Join(",", BackupCatalog.LoadBuiltIn().ConvertAll(p => p.Id).ToArray()) : profiles, BackupCatalog.RunningProcesses());
+            List<Reopen> reopen = null;
+            Action beforeRun = null;
+            if (openApps.Count > 0)
             {
+                values["ForceClose"] = BackupAppClose.Ids(openApps);
+                beforeRun = delegate { reopen = BackupAppClose.Snapshot(openApps); };
+            }
+            RunRunner("Restoring app settings", "Restore", values, sw, delegate (int rc)
+            {
+                BackupAppClose.ReopenApps(reopen, Log);
                 restoreRunning = false;
                 sessionSetup = SetupProgress.Load() ?? sessionSetup;
                 SetupProgress.Set(sessionSetup, "Settings", rc == 0 ? "Done" : "Failed", rc == 0 ? "Saved settings restored" : rc == 2 ? "Some apps were skipped. Close running apps or review version compatibility, then retry." : "Restore failed. Check the backup path and activity log.");
@@ -668,7 +691,7 @@ namespace Freshkit
                     if (rc == 0 && !spec.TrackAsInstall) { Engine.DeleteFile(SetupProgress.PathName); Engine.DeleteFile(Path.Combine(Engine.LogsDir, "settings-result.json")); Engine.TidyDataDir(); }
                 }
                 RefreshSettingsAvailability(); done(rc == 0);
-            }, spec.ListText);
+            }, spec.ListText, null, beforeRun);
         }
 
         // ================================================================ Updates
@@ -898,10 +921,12 @@ namespace Freshkit
             bool custom;
             string list = Engine.CurrentListText(out custom);
             Action beforeRun = null;
+            Action<int> done = null;
+            var values = Vals("ArchivePath", path, "Profiles", prof);
             Action start = delegate
             {
                 if (!preview) Get<TextBox>("ArchiveBox").Text = path;
-                RunRunner(preview ? "Previewing settings backup" : "Backing up settings", preview ? "BackupPlan" : "Backup", Vals("ArchivePath", path, "Profiles", prof), null, null,
+                RunRunner(preview ? "Previewing settings backup" : "Backing up settings", preview ? "BackupPlan" : "Backup", values, null, done,
                     list, preview ? null : (Action<object>)ApplyBackupResult, beforeRun);
             };
             if (!closeApps) { start(); return; }
@@ -914,15 +939,24 @@ namespace Freshkit
             }
             catch (Exception ex) { Info("Couldn't prepare the backup", ex.Message); return; }
             if (openApps.Count == 0) { start(); return; }
+            List<Reopen> reopen = null;
+            values["ForceClose"] = BackupAppClose.Ids(openApps);
             beforeRun = delegate
             {
                 BackupCatalog.CheckNewArchivePath(path);
-                BackupAppClose.Request(openApps, Log);
+                reopen = BackupAppClose.Request(openApps, Log);
             };
-            Confirm("Close apps and back up?", "Freshkit will ask these selected apps to close:\n\n" +
-                string.Join(", ", openApps.ConvertAll(p => p.Name).ToArray()) +
-                "\n\nYou have up to 30 seconds to answer save prompts or quit apps from the system tray. Any apps still open will be skipped.",
-                "Close and back up", start);
+            done = delegate { BackupAppClose.ReopenApps(reopen, Log); };
+            Confirm("Close apps and back up?", CloseAppsText(openApps), "Close and back up", start);
+        }
+
+        // Shared wording for every flow that closes apps for their settings (backup, restore, Copy this PC).
+        internal static string CloseAppsText(List<BackupProfile> apps)
+        {
+            return "These apps are open. Freshkit closes them so their settings can be copied completely:\n\n" +
+                string.Join(", ", apps.ConvertAll(p => p.Name).ToArray()) +
+                "\n\nThey get " + BackupAppClose.GraceSeconds + " seconds to close normally (answer any save prompt). Apps still open after that are force-closed, " +
+                "so save your work in them first. They're reopened when Freshkit has finished.";
         }
 
         bool BrowseArchive()
@@ -946,8 +980,18 @@ namespace Freshkit
             if (prof == null) return;
             v["Profiles"] = prof;
             if (action == "RestorePlan") { RunRunner("Previewing settings restore", action, v, sw, null); return; }
-            Confirm("Restore settings?", "Close the selected apps first. Your current settings are saved to a safety ZIP before anything is overwritten.", "Restore",
-                delegate { RunRunner("Restoring settings", action, v, sw, null); });
+            var openApps = BackupAppClose.Plan(prof, BackupCatalog.RunningProcesses());
+            List<Reopen> reopen = null;
+            Action beforeRun = null;
+            if (openApps.Count > 0)
+            {
+                v["ForceClose"] = BackupAppClose.Ids(openApps);
+                beforeRun = delegate { reopen = BackupAppClose.Request(openApps, Log); };
+            }
+            string text = "Your current settings are saved to a safety ZIP before anything is overwritten.";
+            if (openApps.Count > 0) text = CloseAppsText(openApps) + "\n\n" + text;
+            Confirm("Restore settings?", text, "Restore",
+                delegate { RunRunner("Restoring settings", action, v, sw, delegate { BackupAppClose.ReopenApps(reopen, Log); }, null, null, beforeRun); });
         }
     }
 }

@@ -31,6 +31,16 @@ namespace Freshkit
                 Check(catalog.Exists(p => p.Id == "afterclip") && catalog.Exists(p => p.Id == "lghub"), "Incomplete session config retains built-in backup profiles");
                 Check(catalog.Find(p => p.Id == "mpv").Rules[0].Path == "custom-mpv", "Explicit session rules override a named profile");
                 Check(!BackupCatalog.Load(defaults.Replace("::END_CONFIG", "::NOCONFIG mpv|mpv|APPDATA|mpv\n::END_CONFIG")).Exists(p => p.Id == "mpv"), "Explicit backup opt-out is respected");
+                // Lists saved before G HUB's profile was improved name its old files; they keep the improved built-in profile.
+                var oldGhub = BackupCatalog.Load(defaults.Replace("::END_CONFIG", "::CONFIG lghub|Logitech G HUB|LOCALAPPDATA|LGHUB\\settings.db\n::CONFIG lghub|Logitech G HUB|APPDATA|lghub\n::END_CONFIG")).Find(p => p.Id == "lghub");
+                Check(oldGhub.BuiltIn && oldGhub.Rules.Exists(r => r.Root == "PROGRAMDATA") && oldGhub.Rules.Exists(r => r.Root == "APPDATA" && r.Path == "G HUB"), "Old G HUB session lines keep the full built-in G HUB profile");
+                var customGhub = BackupCatalog.Load(defaults.Replace("::END_CONFIG", "::CONFIG lghub|Logitech G HUB|APPDATA|elsewhere\n::END_CONFIG")).Find(p => p.Id == "lghub");
+                Check(!customGhub.BuiltIn && customGhub.Rules.Count == 1, "A genuinely different session rule still replaces the built-in profile");
+                bool programData = false;
+                try { BackupCatalog.Load(defaults.Replace("::END_CONFIG", "::CONFIG custom|Custom|PROGRAMDATA|LGHUB\n::END_CONFIG")); } catch (InvalidDataException) { programData = true; }
+                Check(programData, "Session rules can't use ProgramData");
+                Check(new ProfileItem { Name = "VLC (preferences)" }.ShortName == "VLC" && new ProfileItem { Name = "VLC (preferences)" }.Covers == "Covers preferences" && new ProfileItem { Name = "mpv" }.ShortName == "mpv",
+                    "Settings rows show the short app name; what's covered moves to the tooltip");
                 var closePlan = BackupAppClose.Plan("mpv,custom,notepadplusplus", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "mpv", "obs64", "explorer" });
                 Check(closePlan.Count == 1 && closePlan[0].Id == "mpv" && closePlan[0].Processes.Count == 1 && closePlan[0].Processes[0] == "mpv",
                     "Close and back up only plans running processes from selected built-in profiles");
@@ -49,7 +59,7 @@ namespace Freshkit
                     var found = BackupCatalog.Discover(profile, roots, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
                     Check(found.Status == "Settings found" && found.Files == 1 && found.Bytes == 4, "Discovery counts included settings and excludes caches/logs");
                     found = BackupCatalog.Discover(profile, roots, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "mpv" });
-                    Check(found.Status == "App running", "Discovery identifies running apps");
+                    Check(found.Status == "App running" && found.Running && found.Size == "4 B", "Discovery identifies running apps and still sizes their settings");
                     File.Delete(Path.Combine(root, "mpv", "mpv.conf"));
                     found = BackupCatalog.Discover(profile, roots, new HashSet<string>());
                     Check(found.Status == "Nothing to back up", "Excluded files alone do not count as settings");

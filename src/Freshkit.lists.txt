@@ -107,23 +107,18 @@
 ::CONFIG afterclip|Afterclip|LOCALAPPDATA|Afterclip\settings.json
 ::CONFIG afterclip|Afterclip|LOCALAPPDATA|Afterclip\library.json
 ::CONFIG chatterino|Chatterino|APPDATA|Chatterino2
-::CONFIG lghub|Logitech G HUB|LOCALAPPDATA|LGHUB\settings.db
-::CONFIG lghub|Logitech G HUB|LOCALAPPDATA|LGHUB\settings.db-wal
-::CONFIG lghub|Logitech G HUB|LOCALAPPDATA|LGHUB\settings.db-shm
-::CONFIG lghub|Logitech G HUB|LOCALAPPDATA|LGHUB\scripts
-::CONFIG lghub|Logitech G HUB|APPDATA|lghub
 ::CONFIG mpv|mpv|APPDATA|mpv
 ::CONFIG obs-studio|OBS Studio (profiles/scenes; no service keys/browser sessions)|APPDATA|obs-studio
-::CONFIG openrgb|OpenRGB profiles|APPDATA|OpenRGB
-::CONFIG putty|PuTTY sessions and SSH host keys|HKCU|Software\SimonTatham\PuTTY
+::CONFIG openrgb|OpenRGB (profiles)|APPDATA|OpenRGB
+::CONFIG putty|PuTTY (sessions and SSH host keys)|HKCU|Software\SimonTatham\PuTTY
 ::CONFIG sleekmeeter|Sleekmeeter|APPDATA|Sleekmeeter\settings.json
 ::CONFIG sleekmeeter|Sleekmeeter|APPDATA|Sleekmeeter\audio-events.json
 ::CONFIG sleekmeeter|Sleekmeeter|APPDATA|Sleekmeeter\scenes
 ::CONFIG sleekmeeter|Sleekmeeter|APPDATA|Sleekmeeter\sounds
 ::CONFIG streamlink|Streamlink|APPDATA|streamlink
-::CONFIG vlc|VLC preferences|APPDATA|vlc\vlcrc
-::CONFIG vlc|VLC preferences|APPDATA|vlc\vlc-qt-interface.ini
-::CONFIG winscp|WinSCP sites/preferences (password values excluded)|HKCU|Software\Martin Prikryl\WinSCP 2
+::CONFIG vlc|VLC (preferences)|APPDATA|vlc\vlcrc
+::CONFIG vlc|VLC (preferences)|APPDATA|vlc\vlc-qt-interface.ini
+::CONFIG winscp|WinSCP (sites and preferences; no passwords)|HKCU|Software\Martin Prikryl\WinSCP 2
 ::END_CONFIG
 ::BEGIN_WINGET
 :: winget apps: ::WINGET Winget.Id|Display name|Optional --override arguments (::DISABLED = unticked).

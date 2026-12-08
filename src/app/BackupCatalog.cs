@@ -12,6 +12,9 @@ namespace Freshkit
     {
         public string Id, Name, GitHubRepo;
         public List<BackupRule> Rules = new List<BackupRule>();
+        // Locations earlier versions of a built-in profile used (older backups and session lists may still name them).
+        public List<string> Known = new List<string>();
+        public bool BuiltIn;
         public List<string> Processes = new List<string>(), Exclude = new List<string>();
     }
     internal sealed class BackupAvailability
@@ -19,6 +22,12 @@ namespace Freshkit
         public string Status, Error = "";
         public long Bytes;
         public int Files, RegistryValues;
+        public bool Running;
+        public string Size
+        {
+            get { if (Files == 0) return RegistryValues > 0 ? "registry" : "";
+                return Bytes < 1024 ? Bytes + " B" : Bytes < 1048576 ? (Bytes / 1024.0).ToString("0.#") + " KB" : (Bytes / 1048576.0).ToString("0.#") + " MB"; }
+        }
         public string Detail
         {
             get { if (Error.Length == 0 && Files == 0 && RegistryValues > 0) return RegistryValues + " registry value" + (RegistryValues == 1 ? "" : "s");
@@ -34,11 +43,12 @@ namespace Freshkit
             var profiles = new List<BackupProfile>();
             foreach (object p in J.A(Engine.Json.DeserializeObject(Engine.ReadResourceText("payload/Settings.Profiles.json")), "profiles"))
             {
-                var item = new BackupProfile { Id = J.S(p, "id"), Name = J.S(p, "name") };
+                var item = new BackupProfile { Id = J.S(p, "id"), Name = J.S(p, "name"), BuiltIn = true };
                 // These built-in profiles are tied to repositories whose names are shared by unrelated apps.
                 if (item.Id == "afterclip") item.GitHubRepo = "minimalhandle/Afterclip";
                 if (item.Id == "sleekmeeter") item.GitHubRepo = "minimalhandle/Sleekmeeter";
-                foreach (object r in J.A(p, "rules")) item.Rules.Add(new BackupRule { Root = J.S(r, "root"), Path = J.S(r, "path") });
+                foreach (object r in J.A(p, "rules")) { item.Rules.Add(new BackupRule { Root = J.S(r, "root"), Path = J.S(r, "path") }); item.Known.Add(J.S(r, "root") + ":" + J.S(r, "path")); }
+                foreach (object r in J.A(p, "legacyRules")) item.Known.Add(J.S(r, "root") + ":" + J.S(r, "path"));
                 foreach (object s in J.A(p, "processes")) item.Processes.Add(Convert.ToString(s));
                 foreach (object s in J.A(p, "exclude")) item.Exclude.Add(Convert.ToString(s));
                 profiles.Add(item);
@@ -52,8 +62,11 @@ namespace Freshkit
             foreach (ProfileEntry p in ListFile.Parse(session).Profiles)
             {
                 BackupProfile item = profiles.Find(x => x.Id.Equals(p.Id, StringComparison.OrdinalIgnoreCase));
+                // Session lines that only repeat a built-in profile's own (current or earlier) locations keep the built-in profile,
+                // so lists saved before a profile was improved still get the improved one.
+                if (item != null && item.BuiltIn && p.Locations.TrueForAll(l => item.Known.Exists(k => k.Equals(l, StringComparison.OrdinalIgnoreCase)))) continue;
                 if (item == null) { item = new BackupProfile { Id = p.Id, Exclude = new List<string> { "*.log", "*.tmp", "cache", "GPUCache", "Cookies*", "Login Data*", "hosts.yml" } }; profiles.Add(item); }
-                item.Name = p.Name; item.Rules.Clear();
+                item.Name = p.Name; item.Rules.Clear(); item.BuiltIn = false;
                 var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string location in p.Locations)
                 {
@@ -124,10 +137,14 @@ namespace Freshkit
                 { "APPDATA", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) },
                 { "LOCALAPPDATA", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) },
                 { "USERPROFILE", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) },
-                { "DOCUMENTS", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) } };
+                { "DOCUMENTS", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) },
+                // Built-in profiles only (G HUB); session CONFIG rules can't use it.
+                { "PROGRAMDATA", Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData) } };
         }
+        internal static Func<HashSet<string>> RunningHook;   // end-to-end tests: the app names they pretend are open
         public static HashSet<string> RunningProcesses()
         {
+            if (RunningHook != null) return RunningHook();
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (Process p in Process.GetProcesses()) using (p) { try { names.Add(p.ProcessName); } catch { } }
             return names;
@@ -187,8 +204,9 @@ namespace Freshkit
                         else { result.Files++; result.Bytes += new FileInfo(child).Length; }
                     }
                 }
+                result.Running = appRunning;
                 result.Status = appRunning ? "App running" : result.Files + result.RegistryValues > 0 ? "Settings found" : "Nothing to back up";
-                if (appRunning) result.Error = "Back up offers to close it first, or exit the app completely using its window or tray menu.";
+                if (appRunning) result.Error = "Close it completely (including its tray icon) before backing up.";
             }
             catch (Exception ex) { result.Status = "Unable to check"; result.Error = ex.Message; }
             return result;

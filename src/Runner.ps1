@@ -8,6 +8,7 @@ param(
     [string]$ArchivePath='',       # settings archive for Backup/Restore/Inspect
     [string]$BackupResult='',      # optional session result for GUI backups
     [string]$Profiles='',          # ALL or comma-separated settings profile IDs
+    [string]$ForceClose='',        # Backup/Restore: built-in profile IDs whose open apps may be force-closed
     [string]$RunId='',             # Resume/CancelResume target
     [string]$DriverIds='',         # specific failed driver packages to retry
     [string]$SelfPath='',          # path of InstallApps.exe (default backup folder)
@@ -142,12 +143,32 @@ try {
     # The shipped catalog is independent of the app list. Only explicit rules override it.
     foreach($profile in $profileData.profiles){$configuredProfiles[$profile.id]=$profile;$profileOrder.Add($profile.id)}
     $overridden=@{}
+    # Lines that only repeat a shipped profile's own (current or earlier) locations keep the shipped profile, so lists saved
+    # before a profile was improved still get the improved one. Same rule as BackupCatalog.Load.
+    $sessionLocations=@{}
     foreach($line in ($configSections[0].Groups['body'].Value -split '\r?\n')){
+        if($line -match '^::CONFIG\s+(?<id>[^|]+)\|[^|]*\|(?<root>[^|]*)\|(?<path>[^|]*)'){$id=$Matches.id.Trim();if(-not $sessionLocations.ContainsKey($id)){$sessionLocations[$id]=@()};$sessionLocations[$id]+=($Matches.root.Trim().ToUpperInvariant()+':'+$Matches.path.Trim())}
+    }
+    $repeats=@{}
+    foreach($id in $sessionLocations.Keys){
+        if(-not $profileDefaults.ContainsKey($id)){continue}
+        $default=$profileDefaults[$id]
+        $known=@(@($default.rules)+@(if($default.PSObject.Properties['legacyRules']){$default.legacyRules})|ForEach-Object {([string]$_.root).ToUpperInvariant()+':'+$_.path})
+        if(-not @($sessionLocations[$id]|Where-Object {$_ -notin $known}).Count){$repeats[$id]=$true}
+    }
+    foreach($line in ($configSections[0].Groups['body'].Value -split '\r?\n')){
+        if($line -match '^::CONFIG\s+([^|]+)\|' -and $repeats.ContainsKey($Matches[1].Trim())){
+            # Extra processes still apply (they can only make a backup skip the app), but such a profile is never force-closed.
+            $parts=$line -split '\|';$id=$Matches[1].Trim()
+            if($parts.Count -eq 5 -and $parts[4].Trim()){$overridden[$id]=$true;foreach($proc in @($parts[4] -split ','|ForEach-Object {$_.Trim() -replace '\.exe$',''}|Where-Object {$_})){if($proc -notmatch '\A[A-Za-z0-9._-]+\z'){throw "Invalid process name in CONFIG rule: $proc"};if($proc -notin @($configuredProfiles[$id].processes)){$configuredProfiles[$id].processes=@($configuredProfiles[$id].processes)+$proc}}}
+            continue
+        }
         if($line -match '^::NOCONFIG\s+([^|]+)\|'){$configuredProfiles.Remove($Matches[1].Trim());continue}
         if($line -notmatch '^::CONFIG\s+(?<entry>.+)$'){continue}
         $parts=$Matches.entry -split '\|'
         if($parts.Count -notin @(4,5)){throw 'Use profile-id|Display name|Root|Relative path|optional processes for CONFIG rules.'}
         $id=$parts[0].Trim();$name=$parts[1].Trim();$rootName=$parts[2].Trim().ToUpperInvariant();$relative=$parts[3].Trim()
+        if($rootName -eq 'PROGRAMDATA'){throw 'Session settings rules can''t use PROGRAMDATA.'}
         if($id -notmatch '\A[a-z0-9]+(?:[.-][a-z0-9]+)*\z' -or -not $name){throw 'Invalid settings profile ID/name.'}
         if(-not $overridden.ContainsKey($id)){
             if($profileDefaults.ContainsKey($id)){$profile=$profileDefaults[$id];$profile.rules=@()}
@@ -179,6 +200,8 @@ try {
             if($Profiles -eq 'ALL'){$params.All=$true}elseif($Profiles){$params.Apps=@($Profiles -split ','|ForEach-Object {$_.Trim()}|Where-Object {$_})}
             if($Selected -in @('BackupPlan','RestorePlan')){$params.WhatIf=$true}
             if($AllowVersionMismatch -and $childAction -eq 'Restore'){$params.AllowVersionMismatch=$true}
+            # Only shipped profiles may force-close apps: a session rule (CONFIG) that redefines a profile can't widen it.
+            if($ForceClose -and $Selected -in @('Backup','Restore')){$params.ForceClose=@($ForceClose -split ','|ForEach-Object {$_.Trim()}|Where-Object {$_ -and $profileDefaults.ContainsKey($_) -and -not $overridden.ContainsKey($_)})}
             if($childAction -eq 'Schedule'){if($Time){$params.Time=$Time};if($Keep -gt 0){$params.Keep=$Keep}}
         }
         $global:LASTEXITCODE=0

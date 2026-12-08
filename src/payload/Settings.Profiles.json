@@ -47,7 +47,7 @@
                      },
                      {
                          "id":  "github-cli",
-                         "name":  "GitHub CLI preferences (no login tokens)",
+                         "name":  "GitHub CLI (preferences; no login tokens)",
                          "packageId":  "gh",
                          "versionPattern":  "^GitHub CLI",
                          "processes":  [
@@ -126,7 +126,7 @@
                      },
                      {
                          "id":  "openrgb",
-                         "name":  "OpenRGB profiles",
+                         "name":  "OpenRGB (profiles)",
                          "packageId":  "openrgb.install",
                          "versionPattern":  "^OpenRGB$",
                          "processes":  [
@@ -147,7 +147,7 @@
                      },
                      {
                          "id":  "putty",
-                         "name":  "PuTTY sessions and SSH host keys",
+                         "name":  "PuTTY (sessions and SSH host keys)",
                          "packageId":  "putty.install",
                          "versionPattern":  "^PuTTY",
                          "processes":  [
@@ -169,7 +169,7 @@
                      },
                      {
                          "id":  "vlc",
-                         "name":  "VLC preferences",
+                         "name":  "VLC (preferences)",
                          "packageId":  "vlc",
                          "versionPattern":  "^VLC media player",
                          "processes":  [
@@ -192,7 +192,7 @@
                      },
                      {
                          "id":  "winscp",
-                         "name":  "WinSCP sites/preferences (password values excluded)",
+                         "name":  "WinSCP (sites and preferences; no passwords)",
                          "packageId":  "winscp",
                          "versionPattern":  "^WinSCP",
                          "processes":  [
@@ -211,7 +211,7 @@
                      },
                      {
                          "id":  "lghub",
-                         "name":  "Logitech G HUB",
+                         "name":  "Logitech G HUB (devices, profiles, macros, scripts)",
                          "packageId":  "lghub",
                          "versionPattern":  "^Logitech G HUB",
                          "processes":  [
@@ -222,31 +222,59 @@
                          "rules":  [
                                        {
                                            "root":  "LOCALAPPDATA",
-                                           "path":  "LGHUB\\settings.db"
-                                       },
-                                       {
-                                           "root":  "LOCALAPPDATA",
-                                           "path":  "LGHUB\\settings.db-wal"
-                                       },
-                                       {
-                                           "root":  "LOCALAPPDATA",
-                                           "path":  "LGHUB\\settings.db-shm"
-                                       },
-                                       {
-                                           "root":  "LOCALAPPDATA",
-                                           "path":  "LGHUB\\scripts"
+                                           "path":  "LGHUB",
+                                           "replace":  true
                                        },
                                        {
                                            "root":  "APPDATA",
-                                           "path":  "lghub"
+                                           "path":  "G HUB",
+                                           "replace":  true
+                                       },
+                                       {
+                                           "root":  "APPDATA",
+                                           "path":  "lghub",
+                                           "replace":  true
+                                       },
+                                       {
+                                           "root":  "PROGRAMDATA",
+                                           "path":  "LGHUB"
                                        }
                                    ],
+                         "legacyRules":  [
+                                             {
+                                                 "root":  "LOCALAPPDATA",
+                                                 "path":  "LGHUB\\settings.db"
+                                             },
+                                             {
+                                                 "root":  "LOCALAPPDATA",
+                                                 "path":  "LGHUB\\settings.db-wal"
+                                             },
+                                             {
+                                                 "root":  "LOCALAPPDATA",
+                                                 "path":  "LGHUB\\settings.db-shm"
+                                             },
+                                             {
+                                                 "root":  "LOCALAPPDATA",
+                                                 "path":  "LGHUB\\scripts"
+                                             }
+                                         ],
                          "exclude":  [
                                          "*.log",
                                          "*.tmp",
-                                         "sentry*"
+                                         "sentry*",
+                                         "icon_cache",
+                                         "Cache",
+                                         "Code Cache",
+                                         "GPUCache",
+                                         "DawnGraphiteCache",
+                                         "DawnWebGPUCache",
+                                         "Crashpad",
+                                         "Network",
+                                         "Shared Dictionary",
+                                         "builds",
+                                         "depots"
                                      ],
-                         "evidence":  "Observed: G HUB keeps devices, profiles and assignments in %LOCALAPPDATA%\\LGHUB\\settings.db (SQLite; -wal/-shm kept with it) and Lua scripts in LGHUB\\scripts."
+                         "evidence":  "Follows GHubBackuperator: G HUB is fully closed (its agent restarts itself, so it is closed again before each folder), then %LOCALAPPDATA%\\LGHUB (settings.db with profiles, assignments and macros; Lua scripts; integrations), %APPDATA%\\G HUB (the interface's local storage), %APPDATA%\\lghub and the top-level JSON in %ProgramData%\\LGHUB are copied. Restore mirrors the user folders, so settings that were added since the backup are removed too; caches, crash reports, cookies and the 1.5 GB of downloaded G HUB builds are left out. Writing to ProgramData asks for administrator approval once."
                      },
                      {
                          "id":  "afterclip",
@@ -414,7 +442,7 @@
                      },
                      {
                          "id":  "windows-terminal",
-                         "name":  "Windows Terminal settings",
+                         "name":  "Windows Terminal (settings)",
                          "packageId":  "windows-terminal",
                          "versionPattern":  "^Windows Terminal",
                          "appxName":  "Microsoft.WindowsTerminal",
@@ -487,7 +515,7 @@
                      },
                      {
                          "id":  "powershell7",
-                         "name":  "PowerShell 7 profile scripts",
+                         "name":  "PowerShell 7 (profile scripts)",
                          "packageId":  "powershell-core",
                          "versionPattern":  "^PowerShell 7",
                          "processes":  [],
@@ -544,6 +572,25 @@
                      {"id":"r2modman","name":"r2modman (mod profiles)","packageId":"r2modman","versionPattern":"^r2modman(\\s|$)","processes":["r2modman"],"rules":[{"root":"APPDATA","path":"r2modmanPlus-local"}],"exclude":["cache","*.log"],"evidence":"r2modman keeps per-game profiles in %APPDATA%\\r2modmanPlus-local; its download cache is left out."},
                      {"id":"steam-rom-manager","name":"Steam ROM Manager (parsers and settings)","packageId":"steam-rom-manager","versionPattern":"^Steam ROM Manager(\\s|$)","processes":["Steam ROM Manager"],"rules":[{"root":"APPDATA","path":"steam-rom-manager\\userData"}],"exclude":["*.log"],"evidence":"Steam ROM Manager saves its parsers and settings in %APPDATA%\\steam-rom-manager\\userData."},
                      {"id":"specialk","name":"Special K (global and per-game profiles)","packageId":"specialk","versionPattern":"^Special K(\\s|$)","processes":["SKIF"],"rules":[{"root":"DOCUMENTS","path":"My Mods\\SpecialK\\Profiles"},{"root":"DOCUMENTS","path":"My Mods\\SpecialK\\Global"}],"exclude":["logs","*.log","dumps"],"evidence":"Special K keeps its per-game and global configuration under Documents\\My Mods\\SpecialK."},
-                     {"id":"xemu","name":"xemu (settings)","packageId":"xemu","versionPattern":"^xemu(\\s|$)","processes":["xemu"],"rules":[{"root":"APPDATA","path":"xemu\\xemu\\xemu.toml"}],"exclude":[],"evidence":"xemu saves xemu.toml in %APPDATA%\\xemu\\xemu. The hard-disk image is large and left out."}
+                     {"id":"xemu","name":"xemu (settings)","packageId":"xemu","versionPattern":"^xemu(\\s|$)","processes":["xemu"],"rules":[{"root":"APPDATA","path":"xemu\\xemu\\xemu.toml"}],"exclude":[],"evidence":"xemu saves xemu.toml in %APPDATA%\\xemu\\xemu. The hard-disk image is large and left out."},
+                     {"id":"vscode","name":"Visual Studio Code (settings, keybindings, snippets, profiles)","packageId":"vscode","versionPattern":"^Microsoft Visual Studio Code","processes":["Code"],"rules":[{"root":"APPDATA","path":"Code\\User"}],"exclude":["workspaceStorage","globalStorage","History","sync","logs","*.log","*.vsctmp"],"evidence":"VS Code keeps settings.json, keybindings.json, snippets and profiles in %APPDATA%\\Code\\User (https://code.visualstudio.com/docs/getstarted/settings). Workspace state, local history and globalStorage (which holds sign-in tokens) are left out; extensions are reinstalled by Settings Sync or by hand."},
+                     {"id":"powertoys","name":"Microsoft PowerToys (settings for every utility)","packageId":"powertoys","versionPattern":"^PowerToys","processes":["PowerToys","PowerToys.Settings"],"rules":[{"root":"LOCALAPPDATA","path":"Microsoft\\PowerToys"}],"exclude":["Logs","Updates","etw","Traces","*.log","*.etl"],"evidence":"PowerToys keeps settings.json for each utility (FancyZones layouts, Keyboard Manager remaps, PowerToys Run) under %LOCALAPPDATA%\\Microsoft\\PowerToys (https://learn.microsoft.com/windows/powertoys/). Logs and downloaded updates are left out."},
+                     {"id":"everything","name":"Everything search (settings, filters, bookmarks)","packageId":"everything","versionPattern":"^Everything(\\s|$)","processes":["Everything"],"rules":[{"root":"APPDATA","path":"Everything\\Everything.ini"},{"root":"APPDATA","path":"Everything\\Bookmarks.csv"},{"root":"APPDATA","path":"Everything\\Filters.csv"},{"root":"APPDATA","path":"Everything\\Search History.csv"}],"exclude":[],"evidence":"Installed Everything (store settings and data in %APPDATA%) keeps Everything.ini, bookmarks and filters in %APPDATA%\\Everything (https://www.voidtools.com/support/everything/ini/). The index (Everything.db) is rebuilt on the new PC."},
+                     {"id":"sumatrapdf","name":"SumatraPDF (settings and recent files)","packageId":"sumatrapdf","versionPattern":"^SumatraPDF","processes":["SumatraPDF"],"rules":[{"root":"LOCALAPPDATA","path":"SumatraPDF\\SumatraPDF-settings.txt"}],"exclude":[],"evidence":"The installed SumatraPDF keeps SumatraPDF-settings.txt in %LOCALAPPDATA%\\SumatraPDF (https://www.sumatrapdfreader.org/settings/settings)."},
+                     {"id":"greenshot","name":"Greenshot (settings and hotkeys)","packageId":"greenshot","versionPattern":"^Greenshot","processes":["Greenshot"],"rules":[{"root":"APPDATA","path":"Greenshot\\Greenshot.ini"}],"exclude":[],"evidence":"Greenshot keeps its settings in %APPDATA%\\Greenshot\\Greenshot.ini (https://getgreenshot.org/faq/where-does-greenshot-store-its-configuration-settings/)."},
+                     {"id":"audacity","name":"Audacity (preferences and macros)","packageId":"audacity","versionPattern":"^Audacity","processes":["Audacity"],"rules":[{"root":"APPDATA","path":"audacity\\audacity.cfg"},{"root":"APPDATA","path":"audacity\\Macros"}],"exclude":[],"evidence":"Audacity keeps audacity.cfg and Macros in %APPDATA%\\audacity (https://manual.audacityteam.org/man/preferences.html). The plug-in registry is rebuilt on first start."},
+                     {"id":"handbrake","name":"HandBrake (presets and preferences)","packageId":"handbrake","versionPattern":"^HandBrake","processes":["HandBrake"],"rules":[{"root":"APPDATA","path":"HandBrake"}],"exclude":["logs","*.log"],"evidence":"HandBrake keeps presets.json and settings.json in %APPDATA%\\HandBrake; activity logs are left out."},
+                     {"id":"spotify","name":"Spotify (app preferences)","packageId":"spotify","versionPattern":"^Spotify","processes":["Spotify"],"rules":[{"root":"APPDATA","path":"Spotify\\prefs"}],"exclude":[],"evidence":"The desktop (non-Store) Spotify app keeps its preferences in %APPDATA%\\Spotify\\prefs. Your playlists and library are in your Spotify account."},
+                     {"id":"keepassxc","name":"KeePassXC (app settings; no databases)","packageId":"keepassxc","versionPattern":"^KeePassXC","processes":["KeePassXC"],"rules":[{"root":"APPDATA","path":"KeePassXC\\keepassxc.ini"},{"root":"LOCALAPPDATA","path":"KeePassXC\\keepassxc.ini"}],"exclude":[],"evidence":"KeePassXC keeps keepassxc.ini in %APPDATA%\\KeePassXC and its local state in %LOCALAPPDATA%\\KeePassXC (https://keepassxc.org/docs/). Password databases are your own files and are not copied."},
+                     {"id":"keepass","name":"KeePass 2 (app settings; no databases)","packageId":"keepass","versionPattern":"^KeePass Password Safe 2","processes":["KeePass"],"rules":[{"root":"APPDATA","path":"KeePass\\KeePass.config.xml"}],"exclude":[],"evidence":"KeePass 2 keeps KeePass.config.xml in %APPDATA%\\KeePass for installed copies (https://keepass.info/help/base/configuration.html). Password databases are your own files and are not copied."},
+                     {"id":"paintdotnet","name":"Paint.NET (settings)","packageId":"paint.net","versionPattern":"^paint\\.net","processes":["paintdotnet"],"rules":[{"root":"HKCU","path":"Software\\paint.net"}],"exclude":[],"evidence":"The installed (non-Store) Paint.NET keeps its settings under HKCU\\Software\\paint.net."},
+                     {"id":"foobar2000","name":"foobar2000 (configuration, library, playlists)","packageId":"foobar2000","versionPattern":"^foobar2000","processes":["foobar2000"],"rules":[{"root":"APPDATA","path":"foobar2000-v2"}],"exclude":["crash reports","*.log"],"evidence":"Installed foobar2000 2.x keeps its profile (configuration, playlists and media library) in %APPDATA%\\foobar2000-v2 (https://wiki.hydrogenaud.io/index.php?title=Foobar2000:Profile_folder). Components installed into the profile are included."},
+                     {"id":"mpc-hc","name":"MPC-HC (player settings)","packageId":"mpc-hc","versionPattern":"^MPC-HC","processes":["mpc-hc64","mpc-hc"],"rules":[{"root":"HKCU","path":"Software\\MPC-HC\\MPC-HC"}],"exclude":[],"evidence":"MPC-HC keeps its settings under HKCU\\Software\\MPC-HC\\MPC-HC unless it was set to use an .ini file."},
+                     {"id":"potplayer","name":"PotPlayer (player settings)","packageId":"potplayer","versionPattern":"^PotPlayer","processes":["PotPlayerMini64","PotPlayer64","PotPlayerMini","PotPlayer"],"rules":[{"root":"HKCU","path":"Software\\DAUM\\PotPlayer64"},{"root":"HKCU","path":"Software\\DAUM\\PotPlayerMini64"}],"exclude":[],"evidence":"PotPlayer keeps its settings under HKCU\\Software\\DAUM (PotPlayer64 and PotPlayerMini64) unless it was set to use an .ini file."},
+                     {"id":"hwinfo","name":"HWiNFO (sensor layout and settings)","packageId":"hwinfo","versionPattern":"^HWiNFO","processes":["HWiNFO64","HWiNFO32"],"rules":[{"root":"HKCU","path":"Software\\HWiNFO64"}],"exclude":[],"evidence":"HWiNFO keeps its sensor layout, alerts and preferences under HKCU\\Software\\HWiNFO64."},
+                     {"id":"obsidian","name":"Obsidian (list of vaults)","packageId":"obsidian","versionPattern":"^Obsidian","processes":["Obsidian"],"rules":[{"root":"APPDATA","path":"obsidian\\obsidian.json"}],"exclude":[],"evidence":"Obsidian keeps the list of known vaults in %APPDATA%\\obsidian\\obsidian.json. Each vault keeps its own settings in its .obsidian folder, which travels with the vault."},
+                     {"id":"sublime-text","name":"Sublime Text (user settings, keymaps, snippets)","packageId":"sublimetext4","versionPattern":"^Sublime Text","processes":["sublime_text"],"rules":[{"root":"APPDATA","path":"Sublime Text\\Packages\\User"}],"exclude":["*.log","Package Control.cache","Package Control.last-run","Package Control.merged-ca-bundle","Package Control.user-ca-bundle"],"evidence":"Sublime Text keeps user settings, key bindings and snippets in %APPDATA%\\Sublime Text\\Packages\\User (https://www.sublimetext.com/docs/side_by_side.html). Package Control reinstalls the listed packages on the new PC."},
+                     {"id":"ditto","name":"Ditto (settings; no clipboard history)","packageId":"ditto","versionPattern":"^Ditto","processes":["Ditto"],"rules":[{"root":"HKCU","path":"Software\\Ditto"}],"exclude":[],"evidence":"Ditto keeps its options and hotkeys under HKCU\\Software\\Ditto. The clipboard history database is private and left out."},
+                     {"id":"irfanview","name":"IrfanView (settings)","packageId":"irfanview","versionPattern":"^IrfanView","processes":["i_view64","i_view32"],"rules":[{"root":"APPDATA","path":"IrfanView\\i_view64.ini"},{"root":"APPDATA","path":"IrfanView\\i_view32.ini"}],"exclude":[],"evidence":"Installed IrfanView keeps i_view64.ini (or i_view32.ini) in %APPDATA%\\IrfanView (https://www.irfanview.com/faq.htm)."}
                  ]
 }

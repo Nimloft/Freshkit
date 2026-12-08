@@ -3,7 +3,7 @@
 param(
     [ValidateSet('Backup','Restore','Inspect','List','Inventory','Auto','Schedule','Unschedule')][string]$Action='List',
     [string]$ArchivePath='',[string[]]$Apps=@(),[switch]$All,[switch]$AllowVersionMismatch,
-    [string]$Time='03:00',[int]$Keep=7,[string]$TaskName='Freshkit daily settings backup',[string]$BackupResult=''
+    [string]$Time='03:00',[int]$Keep=7,[string]$TaskName='Freshkit daily settings backup',[string]$BackupResult='',[string[]]$ForceClose=@()
 )
 $ErrorActionPreference='Stop'
 Import-Module (Join-Path $PSScriptRoot 'Settings.Core.psm1') -Force -DisableNameChecking
@@ -103,7 +103,9 @@ if(-not $All -and -not $ids.Count){
 foreach($id in $ids){if($id -notin @($profiles.id)){throw "No available settings profile in this selection/archive: $id"}}
 if(-not $All){$profiles=@($profiles|Where-Object id -in $ids)}
 if(-not $profiles.Count){throw 'No settings profiles available.'}
-Write-Host 'Close the selected apps first. No processes will be force-closed.'
+$closeIds=@($ForceClose|ForEach-Object {$_ -split ','}|ForEach-Object {$_.Trim()}|Where-Object {$_ -and $_ -in @($profiles.id)})
+if($closeIds.Count){Write-Host ('These apps are force-closed if they are open (unsaved work in them is lost): '+(@($profiles|Where-Object {$_.id -in $closeIds}|ForEach-Object {$_.name}) -join ', '))}
+else{Write-Host 'Close the selected apps first. Apps that are still open are skipped; none are force-closed.'}
 if($Action -eq 'Backup'){
     Write-Host 'The backup ZIP is not encrypted and may contain private settings/URLs. Keep it on a drive you will not wipe.'
     $options=@{}
@@ -112,7 +114,7 @@ if($Action -eq 'Backup'){
             @{Skipped=@($running|ForEach-Object {$_.id})}|ConvertTo-Json -Compress|Set-Content -LiteralPath $BackupResult -Encoding UTF8
         }.GetNewClosure()
     }
-    $result=New-SettingsBackup $profiles $ArchivePath -WhatIf:$WhatIfPreference -Confirm:$false @options
+    $result=New-SettingsBackup $profiles $ArchivePath -ForceClose $closeIds -WhatIf:$WhatIfPreference -Confirm:$false @options
     if($null -ne $result){
         $result.Apps|Select-Object Id,Name,Version,Items|Format-Table -AutoSize
         Write-Host "Backup saved: $($result.Archive) ($($result.FileCount) files, $($result.RegistryValues) registry values)."
@@ -130,8 +132,8 @@ if($mismatches.Count -and -not $AllowVersionMismatch -and -not $WhatIfPreference
     Write-Host ('Different major app versions: '+($mismatches -join ', '))
     try{$AllowVersionMismatch=(Read-Host 'Allow these version changes after reviewing compatibility? Y/N [N]') -eq 'Y'}catch{Write-Host 'Non-interactive run: profiles with a different major version are skipped.';$AllowVersionMismatch=$false}
 }
-$result=Restore-SettingsBackup $profiles $ArchivePath -InstalledState $state -AllowVersionMismatch:$AllowVersionMismatch -WhatIf:$WhatIfPreference -Confirm:$false
-$result.Results|Format-Table Id,Status,Files,RegistryValues,Detail -Wrap -AutoSize
+$result=Restore-SettingsBackup $profiles $ArchivePath -InstalledState $state -AllowVersionMismatch:$AllowVersionMismatch -ForceClose $closeIds -WhatIf:$WhatIfPreference -Confirm:$false
+$result.Results|Format-Table Id,Status,Files,RegistryValues,Removed,Detail -Wrap -AutoSize
 if($result.SafetyArchive){Write-Host "Existing settings saved before overwrite: $($result.SafetyArchive)"}
 if(-not $WhatIfPreference){
     $report=Join-Path $env:LOCALAPPDATA 'Freshkit\logs\settings-result.json'

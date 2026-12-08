@@ -558,7 +558,7 @@ namespace Freshkit
                     var settingsPage = Get<ScrollViewer>(ui, "SettingsActionsScroll");
                     var profileList = Get<ItemsControl>(ui, "ProfileList");
                     profileList.ItemsSource = new[] {
-                        new ProfileItem { Name = "Short app", StatusText = "Settings found", Detail = "1 file" },
+                        new ProfileItem { Name = "Short app (settings and profiles)", StatusText = "Settings found", Size = "2.1 MB", Detail = "1 file" },
                         new ProfileItem { Name = "A much longer settings profile with more descriptive text than fits in two lines and more details to show on hover",
                             StatusText = "App running", Detail = string.Concat(Enumerable.Repeat("Close the app completely before continuing. ", 8)) }
                     };

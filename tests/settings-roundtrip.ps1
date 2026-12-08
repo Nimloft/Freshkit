@@ -11,6 +11,8 @@ try{
 ::END_PACKAGES
 ::BEGIN_CONFIG
 ::CONFIG mpv|mpv|APPDATA|mpv
+::CONFIG lghub|Logitech G HUB|LOCALAPPDATA|LGHUB\settings.db
+::CONFIG lghub|Logitech G HUB|APPDATA|lghub
 ::END_CONFIG
 '@|Set-Content -LiteralPath $list
     $hostPath=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -18,6 +20,8 @@ try{
     if($LASTEXITCODE){throw ($output -join "`n")}
     $profiles=(Get-Content (Join-Path $engine 'Settings.Profiles.json') -Raw|ConvertFrom-Json).profiles
     foreach($id in @('lghub','afterclip','sleekmeeter','mpv')){if($id -notin $profiles.id){throw "Legacy list hid built-in profile: $id"}}
+    $ghub=@($profiles|Where-Object id -eq 'lghub')[0]
+    if(@($ghub.rules|Where-Object root -eq 'PROGRAMDATA').Count -ne 1){throw 'Old G HUB list lines replaced the improved built-in G HUB profile'}
     Import-Module (Join-Path $engine 'Settings.Core.psm1') -Force -DisableNameChecking
     $profile=@($profiles|Where-Object id -eq 'mpv')
     # Isolate from apps open on this PC: the real mpv may be running, and backups skip running apps.

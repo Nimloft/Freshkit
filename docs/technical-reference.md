@@ -149,7 +149,7 @@ Existing games aren't moved.
 | Drivers | Hardware scan and driver installation. Optional driver/Wi-Fi exports go to a folder you explicitly choose; choose a saved kit to use it in the current session. |
 | Progress | Seven-stage checklist: offline drivers, Wi-Fi, tweaks, Chocolatey setup, hardware drivers, apps/runtimes and settings restore. Per-app results, restart recovery, failed-step details and targeted retries. Taskbar progress, a time-left estimate and a finish notification when Freshkit is in the background. |
 | Updates | Update checks for Chocolatey, winget, Microsoft Store apps (installed MSIX version vs the Store catalog) and GitHub-release apps (Installed apps version vs the latest release), selected updates and optional weekly automatic updates. Store and GitHub updates only touch apps that are already installed; the weekly task carries its own copy of the GitHub updater so it still works without the EXE. |
-| Backup | Settings found, app running, nothing to back up or scan error, with included file counts and estimated uncompressed size. Refresh after closing apps. Back up (offering to close running apps first), inspect, preview and restore ZIPs. Optional daily backup to a folder you choose. **Reinstalling Windows?** card for Copy this PC and Restore a copy. |
+| Backup | Installed apps with a backup profile, alphabetically, by short name (the tooltip says what each one covers and where). Each shows settings found with the estimated uncompressed size, open (closed for the backup and reopened), nothing to back up or a scan error. Back up and restore close open apps first and reopen them afterwards; inspect and preview ZIPs. Optional daily backup to a folder you choose. **Reinstalling Windows?** card for Copy this PC and Restore a copy. |
 
 Native driver, Wi-Fi, tweak and update failures are checked. A failed prerequisite blocks later stages until retried. Driver/app failures remain visible while independent package work can finish. Retry preserves completed stages and narrows package work using the report belonging to that setup. Interrupted settings restoration is marked failed when reopening and can be retried.
 
@@ -173,7 +173,7 @@ Existing companion lists and kits from earlier releases can be kept as archived 
 
 ## Settings backup rules
 
-Built-in definitions are independent of the selected packages. An incomplete session list cannot hide newly shipped backup profiles. An explicit `CONFIG` block overrides that named profile; `NOCONFIG` explicitly disables it for the session.
+Built-in definitions are independent of the selected packages. An incomplete session list cannot hide newly shipped backup profiles. An explicit `CONFIG` block overrides that named profile; `NOCONFIG` explicitly disables it for the session. `CONFIG` lines that only repeat a built-in profile's own current or earlier locations (for example the five G HUB lines older lists carried) keep the built-in profile, so lists saved before a profile was improved get the improved one.
 
 Use **Edit list** to add session rules between `::BEGIN_CONFIG` and `::END_CONFIG`:
 
@@ -183,9 +183,21 @@ Use **Edit list** to add session rules between `::BEGIN_CONFIG` and `::END_CONFI
 ::CONFIG myapp|My App|APPDATA|MyApp\profiles
 ```
 
-Roots: `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `DOCUMENTS` or app-specific `HKCU` keys. Paths must remain within their root and cannot follow links. Display names should match Windows Installed Apps; metadata uses Chocolatey registration where available. Running apps are skipped, not force-closed. Restore validates the archive and its checksums, saves existing settings to a safety ZIP and skips incompatible major versions unless explicitly allowed.
+Roots: `APPDATA`, `LOCALAPPDATA`, `USERPROFILE`, `DOCUMENTS` or app-specific `HKCU` keys. Paths must remain within their root and cannot follow links. Display names should match Windows Installed Apps; metadata uses Chocolatey registration where available. Restore validates the archive and its checksums, saves existing settings to a safety ZIP and skips incompatible major versions unless explicitly allowed.
+
+**Closing apps.** **Back up…**, **Restore** and **Copy this PC** check which selected apps with a built-in profile are open and say so before anything happens. Freshkit then asks them to close (a normal window close, so save prompts still appear), waits up to 10 seconds, and the engine force-closes whatever is left (`-ForceClose` ids, same Windows session only, never system processes or Freshkit). Apps that restart themselves, such as G HUB's agent, are closed again right before each folder is read or written. Afterwards Freshkit starts the programs that were open again: top-level programs only (a helper started by the same app is left to it), skipping any that are already running, and tray apps that had no window are started with the arguments of their own startup entry (G HUB starts with `--background`). Session (`CONFIG`) profiles are never force-closed, and neither is a built-in profile a session line gives extra processes; open apps of those are skipped as before. Setup's own restore force-closes apps that started themselves after installing and reopens them. Previews never close anything, and daily backups skip apps that are open.
+
+**Profile fields.** `replace: true` on a folder rule mirrors it on restore: after the safety ZIP, files in that folder that the backup doesn't have are deleted (excluded files such as caches stay), so the app comes back exactly as it was backed up. A folder is only mirrored when the backup actually holds files for it. `legacyRules` lists locations an earlier version of the profile used; they aren't backed up any more, but older backups that contain them still validate and restore. The `PROGRAMDATA` root is allowed only for built-in profiles and only for known app folders (`LGHUB`); session rules can't use it. Standard users can read those folders but not write them, so a restore stages those files and copies them in one elevated PowerShell (one UAC prompt), which accepts only targets inside the allowed folders and re-checks each file's SHA-256. If the prompt is declined, the rest of the app's settings are still restored and the row says which files weren't.
 
 Included profiles cover 7-Zip, Git, GitHub CLI preferences, Notepad++, OBS Studio, OpenRGB, PuTTY, VLC, WinSCP, Chatterino, Streamlink and:
+
+- Visual Studio Code: `%APPDATA%\Code\User` (settings, keybindings, snippets, profiles). Workspace state, local history and `globalStorage` (sign-in tokens) are left out; extensions are not copied.
+- PowerToys: `%LOCALAPPDATA%\Microsoft\PowerToys` without logs and downloaded updates.
+- Everything (installed, storing settings in `%APPDATA%`): `Everything.ini`, bookmarks, filters and search history; the index is rebuilt.
+- SumatraPDF, Greenshot, Audacity (preferences and macros), HandBrake (presets and preferences), Spotify (desktop app preferences), Obsidian (the list of vaults; vault settings travel with each vault), Sublime Text (`Packages\User`; Package Control reinstalls packages) and IrfanView: their settings files.
+- KeePassXC and KeePass 2: app settings only. Password databases are your own files and are never copied.
+- foobar2000 2.x: the `%APPDATA%\foobar2000-v2` profile (configuration, playlists, library and components installed there).
+- Paint.NET, MPC-HC, PotPlayer, HWiNFO and Ditto: their `HKCU\Software` keys. Ditto's clipboard history database is left out.
 
 - ShareX: `ApplicationConfig.json` and `HotkeysConfig.json` from `Documents\ShareX`. `UploadersConfig.json`, which holds upload service tokens, is left out.
 - qBittorrent: `qBittorrent.ini`, categories and RSS download rules. Torrents in progress are not included, and the ini can hold a Web UI password hash when the Web UI is on.
@@ -194,7 +206,7 @@ Included profiles cover 7-Zip, Git, GitHub CLI preferences, Notepad++, OBS Studi
 - f.lux: `HKCU\Software\Michael Herf\flux\Preferences`.
 - Twinkle Tray: `%APPDATA%\twinkle-tray\settings.json`.
 
-- Logitech G HUB: settings database plus WAL/SHM files, Lua scripts and window state. Quit G HUB from its tray icon first.
+- Logitech G HUB: follows the GHubBackuperator script. G HUB, its agent and tray process are closed (the agent restarts itself, so it is closed again before each folder), then `%LOCALAPPDATA%\LGHUB` (settings database with devices, profiles, assignments and macros, Lua scripts, integrations), `%APPDATA%\G HUB` (the interface's local storage), `%APPDATA%\lghub` and the top-level JSON in `%ProgramData%\LGHUB` are copied. Restore mirrors the three user folders. Icon and web caches, crash reports, cookies and the downloaded G HUB builds and depots (about 1.5 GB) are left out, so a backup is around 20 MB. Restoring the ProgramData files asks for administrator approval once. Backups made with the earlier G HUB profile (database files and scripts only) still restore.
 - Afterclip: settings and library metadata; excludes API token files.
 - Sleekmeeter: settings, audio events, scenes and sounds.
 - mpv: `%APPDATA%\mpv`, including configuration, scripts and shaders; excludes logs, caches and playback resume state.

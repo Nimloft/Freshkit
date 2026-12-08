@@ -1204,7 +1204,8 @@
                 <Border Style="{StaticResource CardBorder}" Width="222" Height="64" Margin="0,0,8,8" Padding="10,8">
                   <Border.ToolTip>
                     <StackPanel MaxWidth="420">
-                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding ShortName}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding Covers}" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding DisplayStatus}" Margin="0,6,0,0"/>
                       <TextBlock Text="{Binding DisplayDetail}" TextWrapping="Wrap"/>
                       <TextBlock Text="{Binding Tooltip}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -1214,7 +1215,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="23"/><RowDefinition Height="17"/></Grid.RowDefinitions>
                     <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="{StaticResource Text}" VerticalAlignment="Top"
                               AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding DisplayDetail}">
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                      <TextBlock Text="{Binding ShortName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
                     </CheckBox>
                     <TextBlock Grid.Row="1" Text="{Binding DisplayStatus}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="18,0,0,0">
                       <TextBlock.Style>
@@ -1240,7 +1241,7 @@
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
               <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Back up"/>
-                <TextBlock Style="{StaticResource CardText}" Text="Open apps are asked to close first so their settings are complete. The ZIP isn't encrypted; keep it on a drive you won't wipe."/>
+                <TextBlock Style="{StaticResource CardText}" Text="Open apps are closed first (force-closed after 10 seconds) and reopened afterwards. The ZIP isn't encrypted; keep it on a drive you won't wipe."/>
                 <WrapPanel>
                   <Button x:Name="BtnBackup" Style="{StaticResource Primary}" Content="Back up…" Margin="0,0,10,8"/>
                   <Button x:Name="BtnBackupPlan" Style="{StaticResource Ghost}" Content="Preview" Margin="0,0,0,8"/>
@@ -1250,7 +1251,7 @@
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
               <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Restore"/>
-                <TextBlock Style="{StaticResource CardText}" Text="Existing settings are saved to a safety ZIP before they're overwritten."/>
+                <TextBlock Style="{StaticResource CardText}" Text="Open apps are closed and reopened the same way. Existing settings are saved to a safety ZIP before they're overwritten."/>
                 <Grid Margin="0,0,0,12">
                   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <TextBox x:Name="ArchiveBox" Style="{StaticResource Input}" Tag="Backup ZIP file"/>

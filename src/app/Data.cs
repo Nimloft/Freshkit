@@ -111,16 +111,20 @@ namespace Freshkit
     {
         bool selected = true;
         bool skippedLastBackup;
-        string status = "Checking settings...", detail = "";
+        string status = "Checking settings...", detail = "", size = "";
         public string Id { get; set; }
         public string Name { get; set; }
+        /// The app's name without the "(what's covered)" part, which the tooltip shows in full.
+        public string ShortName { get { int cut = Name == null ? -1 : Name.IndexOf(" ("); return cut > 0 ? Name.Substring(0, cut) : Name; } }
+        public string Covers { get { int cut = Name == null ? -1 : Name.IndexOf(" ("); return cut > 0 ? "Covers " + Name.Substring(cut + 2).TrimEnd(')') : ""; } }
+        public string Size { get { return size; } set { size = value ?? ""; Raise("DisplayStatus"); } }
         public string Tooltip { get; set; }
         public bool IsInstalled { get; set; }
         public string StatusText { get { return status; } set { status = value; Raise("StatusText"); Raise("DisplayStatus"); Raise("DisplayDetail"); Raise("NeedsAttention"); } }
         public string Detail { get { return detail; } set { detail = value; Raise("Detail"); Raise("DisplayDetail"); } }
         public bool SkippedLastBackup { get { return skippedLastBackup; } set { skippedLastBackup = value; Raise("DisplayStatus"); Raise("DisplayDetail"); Raise("NeedsAttention"); } }
         public bool NeedsAttention { get { return SkippedLastBackup || status == "App running" || status == "Unable to check"; } }
-        public string DisplayStatus { get { return SkippedLastBackup ? "Skipped in last backup" : status; } }
+        public string DisplayStatus { get { return SkippedLastBackup ? "Skipped in last backup" : size.Length > 0 && status != "Nothing to back up" ? status + " · " + size : status; } }
         public string DisplayDetail { get { return SkippedLastBackup && status == "Settings found" ? "Settings found. Run backup again to include this app." : detail; } }
         public bool IsSelected { get { return selected; } set { selected = value; Raise("IsSelected"); } }
     }

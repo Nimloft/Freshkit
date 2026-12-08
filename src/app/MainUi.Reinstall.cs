@@ -103,9 +103,7 @@ namespace Freshkit
             {
                 go = delegate
                 {
-                    Confirm("Close " + plan.CloseApps.Count + " app" + (plan.CloseApps.Count == 1 ? "" : "s") + " and copy?",
-                        "So their settings are complete, Freshkit asks these apps to close before the backup:\n\n" + string.Join(", ", plan.CloseApps.ConvertAll(p => p.Name).ToArray()) +
-                        "\n\nYou have up to 30 seconds to answer save prompts or quit apps from the system tray. Apps still open are skipped; nothing is force-closed.", "Close and copy", write);
+                    Confirm("Close " + plan.CloseApps.Count + " app" + (plan.CloseApps.Count == 1 ? "" : "s") + " and copy?", CloseAppsText(plan.CloseApps), "Close and copy", write);
                 };
             }
             if (File.Exists(Path.Combine(folder, ReinstallManifest.FileName)))
@@ -165,9 +163,13 @@ namespace Freshkit
             string zipName = "settings-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip";
             string zip = Path.Combine(folder, zipName);
             var close = plan.CloseApps;
-            Action beforeRun = close.Count == 0 ? null : (Action)delegate { BackupAppClose.Request(close, Log); };
-            RunRunner("Copying this PC", "Backup", Vals("ArchivePath", zip, "Profiles", string.Join(",", recipe.Backups.ToArray())), null, delegate (int rc)
+            List<Reopen> reopen = null;
+            Action beforeRun = close.Count == 0 ? null : (Action)delegate { reopen = BackupAppClose.Request(close, Log); };
+            var values = Vals("ArchivePath", zip, "Profiles", string.Join(",", recipe.Backups.ToArray()));
+            if (close.Count > 0) values["ForceClose"] = BackupAppClose.Ids(close);
+            RunRunner("Copying this PC", "Backup", values, null, delegate (int rc)
             {
+                BackupAppClose.ReopenApps(reopen, Log);
                 if (File.Exists(zip))
                 {
                     manifest.SettingsBackup = zipName;

@@ -35,6 +35,8 @@ namespace Freshkit
         static readonly List<string> elevated = new List<string>();     // script + args (+ job.json for setup jobs)
         static readonly List<string> runner = new List<string>();       // Runner.ps1 arguments
         static readonly List<string> launched = new List<string>();     // shell launches
+        static readonly List<string> openApps = new List<string>();     // process names the settings page treats as open
+        static readonly List<string> closeRequests = new List<string>(); // apps asked to close for a backup or restore
         static readonly List<string> captured = new List<string>();     // read-only helper processes
         static readonly List<string> modals = new List<string>();       // tool window titles
         static string nextOpen, nextSave, nextFolder;
@@ -242,6 +244,13 @@ namespace Freshkit
                 return elevatedRc;
             };
             Host.LaunchHook = delegate (ProcessStartInfo psi) { launched.Add(psi.FileName + " " + psi.Arguments); };
+            // Settings backup and restore close open apps: pretend which are open, and never touch a real one.
+            BackupCatalog.RunningHook = delegate { return new HashSet<string>(openApps, StringComparer.OrdinalIgnoreCase); };
+            BackupAppClose.RequestHook = delegate (List<BackupProfile> apps)
+            {
+                closeRequests.Add(string.Join(",", apps.ConvertAll(a => a.Id).ToArray()));
+                return apps.ConvertAll(a => new Reopen { Name = "freshkit-e2e-" + a.Id, Path = Environment.GetFolderPath(Environment.SpecialFolder.System) + "\\notepad.exe", Arguments = "--" + a.Id });
+            };
             Host.OpenFileHook = delegate (string filter) { string p = nextOpen; nextOpen = null; return p; };
             Host.SaveFileHook = delegate (string filter, string name) { string p = nextSave; nextSave = null; return p; };
             Host.FolderHook = delegate (string description) { string p = nextFolder; nextFolder = null; return p; };
@@ -744,6 +753,18 @@ namespace Freshkit
             Check(WaitFor(() => runner.Count > 0, 15000) && runner[0].Contains("-Action Backup") && runner[0].Contains(zip), "Back up writes to the chosen ZIP");
             WaitIdle();
             Check(Get<TextBox>("ArchiveBox").Text == zip, "The backup becomes the restore source");
+            // An open app is closed for the backup (after asking) and reopened when it's done.
+            var openProfile = BackupCatalog.LoadBuiltIn().Find(b => b.Id == profiles.First(p => p.IsInstalled).Id);
+            openApps.Add(openProfile.Processes[0]);
+            string zip2 = Temp("backups\\open.zip");
+            nextSave = zip2; runner.Clear(); closeRequests.Clear(); launched.Clear(); Press("BtnBackup");
+            ExpectDialog("Close apps and back up", "Backup with an open app"); DialogCancel();
+            Check(runner.Count == 0 && closeRequests.Count == 0, "Cancelling the close prompt closes and backs up nothing");
+            nextSave = zip2; Press("BtnBackup"); ExpectDialog("Close apps and back up", "Backup with an open app"); DialogOk();
+            Check(WaitFor(() => runner.Count > 0, 15000) && runner[0].Contains("-ForceClose " + Engine.Q(openProfile.Id)) && closeRequests.Contains(openProfile.Id),
+                "Back up asks the open app to close, then lets the engine force-close it");
+            WaitIdle();
+            Check(launched.Exists(l => l.Contains("--" + openProfile.Id)), "The closed app is reopened after the backup");
             string existing = Temp("backups\\existing.zip", "PK");
             nextOpen = existing; Press("BtnBrowse");
             Check(Get<TextBox>("ArchiveBox").Text == existing, "Browse picks the ZIP to restore");
@@ -758,7 +779,11 @@ namespace Freshkit
             runner.Clear(); Press("BtnRestore"); ExpectDialog("Restore settings", "Restore"); DialogCancel();
             Check(runner.Count == 0, "Cancelling restore changes nothing");
             Press("BtnRestore"); DialogOk();
-            Check(WaitFor(() => runner.Count > 0, 15000) && runner[0].Contains("-Action Restore "), "Restore runs after confirming");
+            Check(WaitFor(() => runner.Count > 0, 15000) && runner[0].Contains("-Action Restore ") && runner[0].Contains("-ForceClose " + Engine.Q(openProfile.Id)), "Restore runs after confirming and closes the open app");
+            WaitIdle();
+            Check(launched.Exists(l => l.Contains("--" + openProfile.Id)), "The closed app is reopened after the restore");
+            openApps.Clear(); runner.Clear(); Press("BtnRestore"); DialogOk();
+            Check(WaitFor(() => runner.Count > 0, 15000) && !runner[0].Contains("-ForceClose"), "With nothing open, restore closes nothing");
             WaitIdle();
             // Daily backups
             string daily = Path.GetDirectoryName(Temp("daily\\keep.txt", "x"));

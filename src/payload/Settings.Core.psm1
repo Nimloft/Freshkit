@@ -2,8 +2,46 @@
 Set-StrictMode -Version 2.0
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression
+# ProgramData is shared by every user and restoring there needs administrator rights, so only these vendor folders are
+# allowed, whatever profile asks for them (session CONFIG rules can't use PROGRAMDATA at all).
+$script:ProgramDataFolders=@('LGHUB')
+# Never force-closed, whatever a profile lists.
+$script:ProtectedProcesses=@('explorer','svchost','csrss','winlogon','wininit','dwm','lsass','services','smss','system','idle','powershell','pwsh','conhost','sihost','ctfmon','runtimebroker','shellexperiencehost','startmenuexperiencehost','searchhost','textinputhost','fontdrvhost','taskhostw','freshkit')
 function Get-SettingsRoots {
-    @{APPDATA=[Environment]::GetFolderPath('ApplicationData');LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData');USERPROFILE=[Environment]::GetFolderPath('UserProfile');DOCUMENTS=[Environment]::GetFolderPath('MyDocuments')}
+    @{APPDATA=[Environment]::GetFolderPath('ApplicationData');LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData');USERPROFILE=[Environment]::GetFolderPath('UserProfile');DOCUMENTS=[Environment]::GetFolderPath('MyDocuments');PROGRAMDATA=[Environment]::GetFolderPath('CommonApplicationData')}
+}
+function Assert-SettingsRule {
+    param($Rule)
+    if($Rule.root -notin @('APPDATA','LOCALAPPDATA','USERPROFILE','DOCUMENTS','HKCU','PROGRAMDATA')){throw 'Unsupported settings root.'}
+    if($Rule.root -eq 'HKCU'){Assert-SettingsRegistryPath $Rule.path;return}
+    $null=Join-SettingsPath 'C:\SettingsRuleValidation' $Rule.path
+    if($Rule.root -eq 'PROGRAMDATA' -and ([string]$Rule.path -split '[\\/]')[0] -notin $script:ProgramDataFolders){throw 'ProgramData settings rules are limited to known app folders.'}
+}
+function Get-SettingsAllRules {
+    # Rules a profile backs up, plus earlier rules its older backups may still contain (restore only).
+    param($Profile)
+    @($Profile.rules)+@(if($Profile.PSObject.Properties['legacyRules']){$Profile.legacyRules})
+}
+function Test-SettingsAdmin {
+    ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+function Stop-SettingsApps {
+    # Force-closes a profile's processes in this Windows session (apps that respawn, such as G HUB's agent, are closed again
+    # right before each read or write). Returns the names still running afterwards.
+    param($Profile,[int]$WaitMilliseconds=5000)
+    $session=[Diagnostics.Process]::GetCurrentProcess().SessionId
+    $names=@(@($Profile.processes)|Where-Object {$_ -and ([string]$_).ToLowerInvariant() -notin $script:ProtectedProcesses})
+    foreach($name in $names){foreach($process in @(Get-Process -Name $name -ErrorAction SilentlyContinue)){
+        if($process.SessionId -ne $session -or $process.Id -eq $PID){continue}
+        try{$process.Kill()}catch{}
+    }}
+    $watch=[Diagnostics.Stopwatch]::StartNew()
+    do{
+        $left=@($names|Where-Object {@(Get-Process -Name $_ -ErrorAction SilentlyContinue|Where-Object SessionId -eq $session).Count})
+        if(-not $left.Count){return @()}
+        Start-Sleep -Milliseconds 200
+    }while($watch.ElapsedMilliseconds -lt $WaitMilliseconds)
+    return $left
 }
 function Assert-SettingsPlainPath {
     param([string]$Path)
@@ -36,9 +74,9 @@ function Get-SettingsProfiles {
         if($profile.id -notmatch '\A[a-z0-9]+(?:[.-][a-z0-9]+)*\z' -or $seen.ContainsKey($profile.id)){throw 'Invalid/duplicate settings profile ID.'}
         $seen[$profile.id]=$true
         $rules=@{}
-        foreach($rule in $profile.rules){
-            if($rule.root -notin @('APPDATA','LOCALAPPDATA','USERPROFILE','DOCUMENTS','HKCU')){throw 'Unsupported settings root.'}
-            if($rule.root -eq 'HKCU'){Assert-SettingsRegistryPath $rule.path}else{$null=Join-SettingsPath 'C:\SettingsRuleValidation' $rule.path}
+        foreach($rule in @(Get-SettingsAllRules $profile)){
+            Assert-SettingsRule $rule
+            if($rule.PSObject.Properties['replace'] -and ($rule.replace -isnot [bool] -or $rule.root -eq 'HKCU')){throw 'Invalid replace flag in settings rule.'}
             $key=$rule.root+'|'+$rule.path
             if($rules.ContainsKey($key)){throw 'Duplicate settings rule.'};$rules[$key]=$true
         }
@@ -135,14 +173,27 @@ function Get-SettingsHash {
 }
 function New-SettingsBackup {
     [CmdletBinding(SupportsShouldProcess=$true)]
-    param([object[]]$Profiles,[string]$ArchivePath,[hashtable]$Roots=(Get-SettingsRoots),[hashtable]$InstalledState=$null,[switch]$AllowEmpty,[scriptblock]$OnChecked)
+    param([object[]]$Profiles,[string]$ArchivePath,[hashtable]$Roots=(Get-SettingsRoots),[hashtable]$InstalledState=$null,[switch]$AllowEmpty,[scriptblock]$OnChecked,[string[]]$ForceClose=@())
     $path=[IO.Path]::GetFullPath($ArchivePath)
     if([IO.Path]::GetExtension($path) -ne '.zip'){throw 'Settings backup must be a .zip file.'}
     Assert-SettingsPlainPath $path
     if(Test-Path -LiteralPath $path){throw 'Backup destination already exists; choose a new filename.'}
     if(-not(Test-Path -LiteralPath (Split-Path -Parent $path) -PathType Container)){throw 'Backup destination folder does not exist.'}
-    # Freshkit: skip apps that are still running instead of failing the whole backup.
+    # Freshkit: apps listed in -ForceClose are closed first; other apps that are still running are skipped instead of
+    # failing the whole backup. A preview (-WhatIf) never closes anything.
     $running=@(Get-SettingsRunningProfiles $Profiles)
+    $closing=@($running|Where-Object {$_.id -in $ForceClose})
+    if($closing.Count -and -not $WhatIfPreference){
+        foreach($profile in $closing){
+            Write-Host ('Closing '+$profile.name+' so its settings can be copied...')
+            $left=@(Stop-SettingsApps $profile)
+            if($left.Count){Write-Warning ($profile.name+' could not be closed: '+($left -join ', '))}
+        }
+        $running=@(Get-SettingsRunningProfiles $Profiles|Where-Object {$_.id -notin @($closing.id) -or @(Stop-SettingsApps $_ 1000).Count})
+    }elseif($closing.Count){
+        foreach($profile in $closing){Write-Host ($profile.name+' is open; it will be closed for the backup.')}
+        $running=@($running|Where-Object {$_.id -notin @($closing.id)})
+    }
     if($OnChecked){& $OnChecked $running}
     if($running.Count){
         Write-Warning ('Skipped because still running (close them, then back up again): '+(($running|ForEach-Object {$_.name}) -join ', '))
@@ -161,6 +212,8 @@ function New-SettingsBackup {
                 foreach($profile in $Profiles){
                     $countBefore=$fileRows.Count+$registryRows.Count
                     foreach($rule in $profile.rules){
+                        # Apps that restart themselves (G HUB's agent) are closed again before each folder is read.
+                        if($profile.id -in $ForceClose){$null=Stop-SettingsApps $profile 2000}
                         if($rule.root -eq 'HKCU'){
                             foreach($value in @(Get-SettingsRegistrySnapshot $rule.path)){
                                 if($value.Name -match '(?i)password|token|secret|credential'){continue}
@@ -242,7 +295,7 @@ function Read-SettingsArchive {
             $seen=@{};$targets=@{}
             foreach($file in $manifest.Files){
                 if(-not $apps.ContainsKey($file.AppId) -or -not $profilesById.ContainsKey($file.AppId)){throw 'Archive references an unknown settings profile.'}
-                $rules=@($profilesById[$file.AppId].rules|Where-Object {$_.root -eq $file.Root -and $_.path -eq $file.RulePath -and $_.root -ne 'HKCU'})
+                $rules=@(Get-SettingsAllRules $profilesById[$file.AppId]|Where-Object {$_.root -eq $file.Root -and $_.path -eq $file.RulePath -and $_.root -ne 'HKCU'})
                 if($rules.Count -ne 1 -or $file.Directory -isnot [bool]){throw 'Archive targets a settings rule that is not allowed.'}
                 if($file.Directory){$null=Join-SettingsPath 'C:\SettingsArchiveValidation' $file.Relative}elseif($file.Relative){throw 'File rule has an unexpected relative path.'}
                 $target=$file.AppId+'|'+$file.Root+'|'+$file.RulePath+'|'+$file.Relative
@@ -257,7 +310,7 @@ function Read-SettingsArchive {
             $registrySeen=@{}
             foreach($value in $manifest.Registry){
                 if(-not $apps.ContainsKey($value.AppId) -or -not $profilesById.ContainsKey($value.AppId)){throw 'Unknown registry settings profile.'}
-                $rules=@($profilesById[$value.AppId].rules|Where-Object {$_.root -eq 'HKCU' -and $_.path -eq $value.RulePath})
+                $rules=@(Get-SettingsAllRules $profilesById[$value.AppId]|Where-Object {$_.root -eq 'HKCU' -and $_.path -eq $value.RulePath})
                 if($rules.Count -ne 1 -or $value.Root -ne 'HKCU' -or $value.Kind -notin @('String','ExpandString','MultiString','DWord','QWord','Binary','None')){throw 'Registry settings rule/type is not allowed.'}
                 Assert-SettingsRegistryPath $value.Key -Relative
                 if($value.Name -match '(?i)password|token|secret|credential'){throw 'Archive contains an excluded credential registry value.'}
@@ -283,7 +336,7 @@ function Convert-SettingsRegistryValue {
 }
 function Restore-SettingsBackup {
     [CmdletBinding(SupportsShouldProcess=$true)]
-    param([object[]]$Profiles,[string]$ArchivePath,[string]$SafetyArchivePath,[hashtable]$Roots=(Get-SettingsRoots),[hashtable]$InstalledState=$null,[switch]$AllowVersionMismatch)
+    param([object[]]$Profiles,[string]$ArchivePath,[string]$SafetyArchivePath,[hashtable]$Roots=(Get-SettingsRoots),[hashtable]$InstalledState=$null,[switch]$AllowVersionMismatch,[string[]]$ForceClose=@(),[scriptblock]$ElevatedCopy=${function:Invoke-SettingsElevatedCopy})
     # Validate every archive item, including unselected apps, before any writes.
     $allProfiles=@(Get-SettingsProfiles (Join-Path $PSScriptRoot 'Settings.Profiles.json'))
     foreach($profile in $Profiles){if($profile.id -notin @($allProfiles.id)){$allProfiles+=@($profile)}}
@@ -291,7 +344,7 @@ function Restore-SettingsBackup {
     if($null -eq $InstalledState){$InstalledState=Get-SettingsInstalledState $Profiles}
     $ready=[Collections.Generic.List[object]]::new();$rows=[Collections.Generic.List[object]]::new();$destinations=@{}
     foreach($profile in $Profiles){
-        $row=[pscustomobject]@{Id=$profile.id;Status='';Files=0;RegistryValues=0;Detail=''}
+        $row=[pscustomobject]@{Id=$profile.id;Status='';Files=0;RegistryValues=0;Removed=0;Detail=''}
         $source=@($manifest.Apps|Where-Object Id -eq $profile.id)
         if(-not $source.Count -or $source[0].Items -eq 0){$row.Status='NoSavedSettings';$rows.Add($row);continue}
         if(-not $InstalledState.ContainsKey($profile.id) -or -not $InstalledState[$profile.id].Installed){$row.Status='SkippedNotInstalled';$row.Detail='Install this app before restoring its settings.';$rows.Add($row);continue}
@@ -307,19 +360,24 @@ function Restore-SettingsBackup {
         if(-not $source[0].Version -or -not $InstalledState[$profile.id].Version){$row.Detail+=' App versions could not be fully compared.'}
         $rows.Add($row);$ready.Add($profile)
     }
-    # Freshkit: an app that's still running is skipped (its files may be in use), the rest are restored.
+    # Freshkit: apps listed in -ForceClose are closed first; any other app that's still running is skipped (its files may
+    # be in use) and the rest are restored. A preview (-WhatIf) never closes anything.
     foreach($profile in @(Get-SettingsRunningProfiles @($ready.ToArray()))){
+        if($profile.id -in $ForceClose -and -not $WhatIfPreference){
+            Write-Host ('Closing '+$profile.name+' so its settings can be replaced...')
+            if(-not @(Stop-SettingsApps $profile).Count){continue}
+        }elseif($profile.id -in $ForceClose){continue}
         [void]$ready.Remove($profile)
         foreach($row in $rows){if($row.Id -eq $profile.id){$row.Status='AppRunning';$row.Detail=('Close '+$profile.name+' completely (including its tray icon), then restore again.')}}
     }
     if(-not $ready.Count){return [pscustomobject]@{SafetyArchive='';Results=@($rows.ToArray())}}
-    Assert-SettingsAppsClosed @($ready.ToArray())
+    if(-not $WhatIfPreference){Assert-SettingsAppsClosed @($ready|Where-Object {$_.id -notin $ForceClose})}
     if(-not $PSCmdlet.ShouldProcess(($ready.name -join ', '),'Save existing settings to a safety ZIP, then restore selected settings')){
         foreach($row in $rows){if($row.Status -eq 'Ready'){$row.Status='Preview'}}
         return [pscustomobject]@{SafetyArchive='';Results=@($rows.ToArray())}
     }
     if(-not $SafetyArchivePath){$SafetyArchivePath=Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($ArchivePath))) ('pre-restore-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N')+'.zip')}
-    $safety=New-SettingsBackup @($ready.ToArray()) $SafetyArchivePath -Roots $Roots -InstalledState $InstalledState -AllowEmpty -Confirm:$false
+    $safety=New-SettingsBackup @($ready.ToArray()) $SafetyArchivePath -Roots $Roots -InstalledState $InstalledState -AllowEmpty -ForceClose $ForceClose -Confirm:$false
     # Reopen under FileShare.Read to prevent mutation between verification and use.
     $inputStream=[IO.File]::Open([IO.Path]::GetFullPath($ArchivePath),[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
     try {
@@ -327,21 +385,54 @@ function Restore-SettingsBackup {
         try {
             foreach($profile in $ready){
                 $row=@($rows|Where-Object Id -eq $profile.id)[0]
+                $stage=$null
                 try {
-                    foreach($file in @($manifest.Files|Where-Object AppId -eq $profile.id)){
+                    if($profile.id -in $ForceClose){$left=@(Stop-SettingsApps $profile 3000);if($left.Count){throw ('Could not close '+($left -join ', ')+'.')}}
+                    $files=@($manifest.Files|Where-Object AppId -eq $profile.id)
+                    $restoring=@{}
+                    foreach($file in $files){$target=Join-SettingsPath $Roots[$file.Root] $file.RulePath;if($file.Directory){$target=Join-SettingsPath $target $file.Relative};$restoring[$target]=$true}
+                    # Mirror rules: settings files the backup doesn't have are removed, so the app comes back exactly as it was
+                    # backed up (excluded caches stay). Only folders the backup actually holds files for are mirrored.
+                    foreach($rule in @($profile.rules|Where-Object {$_.root -ne 'HKCU' -and $_.PSObject.Properties['replace'] -and $_.replace})){
+                        if(-not @($files|Where-Object {$_.Root -eq $rule.root -and $_.RulePath -eq $rule.path -and $_.Directory}).Count){continue}
+                        $folder=Join-SettingsPath $Roots[$rule.root] $rule.path
+                        if(-not(Test-Path -LiteralPath $folder -PathType Container)){continue}
+                        $pending=[Collections.Generic.Stack[string]]::new();$pending.Push($folder)
+                        while($pending.Count){foreach($child in @(Get-ChildItem -LiteralPath $pending.Pop() -Force)){
+                            Assert-SettingsPlainPath $child.FullName
+                            if(Test-SettingsExcluded $profile $child.FullName.Substring($folder.TrimEnd('\').Length+1)){continue}
+                            if($child.PSIsContainer){$pending.Push($child.FullName)}
+                            elseif(-not $restoring.ContainsKey($child.FullName)){Remove-Item -LiteralPath $child.FullName -Force;$row.Removed++}
+                        }}
+                    }
+                    foreach($file in $files){
                         $target=Join-SettingsPath $Roots[$file.Root] $file.RulePath;if($file.Directory){$target=Join-SettingsPath $target $file.Relative}
                         $entry=$zip.GetEntry($file.Entry);if($null -eq $entry -or $entry.Length -ne $file.Length){throw 'Archive changed after validation.'}
                         $stream=$entry.Open();try{$hash=Get-SettingsHash $stream $file.Length}finally{$stream.Dispose()}
                         if($hash -ne $file.SHA256){throw 'Archive changed after validation.'}
-                        [IO.Directory]::CreateDirectory((Split-Path -Parent $target))|Out-Null
-                        $temporary=Join-Path (Split-Path -Parent $target) ('.settings-'+[guid]::NewGuid().ToString('N')+'.partial')
+                        $temporary=$null
                         try {
-                            $stream=$entry.Open();$output=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
-                            try{$stream.CopyTo($output)}finally{$stream.Dispose();$output.Dispose()}
+                            [IO.Directory]::CreateDirectory((Split-Path -Parent $target))|Out-Null
+                            $temporary=Join-Path (Split-Path -Parent $target) ('.settings-'+[guid]::NewGuid().ToString('N')+'.partial')
+                            $stream=$entry.Open()
+                            try{$output=[IO.File]::Open($temporary,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);try{$stream.CopyTo($output)}finally{$output.Dispose()}}finally{$stream.Dispose()}
                             Assert-SettingsPlainPath $target
                             Move-Item -LiteralPath $temporary -Destination $target -Force
-                        }finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
-                        $row.Files++
+                            $row.Files++
+                        }catch{
+                            # ProgramData needs administrator rights: collect those files and copy them in one approved step.
+                            if($file.Root -ne 'PROGRAMDATA'){throw}
+                            if($null -eq $stage){$stage=[pscustomobject]@{Folder=(Join-Path ([IO.Path]::GetTempPath()) ('Freshkit-settings-'+[guid]::NewGuid().ToString('N')));Items=[Collections.Generic.List[object]]::new()};[void][IO.Directory]::CreateDirectory($stage.Folder)}
+                            $staged=Join-Path $stage.Folder ($stage.Items.Count.ToString('D6')+'.bin')
+                            $stream=$entry.Open();try{$output=[IO.File]::Open($staged,[IO.FileMode]::CreateNew);try{$stream.CopyTo($output)}finally{$output.Dispose()}}finally{$stream.Dispose()}
+                            $stage.Items.Add([pscustomobject]@{Source=$staged;Target=$target;SHA256=$file.SHA256})
+                        }finally{if($temporary -and (Test-Path -LiteralPath $temporary)){Remove-Item -LiteralPath $temporary -Force}}
+                    }
+                    if($null -ne $stage){
+                        $base=Join-SettingsPath $Roots['PROGRAMDATA'] 'x';$base=$base.Substring(0,$base.Length-1)
+                        $copied=$false;try{$copied=[bool](& $ElevatedCopy $stage.Items $base)}catch{}
+                        if($copied){$row.Files+=$stage.Items.Count}
+                        else{$row.Detail=([string]$stage.Items.Count+' shared file(s) in ProgramData were not restored because administrator approval was declined or failed. '+$row.Detail)}
                     }
                     foreach($value in @($manifest.Registry|Where-Object AppId -eq $profile.id)){
                         $keyPath=$value.RulePath;if($value.Key){$keyPath+='\'+$value.Key}
@@ -351,10 +442,47 @@ function Restore-SettingsBackup {
                     }
                     $row.Status='Restored'
                 }catch{$row.Status='Failed';$row.Detail=$_.Exception.Message+' Existing settings are saved in '+$safety.Archive}
+                finally{if($null -ne $stage -and (Test-Path -LiteralPath $stage.Folder)){Remove-Item -LiteralPath $stage.Folder -Recurse -Force -ErrorAction SilentlyContinue}}
             }
         }finally{$zip.Dispose()}
     }finally{$inputStream.Dispose()}
     return [pscustomobject]@{SafetyArchive=$safety.Archive;Results=@($rows.ToArray())}
+}
+function Invoke-SettingsElevatedCopy {
+    # Copies staged files into ProgramData in one elevated PowerShell (one UAC prompt). The elevated script only accepts
+    # targets inside the allowed ProgramData app folders and re-checks every hash. Returns $true when every file was copied.
+    param([object[]]$Items,[string]$Base)
+    if(Test-SettingsAdmin){
+        foreach($item in $Items){[void][IO.Directory]::CreateDirectory((Split-Path -Parent $item.Target));Copy-Item -LiteralPath $item.Source -Destination $item.Target -Force}
+        return $true
+    }
+    $folder=Split-Path -Parent $Items[0].Source
+    $list=Join-Path $folder 'items.json'
+    ConvertTo-Json -InputObject @($Items) -Depth 3|Set-Content -LiteralPath $list -Encoding UTF8
+    $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-SettingsElevatedCopyScript $list)))
+    $process=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-EncodedCommand',$encoded) -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    return ($process.ExitCode -eq 0)
+}
+function Get-SettingsElevatedCopyScript {
+    # Exit codes: 0 copied, 1 failed, 3 a target outside the allowed ProgramData folders (or a link), 4 a changed file.
+    param([string]$List)
+    $allowed=($script:ProgramDataFolders|ForEach-Object {"'"+$_+"'"}) -join ','
+    return @"
+`$ErrorActionPreference='Stop'
+try{
+`$base=[IO.Path]::GetFullPath([Environment]::GetFolderPath('CommonApplicationData')).TrimEnd('\')+'\'
+foreach(`$item in @(Get-Content -LiteralPath '$($List.Replace("'","''"))' -Raw|ConvertFrom-Json)){
+    `$target=[IO.Path]::GetFullPath([string]`$item.Target)
+    if(-not `$target.StartsWith(`$base,[StringComparison]::OrdinalIgnoreCase)){exit 3}
+    if(`$target.Substring(`$base.Length).Split('\')[0] -notin @($allowed)){exit 3}
+    `$node=`$target;while(`$node.Length -gt `$base.Length){if((Test-Path -LiteralPath `$node) -and ((Get-Item -LiteralPath `$node -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){exit 3};`$node=[IO.Path]::GetDirectoryName(`$node)}
+    if((Get-FileHash -LiteralPath ([string]`$item.Source) -Algorithm SHA256).Hash -ne [string]`$item.SHA256){exit 4}
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName(`$target))
+    Copy-Item -LiteralPath ([string]`$item.Source) -Destination `$target -Force
+}
+exit 0
+}catch{exit 1}
+"@
 }
 function Remove-SettingsOldAutoBackups {
     # Daily backups: keep the newest $Keep automatic ZIPs. Only settings-backup-auto-YYYYMMDD-HHMMSS.zip files are touched.
@@ -363,4 +491,4 @@ function Remove-SettingsOldAutoBackups {
     $old=@(Get-ChildItem -LiteralPath $Folder -File -Filter 'settings-backup-auto-*.zip'|Where-Object {$_.Name -match '\Asettings-backup-auto-\d{8}-\d{6}\.zip\z'}|Sort-Object Name -Descending|Select-Object -Skip $Keep)
     foreach($file in $old){Remove-Item -LiteralPath $file.FullName -Force;$file.Name}
 }
-Export-ModuleMember -Function Get-SettingsRoots,Get-SettingsProfiles,Get-SettingsInstalledState,New-SettingsBackup,Read-SettingsArchive,Restore-SettingsBackup,Remove-SettingsOldAutoBackups
+Export-ModuleMember -Function Assert-SettingsPlainPath,Get-SettingsElevatedCopyScript,Get-SettingsRoots,Get-SettingsProfiles,Get-SettingsInstalledState,New-SettingsBackup,Read-SettingsArchive,Restore-SettingsBackup,Remove-SettingsOldAutoBackups
