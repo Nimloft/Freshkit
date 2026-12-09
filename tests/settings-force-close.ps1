@@ -111,6 +111,15 @@ try{
     $ErrorActionPreference='Continue';$null=& (Join-Path $PSHOME 'powershell.exe') -NoProfile -NonInteractive -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text))) 2>$null;$ErrorActionPreference='Stop'
     Assert-True ($LASTEXITCODE -eq 3 -and -not (Test-Path (Join-Path $scratch 'LGHUB\settings.json'))) 'The approved copy refuses targets outside ProgramData'
     Assert-True ((Get-Content -LiteralPath (Join-Path $scratch 'error.txt') -Raw) -match 'outside ProgramData') 'The approved copy writes down why it stopped'
+    # Several files (a JSON array, which Windows PowerShell's ConvertFrom-Json returns as one object). The staged files
+    # don't match their hashes, so the script stops at the hash check before copying anything, even as administrator.
+    Remove-Item -LiteralPath (Join-Path $scratch 'error.txt')
+    $pdRoot=[Environment]::GetFolderPath('CommonApplicationData')
+    ConvertTo-Json -InputObject @(
+        [pscustomobject]@{Source=$staged;Target=(Join-Path $pdRoot 'LGHUB\freshkit-test-a.json');SHA256=('0'*64)},
+        [pscustomobject]@{Source=$staged;Target=(Join-Path $pdRoot 'LGHUB\freshkit-test-b.json');SHA256=('0'*64)}) -Depth 3|Set-Content -LiteralPath $list -Encoding UTF8
+    $ErrorActionPreference='Continue';$null=& (Join-Path $PSHOME 'powershell.exe') -NoProfile -NonInteractive -EncodedCommand ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-SettingsElevatedCopyScript $list)))) 2>$null;$ErrorActionPreference='Stop'
+    Assert-True ($LASTEXITCODE -eq 4 -and (Get-Content -LiteralPath (Join-Path $scratch 'error.txt') -Raw) -match 'staged file changed' -and -not (Test-Path (Join-Path $pdRoot 'LGHUB\freshkit-test-a.json'))) 'The approved copy reads a list of several files one by one'
     Write-Host 'PASS settings force-close, mirror, legacy and ProgramData rules'
 }finally{
     if($fixture -and -not $fixture.HasExited){try{$fixture.Kill()}catch{}}

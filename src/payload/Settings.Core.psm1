@@ -484,7 +484,9 @@ function Get-SettingsElevatedCopyScript {
 function Stop-Copy([int]`$Code,[string]`$Why){try{Set-Content -LiteralPath '$log' -Value `$Why -Encoding UTF8}catch{};exit `$Code}
 try{
 `$base=[IO.Path]::GetFullPath([Environment]::GetFolderPath('CommonApplicationData')).TrimEnd('\')+'\'
-foreach(`$item in @(Get-Content -LiteralPath '$($List.Replace("'","''"))' -Raw|ConvertFrom-Json)){
+# Windows PowerShell's ConvertFrom-Json returns a JSON array as one object; assigning it first lets foreach enumerate it.
+`$items=Get-Content -LiteralPath '$($List.Replace("'","''"))' -Raw|ConvertFrom-Json
+foreach(`$item in `$items){
     `$target=[IO.Path]::GetFullPath([string]`$item.Target)
     if(-not `$target.StartsWith(`$base,[StringComparison]::OrdinalIgnoreCase)){Stop-Copy 3 ('target outside ProgramData: '+`$target)}
     if(`$target.Substring(`$base.Length).Split('\')[0] -notin @($allowed)){Stop-Copy 3 ('target outside the allowed app folders: '+`$target)}
