@@ -357,9 +357,21 @@ namespace Freshkit
             Type("SearchBox", "");
             var rail = Get<ComboBox>("CategoryRail");
             Touch("CategoryRail");
-            if (rail.Items.Count > 1) { rail.SelectedIndex = 1; Pump(); }
+            Check(F<string>("categoryFilter") == "popular" && apps.Any(a => a.Visibility == Visibility.Collapsed), "The Apps page opens on popular apps");
+            // A trimmed category's "Show N more" link opens the rest of it, and "Show fewer" closes it.
+            var more = TaggedButton("GroupList", "group-more");
+            Check(more != null, "Trimmed categories have a Show more link");
+            if (more != null)
+            {
+                var moreGroup = (AppGroup)more.DataContext;
+                Press(more, "group-more");
+                Check(moreGroup.Items.All(a => a.Visibility == Visibility.Visible) && moreGroup.MoreText == "Show fewer", "Show more lists all of " + moreGroup.Name);
+                Press(more, "group-more");
+                Check(moreGroup.Items.Any(a => a.Visibility == Visibility.Collapsed), "Show fewer trims " + moreGroup.Name + " again");
+            }
+            if (rail.Items.Count > 3) { rail.SelectedIndex = 3; Pump(); }
             var category = F<string>("categoryFilter");
-            Check(category != "*" && apps.Where(a => a.Visibility == Visibility.Visible).All(a => a.Category == category), "Picking a category shows only " + category);
+            Check(category != "*" && category != "popular" && category != "selected" && apps.Where(a => a.Visibility == Visibility.Visible).All(a => a.Category == category), "Picking a category shows only " + category);
             rail.SelectedIndex = 0; Pump();
             Touch("GroupList"); Touch("AppScroll"); Touch("ScanSummary"); Touch("SelExtra"); Touch("InstallText");
             // A group's "select all" header toggle

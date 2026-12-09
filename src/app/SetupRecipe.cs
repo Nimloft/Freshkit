@@ -109,8 +109,21 @@ namespace Freshkit
                 ListText += "\r\n::BEGIN_WINGET\r\n::END_WINGET\r\n";
                 begin = ListText.IndexOf("::BEGIN_WINGET", StringComparison.Ordinal);
             }
+            string entry = "::WINGET " + id + "|" + name + "|\r\n";
+            int end = ListText.IndexOf("::END_WINGET", begin, StringComparison.Ordinal);
+            string category = Categories.Guess(id, true, name, null);
+            if (end > begin && category != "Other")
+            {
+                // File it under its section's group in the Apps list, starting the group if the list has none.
+                var group = new System.Text.RegularExpressions.Regex(@"(?m)^::GROUP[ \t]+" + System.Text.RegularExpressions.Regex.Escape(category) + @"[ \t]*\r?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    .Match(ListText, begin, end - begin);
+                if (!group.Success) { ListText = ListText.Insert(end, "::GROUP " + category + "\r\n" + entry); return; }
+                int next = ListText.IndexOf("\n::GROUP", group.Index, end - group.Index, StringComparison.OrdinalIgnoreCase);
+                ListText = ListText.Insert(next < 0 ? end : next + 1, entry);
+                return;
+            }
             int at = ListText.IndexOf('\n', begin) + 1;
-            ListText = ListText.Insert(at, "::WINGET " + id + "|" + name + "|\r\n");
+            ListText = ListText.Insert(at, entry);
         }
     }
 }

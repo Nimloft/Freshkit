@@ -27,6 +27,28 @@ namespace Freshkit
                 Check(Engine.CurrentListText(out custom).Contains("::DISABLED spotify|") && custom, "Session changes are used without saving a file");
                 Engine.SessionList = null;
                 Check(Engine.CurrentListText(out custom) == defaults, "Reset restores built-in defaults");
+                // Apps added from search or from this PC are filed under their section, not "Other".
+                Check(Categories.Guess("Vendor.CoolBrowser", true, "Cool Browser", "A fast, private web browser") == "Browsers"
+                    && Categories.Guess("KDE.Kdenlive", true, "Kdenlive", "Free and open source video editor") == "Media"
+                    && Categories.Guess("ZedIndustries.Zed", true, "Zed", "A high-performance code editor") == "Developer"
+                    && Categories.Guess("Spotify.Spotify", true, "Spotify", null) == "Media"
+                    && Categories.Guess("Vendor.Thing", true, "Thing", "Does something") == "Other",
+                    "Searched apps get a section from the built-in list, then their name and description");
+                Engine.SessionList = defaults;
+                ListFile.AddPackage("winget", "Vendor.CoolBrowser", "Cool Browser", "Browsers");
+                ListFile.AddPackage("github", "someone/odd-tool", "Odd tool", "Imaging & 3D");
+                ListFile.AddPackage("winget", "Vendor.Thing", "Thing", "Other");
+                var addedList = ListFile.Parse(Engine.CurrentListText(out custom)).Packages;
+                Check(addedList.Find(p => p.Id == "Vendor.CoolBrowser").Category == "Browsers" && addedList.Find(p => p.Id == "someone/odd-tool").Category == "Imaging & 3D"
+                    && addedList.Find(p => p.Id == "Vendor.Thing").Category == null && addedList.Count == ListFile.Parse(defaults).Packages.Count + 3,
+                    "Added apps land in their section's group (a new group when the section has none); unknown ones stay ungrouped");
+                Engine.SessionList = null;
+                var addRecipe = new SetupRecipe { ListText = defaults };
+                addRecipe.AddWingetApp("Vendor.ClipCutter", "ClipCutter video editor");
+                addRecipe.AddWingetApp("Vendor.Thing", "Thing");
+                var recipeList = ListFile.Parse(addRecipe.ListText).Packages;
+                Check(recipeList.Find(p => p.Id == "Vendor.ClipCutter").Category == "Media" && recipeList.Find(p => p.Id == "Vendor.Thing").Category == null,
+                    "Copy this PC files the winget apps it adds under their section too");
                 var catalog = BackupCatalog.Load("::BEGIN_PACKAGES\n::PACKAGE steam|Steam|\n::END_PACKAGES\n::BEGIN_CONFIG\n::CONFIG mpv|mpv|APPDATA|custom-mpv\n::END_CONFIG\n");
                 Check(catalog.Exists(p => p.Id == "afterclip") && catalog.Exists(p => p.Id == "lghub"), "Incomplete session config retains built-in backup profiles");
                 Check(catalog.Find(p => p.Id == "mpv").Rules[0].Path == "custom-mpv", "Explicit session rules override a named profile");

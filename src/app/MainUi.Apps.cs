@@ -18,7 +18,11 @@ namespace Freshkit
     {
         readonly ObservableCollection<AppGroup> groups = new ObservableCollection<AppGroup>();
         readonly ObservableCollection<CategoryFilter> rail = new ObservableCollection<CategoryFilter>();
-        string categoryFilter = "*";
+        string categoryFilter = "popular";
+        // The view to return to when the search box is cleared ("All apps" is used while searching).
+        string filterBeforeSearch;
+        // Categories opened with "Show more", kept across list reloads.
+        readonly HashSet<string> expandedGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         readonly List<AppItem> apps = new List<AppItem>();
         readonly Dictionary<string, bool> picks = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         readonly HashSet<string> installedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -45,8 +49,10 @@ namespace Freshkit
             };
             Get<TextBox>("SearchBox").TextChanged += delegate
             {
-                // Typing searches the whole catalog rather than only the open category.
-                if (Get<TextBox>("SearchBox").Text.Trim().Length > 0 && categoryFilter != "*") PickCategory("*");
+                // Typing searches the whole catalog rather than only the open category; clearing it goes back to that view.
+                bool searching = Get<TextBox>("SearchBox").Text.Trim().Length > 0;
+                if (searching && categoryFilter != "*") { string was = categoryFilter; PickCategory("*"); filterBeforeSearch = was; }
+                else if (!searching && filterBeforeSearch != null) { string back = filterBeforeSearch; filterBeforeSearch = null; PickCategory(back); }
                 ApplyFilter();
             };
             Click("BtnAppsMore", delegate { OpenAppsMenu((Button)Get<Button>("BtnAppsMore")); });
@@ -163,6 +169,7 @@ namespace Freshkit
                 if (edition != null && string.IsNullOrEmpty(item.Description))
                     item.Description = AppDescriptions.For(Data.KeyFor(item.Source, AppOptions.CanonicalVersionId(item.Source, item.Id)));
                 item.Installed = installedKeys.Contains(item.Key);
+                item.IsPopular = PopularApps.Contains(item.Key);
                 AppGroup g;
                 if (!byCat.TryGetValue(cat, out g)) { g = new AppGroup { Name = cat }; byCat[cat] = g; extraGroups.Add(cat); }
                 item.Changed = delegate { g.Refresh(); UpdateCount(); if (item.IsSelected && !batching && !applyingProfile) TickDependencies(item); };
@@ -177,7 +184,7 @@ namespace Freshkit
                 sorted.Sort(delegate (AppItem a, AppItem b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
                 g.Items.Clear(); foreach (AppItem a in sorted) g.Items.Add(a);
             }
-            foreach (string c in order) if (byCat[c].Items.Count > 0) groups.Add(byCat[c]);
+            foreach (string c in order) if (byCat[c].Items.Count > 0) { byCat[c].Expanded = expandedGroups.Contains(c); groups.Add(byCat[c]); }
             BuildRail();
 
             settingsProfiles.Clear();
@@ -213,17 +220,28 @@ namespace Freshkit
         {
             string f = Get<TextBox>("SearchBox").Text.Trim();
             bool any = false;
+            // Popular apps: each category shows its popular and ticked apps until "Show more" opens it.
+            bool trim = categoryFilter == "popular" && f.Length == 0;
             foreach (AppGroup g in groups)
             {
-                bool vis = false;
+                bool vis = false; int hidden = 0;
                 foreach (AppItem a in g.Items)
                 {
+                    if (trim)
+                    {
+                        bool shown = g.Expanded || a.IsPopular || a.IsSelected;
+                        if (!shown) hidden++;
+                        a.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+                        continue;
+                    }
                     bool m = f.Length == 0 || a.Name.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || a.Id.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || a.Category.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || (a.Description ?? "").IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0;
                     if (categoryFilter == "selected") m &= a.IsSelected;
                     else if (categoryFilter != "*") m &= string.Equals(a.Category, categoryFilter, StringComparison.OrdinalIgnoreCase);
                     a.Visibility = m ? Visibility.Visible : Visibility.Collapsed;
                     vis |= m;
                 }
+                if (trim) vis = g.Items.Count > 0;
+                g.SetTrim(trim, hidden);
                 g.Visibility = vis ? Visibility.Visible : Visibility.Collapsed;
                 any |= vis;
             }
@@ -235,12 +253,13 @@ namespace Freshkit
         void BuildRail()
         {
             rail.Clear();
+            rail.Add(NewFilter("popular", "Popular apps"));
             rail.Add(NewFilter("*", "All apps"));
             rail.Add(NewFilter("selected", "Selected"));
             foreach (AppGroup g in groups) rail.Add(NewFilter(g.Name, g.Name));
             bool found = false;
             foreach (CategoryFilter c in rail) if (c.Key == categoryFilter) found = true;
-            if (!found) categoryFilter = "*";
+            if (!found) categoryFilter = "popular";
             foreach (CategoryFilter c in rail) if (c.Key == categoryFilter)
             {
                 c.IsChecked = true;
@@ -254,6 +273,7 @@ namespace Freshkit
             var f = new CategoryFilter { Key = key, Name = name };
             f.Picked = delegate
             {
+                filterBeforeSearch = null;
                 if (categoryFilter == key) return;
                 categoryFilter = key;
                 Get<ComboBox>("CategoryRail").SelectedItem = f;
@@ -277,6 +297,7 @@ namespace Freshkit
             {
                 if (c.Key == "*") { c.Count = all + "/" + apps.Count; continue; }
                 if (c.Key == "selected") { c.Count = all.ToString(); continue; }
+                if (c.Key == "popular") { int popular = 0; foreach (AppItem a in apps) if (a.IsPopular) popular++; c.Count = popular.ToString(); continue; }
                 int n = 0, of = 0;
                 foreach (AppItem a in apps) if (string.Equals(a.Category, c.Key, StringComparison.OrdinalIgnoreCase)) { of++; if (a.IsSelected) n++; }
                 c.Count = n + "/" + of;
@@ -321,6 +342,15 @@ namespace Freshkit
             {
                 var app = b.DataContext as AppItem;
                 if (app != null) { e.Handled = true; OpenAppOptions(app); }
+                return;
+            }
+            if (b != null && "group-more".Equals(b.Tag))
+            {
+                var more = b.DataContext as AppGroup;
+                if (more == null) return;
+                more.Expanded = !more.Expanded;
+                if (more.Expanded) expandedGroups.Add(more.Name); else expandedGroups.Remove(more.Name);
+                ApplyFilter();
                 return;
             }
             if (b == null || !"group-toggle".Equals(b.Tag)) return;
@@ -598,7 +628,7 @@ namespace Freshkit
             if (r == null || r.Added) return;
             try
             {
-                ListFile.AddPackage(r.Source, r.Id, r.Name);
+                ListFile.AddPackage(r.Source, r.Id, r.Name, Categories.Guess(r.Id, r.Source == "winget" || r.Source == "store", r.Name, r.Summary));
                 r.Added = true;
                 picks[r.Key] = true;
                 LoadList(false);
@@ -703,7 +733,7 @@ namespace Freshkit
                             {
                                 var w = (InstalledApp)p.Tag;
                                 if (!System.Text.RegularExpressions.Regex.IsMatch(w.Id, @"\A[A-Za-z0-9][A-Za-z0-9.+_-]*\z")) continue;
-                                try { if (ListFile.AddPackage(true, w.Id, w.Name)) added++; picks["winget:" + w.Id] = true; installedKeys.Add("winget:" + w.Id); }
+                                try { if (ListFile.AddPackage("winget", w.Id, w.Name, Categories.Guess(w.Id, true, w.Name, null))) added++; picks["winget:" + w.Id] = true; installedKeys.Add("winget:" + w.Id); }
                                 catch (Exception ex) { Log("Couldn't add " + w.Id + ": " + ex.Message); break; }
                             }
                             LoadList(false);

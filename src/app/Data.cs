@@ -76,6 +76,8 @@ namespace Freshkit
             set { if (selected == value) return; selected = value; Raise("IsSelected"); if (Changed != null) Changed(); }
         }
         public Visibility Visibility { get { return visibility; } set { visibility = value; Raise("Visibility"); } }
+        /// Shown on the Popular apps view without expanding its category.
+        public bool IsPopular { get; set; }
     }
 
     public sealed class AppGroup : Notifier
@@ -89,6 +91,39 @@ namespace Freshkit
         public string ToggleText { get { foreach (AppItem i in Items) if (!i.IsSelected) return "Select all"; return "Clear all"; } }
         public Visibility Visibility { get { return visibility; } set { visibility = value; Raise("Visibility"); } }
         public void Refresh() { Raise("CountText"); Raise("ToggleText"); }
+
+        int hidden; bool expanded, trimmed;
+        /// Popular apps view: the category shows every app instead of only its popular and selected ones.
+        public bool Expanded { get { return expanded; } set { expanded = value; } }
+        /// Sets how many of the category's apps the Popular apps view is hiding, and whether it can be trimmed at all.
+        public void SetTrim(bool canTrim, int hiddenCount)
+        {
+            trimmed = canTrim; hidden = hiddenCount;
+            Raise("MoreText"); Raise("MoreVisibility");
+        }
+        public string MoreText { get { return expanded ? "Show fewer" : "Show " + hidden + " more"; } }
+        public Visibility MoreVisibility { get { return trimmed && (expanded || hidden > 0) ? Visibility.Visible : Visibility.Collapsed; } }
+    }
+
+    /// The apps the Popular apps view shows in each category before "Show more".
+    internal static class PopularApps
+    {
+        public static readonly string[] Keys = {
+            "googlechrome", "winget:Mozilla.Firefox", "brave", "winget:Opera.OperaGX",
+            "winget:Discord.Discord", "winget:9NKSQGP7F2NH", "winget:Zoom.Zoom", "winget:Telegram.TelegramDesktop",
+            "spotify", "winget:VideoLAN.VLC", "obs-studio", "winget:Audacity.Audacity",
+            "winget:ShareX.ShareX", "winget:dotPDN.PaintDotNet", "winget:GIMP.GIMP.3",
+            "winget:OpenAI.ChatGPT", "claude", "winget:Adobe.Acrobat.Reader.64-bit", "winget:TheDocumentFoundation.LibreOffice",
+            "winget:Valve.Steam", "winget:EpicGames.EpicGamesLauncher", "winget:GOG.Galaxy", "winget:Guru3D.Afterburner",
+            "winget:Bitwarden.Bitwarden", "malwarebytes", "winget:AgileBits.1Password",
+            "winget:qBittorrent.qBittorrent", "winget:Google.GoogleDrive", "dropbox",
+            "winget:AnyDesk.AnyDesk", "winget:Tailscale.Tailscale", "winget:Proton.ProtonVPN",
+            "winget:7zip.7zip", "winget:Microsoft.PowerToys", "winget:voidtools.Everything", "winget:AntibodySoftware.WizTree",
+            "winget:Microsoft.VisualStudioCode", "winget:Notepad++.Notepad++", "git.install", "python3",
+            "vcredist-all", "dotnet-desktopruntime",
+        };
+        static readonly HashSet<string> set = new HashSet<string>(Keys, StringComparer.OrdinalIgnoreCase);
+        public static bool Contains(string key) { return key != null && set.Contains(key); }
     }
 
     /// One entry in the Apps page category rail ("*" = all apps, "selected" = ticked apps, else a category name).
@@ -323,9 +358,11 @@ namespace Freshkit
         /// Store apps ("store") are winget entries with a Store product ID.
         static string SectionFor(string source) { return source == "github" ? "GITHUB" : source == "winget" || source == "store" ? "WINGET" : "PACKAGES"; }
 
-        public static bool AddPackage(bool winget, string id, string name) { return AddPackage(winget ? "winget" : "choco", id, name); }
+        public static bool AddPackage(bool winget, string id, string name) { return AddPackage(winget ? "winget" : "choco", id, name, null); }
+        public static bool AddPackage(string source, string id, string name) { return AddPackage(source, id, name, null); }
 
-        public static bool AddPackage(string source, string id, string name)
+        /// category: the Apps page section to file the app under (Categories.Guess), or null for none.
+        public static bool AddPackage(string source, string id, string name, string category)
         {
             List<string> lines = LoadLines();
             string section = SectionFor(source);
@@ -334,10 +371,26 @@ namespace Freshkit
             if (begin < 0) begin = lines.FindIndex(l => l.TrimEnd() == "::BEGIN_" + section);
             var pattern = new Regex(@"^::(PACKAGE|DISABLED|WINGET|GITHUB)\s+" + Regex.Escape(id) + @"\s*(\||$)", RegexOptions.IgnoreCase);
             for (int i = begin + 1; i < end; i++) if (pattern.IsMatch(lines[i])) return false;
-            // Session additions go above the first ::GROUP so they aren't filed under a built-in section.
+            string line = "::" + (section == "PACKAGES" ? "PACKAGE" : section) + " " + id + "|" + Clean(name) + "|";
+            if (category != null && category != "Other" && Array.IndexOf(Categories.Order, category) >= 0)
+            {
+                // File it at the end of that section's group for the category, starting the group if the section has none.
+                int group = lines.FindIndex(begin + 1, end - begin - 1, l => Regex.IsMatch(l.TrimEnd(), @"^::GROUP\s+" + Regex.Escape(category) + "$", RegexOptions.IgnoreCase));
+                if (group < 0) { lines.Insert(end, "::GROUP " + category); lines.Insert(end + 1, line); }
+                else
+                {
+                    int next = group + 1;
+                    while (next < end && !lines[next].StartsWith("::GROUP", StringComparison.OrdinalIgnoreCase)) next++;
+                    while (next > group + 1 && lines[next - 1].Trim().Length == 0) next--;
+                    lines.Insert(next, line);
+                }
+                SaveLines(lines);
+                return true;
+            }
+            // Uncategorised additions go above the first ::GROUP so they aren't filed under a built-in section.
             int at = end;
             for (int i = begin + 1; i < end; i++) if (lines[i].StartsWith("::GROUP", StringComparison.OrdinalIgnoreCase)) { at = i; break; }
-            lines.Insert(at, "::" + (section == "PACKAGES" ? "PACKAGE" : section) + " " + id + "|" + Clean(name) + "|");
+            lines.Insert(at, line);
             SaveLines(lines);
             return true;
         }
@@ -545,6 +598,34 @@ namespace Freshkit
             string c;
             if (Map.TryGetValue(key, out c)) return c;
             if (winget && Map.TryGetValue(key.ToLowerInvariant().Replace(" ", ""), out c)) return c;
+            return "Other";
+        }
+
+        // Words in an app's name or description that say which section it belongs in, checked in this order
+        // (so a "video editor" is Media before "editor" makes it Developer).
+        static readonly string[][] Keywords = {
+            new[] { "Runtimes", @"\b(runtime|redistributable|\.net framework)\b" },
+            new[] { "Browsers", @"\b(web )?browser\b" },
+            new[] { "Security", @"\b(password|antivirus|anti-?malware|malware|encrypt\w*|authenticator|2fa|firewall)\b" },
+            new[] { "Remote & network", @"\b(vpn|remote (desktop|access|control)|ssh|vnc|network|wi-?fi|dns)\b" },
+            new[] { "Messaging", @"\b(chat|messag\w*|messenger|e-?mail|mail client|video call\w*|voice call\w*|meetings?)\b" },
+            new[] { "Gaming & devices", @"\b(games?|gaming|game launcher|emulat\w+|controllers?|gamepad|mouse|keyboards?|rgb|peripherals?|overclock\w*|fps)\b" },
+            new[] { "Media", @"\b(video|audio|music|media|player|stream\w*|podcasts?|codecs?|recorder|recording|dj|subtitles?)\b" },
+            new[] { "Imaging & 3D", @"\b(image|images|photos?|paint\w*|draw\w*|3d|graphics|screenshots?|vector|pixel|camera|cad)\b" },
+            new[] { "Documents & AI", @"\b(pdf|office|documents?|notes?|note-taking|writing|word processor|spreadsheet|ebooks?|ai|chatgpt|assistant|llm)\b" },
+            new[] { "Cloud & downloads", @"\b(cloud|sync\w*|download\w*|torrent\w*|ftp|file sharing)\b" },
+            new[] { "Developer", @"\b(develop\w*|ide|code|coding|editor|git|compiler|sdk|terminal|programming|database|api|debug\w*)\b" },
+            new[] { "Utilities", @"\b(utilit\w+|tools?|cleaner|uninstall\w*|archiv\w*|zip|disk|file manager|clipboard|search|benchmark|monitor\w*)\b" },
+        };
+
+        /// The section for an app added from search or from this PC: the built-in list first, then its name and description.
+        public static string Guess(string id, bool winget, string name, string summary)
+        {
+            string c = For(id, winget);
+            if (c != "Other") return c;
+            if (!string.IsNullOrEmpty(name) && Map.TryGetValue(Regex.Replace(name.ToLowerInvariant(), @"[^a-z0-9.+]", ""), out c)) return c;
+            string text = (name ?? "") + " " + (summary ?? "");
+            foreach (string[] rule in Keywords) if (Regex.IsMatch(text, rule[1], RegexOptions.IgnoreCase)) return rule[0];
             return "Other";
         }
 

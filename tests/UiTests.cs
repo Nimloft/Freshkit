@@ -53,7 +53,7 @@ namespace Freshkit
             }
             string[] pages = { "PageApps", "PageTweaks", "PageDrivers", "PageProgress", "PageUpdates", "PageSettings" };
             string[] navs = { "NavApps", "NavTweaks", "NavDrivers", "NavProgress", "NavUpdates", "NavSettings" };
-            SetField(ui, "pages", pages); SetField(ui, "navs", navs); SetField(ui, "online", true); SetField(ui, "categoryFilter", "*");
+            SetField(ui, "pages", pages); SetField(ui, "navs", navs); SetField(ui, "online", true); SetField(ui, "categoryFilter", "popular"); SetField(ui, "expandedGroups", new HashSet<string>(StringComparer.OrdinalIgnoreCase));
             for (int i = 0; i < navs.Length; i++)
             {
                 string page = pages[i]; Get<RadioButton>(ui, navs[i]).Checked += delegate { Call(ui, "ShowPage", page); };
@@ -186,6 +186,25 @@ namespace Freshkit
                 var store = all.Find(a => a.Id == "9NKSQGP7F2NH");
                 Check(store != null && store.IsWinget && store.SourceLabel == "Store", "Microsoft Store entries are labelled as Store apps");
                 var rail = Field<ObservableCollection<CategoryFilter>>(ui, "rail");
+                Check(PopularApps.Keys.All(k => all.Exists(a => string.Equals(a.Key, k, StringComparison.OrdinalIgnoreCase))),
+                    "Every popular app is in the built-in catalog: " + string.Join(", ", PopularApps.Keys.Where(k => !all.Exists(a => string.Equals(a.Key, k, StringComparison.OrdinalIgnoreCase))).ToArray()));
+                rail.First(c => c.Key == "popular").IsChecked = true;
+                var appGroups = Field<ObservableCollection<AppGroup>>(ui, "groups");
+                Check(rail[0].Key == "popular" && all.TrueForAll(a => (a.Visibility == Visibility.Visible) == (a.IsPopular || a.IsSelected))
+                    && appGroups.All(g => g.Visibility == Visibility.Visible) && all.Count(a => a.Visibility == Visibility.Visible) < 60,
+                    "Popular apps view lists each category's popular and ticked apps, with every category still there");
+                var gaming = appGroups.First(g => g.Name == "Gaming & devices");
+                Check(gaming.MoreVisibility == Visibility.Visible && gaming.MoreText == "Show " + gaming.Items.Count(a => !a.IsPopular && !a.IsSelected) + " more", "A trimmed category offers to show the rest (" + gaming.MoreText + ")");
+                gaming.Expanded = true; Call(ui, "ApplyFilter");
+                Check(gaming.Items.All(a => a.Visibility == Visibility.Visible) && gaming.MoreText == "Show fewer"
+                    && appGroups.First(g => g.Name == "Utilities").Items.Any(a => a.Visibility == Visibility.Collapsed), "Show more opens only that category");
+                gaming.Expanded = false; Call(ui, "ApplyFilter");
+                Get<TextBox>(ui, "SearchBox").Text = "retroarch";
+                Check(Field<string>(ui, "categoryFilter") == "*" && all.Find(a => a.Id == "Libretro.RetroArch").Visibility == Visibility.Visible, "Search finds apps outside the popular list");
+                Get<TextBox>(ui, "SearchBox").Text = "";
+                Check(Field<string>(ui, "categoryFilter") == "popular" && all.Find(a => a.Id == "Libretro.RetroArch").Visibility == Visibility.Collapsed, "Clearing the search returns to the popular view");
+                rail.First(c => c.Key == "*").IsChecked = true;
+                Check(all.TrueForAll(a => a.Visibility == Visibility.Visible) && appGroups.All(g => g.MoreVisibility == Visibility.Collapsed), "All apps lists the whole catalog with no Show more links");
                 rail.First(c => c.Key == "Runtimes").IsChecked = true;
                 Check(all.TrueForAll(a => (a.Visibility == Visibility.Visible) == (a.Category == "Runtimes")), "Picking a category shows only that category");
                 Get<TextBox>(ui, "SearchBox").Text = "chrome";
@@ -628,7 +647,7 @@ namespace Freshkit
                     foreach (AppItem a in apps) a.IsSelected = a.DefaultOn;
                     apps[0].Installed = true;
                     Field<ObservableCollection<AppGroup>>(ui, "groups")[0].Items[0].Installed = true;
-                    Call(ui, "Navigate", "NavApps");
+                    Call(ui, "Navigate", "NavApps"); Field<ObservableCollection<CategoryFilter>>(ui, "rail").First(c => c.Key == "popular").IsChecked = true; Call(ui, "ApplyFilter");
                     Render(ui, "apps", 1264, 801);
                     Render(ui, "apps-small", 1064, 641);
                     var compactOptions = FindButton(Get<ItemsControl>(ui, "GroupList"), "app-card-options");
@@ -677,7 +696,7 @@ namespace Freshkit
                     for (int i = 0; i < profiles.Items.Count; i++) if ((profiles.Items[i] as string ?? "") == "Starter: essentials") profiles.SelectedIndex = i;
                     apps.First(a => a.Id == "Discord.Discord").IsSelected = true; apps.First(a => a.Id == "Valve.Steam").IsSelected = true;
                     Get<TextBlock>(ui, "StatusText").Text = "Ready";
-                    Call(ui, "Navigate", "NavApps");
+                    Call(ui, "Navigate", "NavApps"); Field<ObservableCollection<CategoryFilter>>(ui, "rail").First(c => c.Key == "popular").IsChecked = true; Call(ui, "ApplyFilter");
                     Render(ui, "readme-apps", 1264, 801);
                     Call(ui, "OpenInstallPlan");
                     var readinessRequest = (PreflightRequest)Call(ui, "ReviewPreflightRequest");

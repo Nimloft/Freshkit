@@ -729,7 +729,7 @@
         <Border Grid.Row="1" Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="7,7,0,0" Padding="12,9">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <ComboBox x:Name="CategoryRail" Width="196" AutomationProperties.Name="Catalog view or category" ToolTip="View the entire catalog, selected apps or one category">
+            <ComboBox x:Name="CategoryRail" Width="196" AutomationProperties.Name="Catalog view or category" ToolTip="View popular apps, the entire catalog, selected apps or one category">
               <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/></DataTemplate></ComboBox.ItemTemplate>
             </ComboBox>
             <Grid Grid.Column="1" Margin="12,0,20,0">
@@ -781,6 +781,7 @@
                       <Border Background="{StaticResource LibraryPanel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,5">
                         <DockPanel>
                           <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{Binding ToggleText}" Tag="group-toggle"/>
+                          <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="{Binding MoreText}" Tag="group-more" Visibility="{Binding MoreVisibility}" Margin="0,0,18,0" ToolTip="Show or hide the rest of this category"/>
                           <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <TextBlock Text="{Binding CountText}" FontSize="11.5" Foreground="{StaticResource Subtle}" Margin="12,0,0,0" VerticalAlignment="Center"/>
