@@ -115,7 +115,7 @@ namespace Freshkit
             summary.Text = warnings == 0 ? "Checks complete · no issues detected" : warnings + (warnings == 1 ? " check needs" : " checks need") + " attention. You can continue with these warnings.";
             summary.Text += " · " + reviewPreflight.CheckedUtc.ToLocalTime().ToString("HH:mm:ss");
             var readyExpander = Get<Expander>("ReviewPreflightReady");
-            readyExpander.Header = ready + " passed checks";
+            readyExpander.Header = ready + (ready == 1 ? " passed check" : " passed checks");
             readyExpander.Visibility = ready > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }

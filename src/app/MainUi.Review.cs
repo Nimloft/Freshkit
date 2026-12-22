@@ -87,16 +87,16 @@ namespace Freshkit
             if (running) return;
             reviewInitializing = true;
             int n = 0, installed = 0;
-            var appText = new StringBuilder();
+            StringBuilder appText = new StringBuilder(), appIds = new StringBuilder(); // names in the list; package IDs and switches in its tooltip
             foreach (AppItem app in apps) if (app.IsSelected)
             {
                 n++; if (app.Installed) installed++;
-                if (appText.Length > 0) appText.AppendLine().AppendLine();
+                if (appText.Length > 0) { appText.AppendLine(); appIds.AppendLine(); }
                 appText.Append(app.Name);
                 if (app.Edition != null) appText.Append(" · ").Append(app.Edition);
                 appText.Append(" · ").Append(app.SourceLabel);
                 if (app.Installed) appText.Append(" · Installed");
-                appText.AppendLine().Append(app.Subtitle);
+                appIds.Append(app.Name).Append(": ").Append(app.Subtitle);
             }
             int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count;
             int removals = (debloat == null ? 0 : debloat.SelectedApps().Count) + (oemApps == null ? 0 : SelectedOemApps().Count);
@@ -115,6 +115,7 @@ namespace Freshkit
             Get<TextBlock>("ReviewAppsDetail").Text = (n > 0 ? appText.ToString() : "No apps selected.") +
                 (steam ? "\n\nSteam libraries to reconnect:\n" + string.Join("\n", pendingSteamLibraries.ToArray()) : "") +
                 (manualApps != null && manualApps.Count > 0 ? "\n\nManual install checklist:\n" + string.Join("\n", manualApps.ToArray()) : "");
+            Get<TextBlock>("ReviewAppsDetail").ToolTip = n > 0 ? appIds.ToString() : null;
             Get<TextBlock>("ReviewInstalled").Text = installed > 0 ? installed + (installed == 1 ? " selected app was" : " selected apps were") + " detected as installed. Choose whether to update below." : "Installed status is based on Scan this PC; unmarked apps may already be installed.";
             Get<CheckBox>("ReviewUpgrade").IsChecked = true;
             RefreshReviewEstimate();
@@ -186,7 +187,7 @@ namespace Freshkit
             if (edge) details.AppendLine("Remove: Microsoft Edge (force removal; some Windows features rely on it)");
             var oem = oemApps == null ? new List<OemApp>() : SelectedOemApps();
             foreach (var app in oem) details.AppendLine("Remove: " + app.Name + " (" + app.Maker + ")");
-            bool hasChanges = pending + removals + oem.Count > 0 || edge;
+            bool hasChanges = pending + removals > 0 || edge;
             Get<TextBlock>("ReviewTweaksDetail").Text = selected + " selected · " + pending + " pending · " + (selected - pending) + " already current\n" + (details.Length > 0 ? details.ToString().TrimEnd() : "No Windows changes selected.");
             var option = Get<CheckBox>("ReviewTweaks");
             option.IsEnabled = hasChanges;
@@ -203,7 +204,7 @@ namespace Freshkit
             bool hasTweaks = Get<CheckBox>("ReviewTweaks").IsEnabled && Get<CheckBox>("ReviewTweaks").IsChecked == true;
             int count = 0; foreach (AppItem app in apps) if (app.IsSelected) count++;
             int tweaks = hasTweaks && debloat != null ? debloat.PendingFeatures().Count : 0;
-            int removals = hasTweaks && debloat != null ? debloat.SelectedApps().Count + (Get<CheckBox>("ForceEdgeSwitch").IsChecked == true ? 1 : 0) : 0;
+            int removals = !hasTweaks ? 0 : (debloat == null ? 0 : debloat.SelectedApps().Count) + (oemApps == null ? 0 : SelectedOemApps().Count) + (Get<CheckBox>("ForceEdgeSwitch").IsChecked == true ? 1 : 0);
             Get<TextBlock>("ReviewSummary").Text = count + (count == 1 ? " app" : " apps") + " · " + tweaks + (tweaks == 1 ? " tweak" : " tweaks") + " · " + removals + (removals == 1 ? " removal" : " removals");
             bool hasRestore = pendingCopySettings && Get<CheckBox>("ReviewRestore").IsChecked == true && Get<CheckBox>("ReviewRestore").Tag != null;
             if (hasRestore) Get<TextBlock>("ReviewSummary").Text += " · settings restore";

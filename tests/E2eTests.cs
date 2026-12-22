@@ -341,6 +341,7 @@ namespace Freshkit
         {
             Call("Log", "e2e activity line");
             bool open = Get<TextBox>("LogBox").Visibility == Visibility.Visible;
+            Check(Shown("BtnCopyLog") == open && Shown("BtnClearLog") == open, "Copy and Clear show only with the activity log");
             Press("BtnToggleLog");
             Check((Get<TextBox>("LogBox").Visibility == Visibility.Visible) != open, "Activity toggle opens and closes the log");
             if (Get<TextBox>("LogBox").Visibility != Visibility.Visible) Press("BtnToggleLog");
@@ -598,6 +599,16 @@ namespace Freshkit
             Press("RestorePointSwitch"); Press("RestorePointSwitch");
             captured.Clear(); Press("BtnTweakRefresh"); WaitFor(() => !F<bool>("tweakScanActive"), 20000);
             Check(F<bool>("tweaksScanned"), "Refresh re-reads tweak state (read-only)");
+            // A manufacturer app on its own is enough to review a setup, and it's counted there.
+            WaitFor(() => F<bool>("oemScanned"), 30000);
+            var maker = new OemApp { Id = "appx:Fixture.Maker", Kind = "appx", Target = "Fixture.Maker", Name = "Fixture maker app", Maker = "Fixture", CanRemove = true };
+            Call("ShowOemApps", new List<OemApp> { maker });
+            Check(!Get<Button>("BtnInstall").IsEnabled, "Review setup is off with nothing selected");
+            maker.IsSelected = true;
+            Check(Get<Button>("BtnInstall").IsEnabled, "One manufacturer app to remove enables Review setup");
+            Press("NavApps"); Press("BtnInstall");
+            Check(Shown("ReviewSheet") && Text("ReviewSummary").Contains("1 removal"), "The review counts manufacturer apps (" + Text("ReviewSummary") + ")");
+            CloseOverlays(); maker.IsSelected = false; Call("ShowOemApps", new List<OemApp>()); Press("NavTweaks");
             // Apply: confirm, then the elevated job carries Win11Debloat's switches.
             MenuPress("BtnTweakQuickSelect", "Recommended", "BtnTweakRecommended");
             elevated.Clear();

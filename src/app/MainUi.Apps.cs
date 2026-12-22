@@ -384,7 +384,7 @@ namespace Freshkit
             foreach (AppItem a in apps) if (a.IsSelected) { n++; if (a.Installed) detected++; }
             Get<TextBlock>("SelCount").Text = n + (n == 1 ? " app selected" : " apps selected") + (detected > 0 ? " · " + detected + " already installed" : "");
             UpdateRailCounts();
-            int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count, removals = debloat == null ? 0 : debloat.SelectedApps().Count;
+            int tweaks = debloat == null ? 0 : debloat.PendingFeatures().Count, removals = (debloat == null ? 0 : debloat.SelectedApps().Count) + (oemApps == null ? 0 : SelectedOemApps().Count);
             var extra = new List<string>();
             if (tweaks > 0) extra.Add(tweaks + " Windows tweak" + (tweaks == 1 ? "" : "s"));
             if (debloat != null && debloat.SelectedFeatures().Count > tweaks) extra.Add((debloat.SelectedFeatures().Count - tweaks) + " selected settings already current");
@@ -425,6 +425,7 @@ namespace Freshkit
         {
             bool custom;
             var editor = new Window { Title = "Edit session list", Owner = Window, Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA") };
+            editor.Resources.MergedDictionaries.Add(Window.Resources);
             var panel = new DockPanel { Margin = new Thickness(16) };
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);

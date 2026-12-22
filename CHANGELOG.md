@@ -21,6 +21,8 @@ What changed in each version of Freshkit. Downloads are on the [releases page](h
 ### Changed
 - Freshkit is now published by Nimloft, with a new About window (select the logo) and a teal design.
 - Freshkit is released under the MIT licence.
+- The setup review lists apps by name and source. Point at the list to see package IDs and installer options.
+- Copy and Clear for the activity log only show while it's open, and Backup tick boxes and dialog scrollbars match the theme.
 
 ### Fixed
 - Afterclip and Sleekmeeter update again after their move to Nimloft, without having to confirm them first.
@@ -28,6 +30,8 @@ What changed in each version of Freshkit. Downloads are on the [releases page](h
 - A beta version is no longer replaced by an older release, and is offered the final release when it's out.
 - GitHub apps installed by a setup .exe are no longer updated with an MSI, which could install a second copy.
 - A PC copy with only saved settings or drivers can be restored, and a copy's saved drivers are ticked in the review.
+- Selecting only manufacturer apps to remove now enables Review setup, and the review counts them.
+- Progress no longer says "All done" when the check after setup found something that needs attention.
 - Importing an older recipe no longer hides apps added to Freshkit since it was exported.
 
 ## 1.0.0 (27 November 2026)

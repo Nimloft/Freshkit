@@ -225,6 +225,7 @@ namespace Freshkit
         {
             logOpen = open;
             Get<TextBox>("LogBox").Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            foreach (string button in new[] { "BtnCopyLog", "BtnClearLog" }) Get<Button>(button).Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             Get<TextBlock>("ToggleLogGlyph").Text = open ? "" : "";
         }
 

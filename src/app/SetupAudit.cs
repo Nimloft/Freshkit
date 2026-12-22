@@ -81,13 +81,15 @@ namespace Freshkit
     {
         public DateTime CheckedUtc;
         public readonly List<AuditRow> Rows = new List<AuditRow>();
+        /// Everything the check found wrong. Unknown is missing evidence, so it's counted separately.
+        public int Attention { get { int n = 0; foreach (var row in Rows) if (row.Status != "Verified" && row.Status != "Unknown") n++; return n; } }
         public string Summary
         {
             get
             {
-                int verified = 0, attention = 0, unknown = 0;
-                foreach (var row in Rows) if (row.Status == "Verified") verified++; else if (row.Status == "Unknown") unknown++; else attention++;
-                return verified + " verified · " + attention + " need attention · " + unknown + " unknown";
+                int verified = 0, unknown = 0, attention = Attention;
+                foreach (var row in Rows) if (row.Status == "Verified") verified++; else if (row.Status == "Unknown") unknown++;
+                return verified + " verified · " + attention + (attention == 1 ? " needs" : " need") + " attention · " + unknown + " unknown";
             }
         }
     }

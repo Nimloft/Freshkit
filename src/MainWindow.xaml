@@ -452,6 +452,32 @@
 
     <SolidColorBrush x:Key="LibraryPanel" Color="#131925"/>
     <SolidColorBrush x:Key="RowSelected" Color="#14302D"/>
+    <Style x:Key="TickBox" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="{StaticResource Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <DockPanel Background="Transparent">
+              <Border x:Name="tick" DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="3" BorderThickness="1" BorderBrush="{StaticResource Subtle}" VerticalAlignment="Center">
+                <TextBlock x:Name="glyph" Text="&#xE73E;" FontFamily="{StaticResource Icons}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentText}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              </Border>
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </DockPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tick" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="tick" Property="Background" Value="{StaticResource Accent}"/>
+                <Setter TargetName="tick" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                <Setter TargetName="glyph" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="CatalogRow" TargetType="CheckBox">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Height" Value="42"/>
@@ -1237,11 +1263,11 @@
                   </Border.ToolTip>
                   <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="23"/><RowDefinition Height="17"/></Grid.RowDefinitions>
-                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Foreground="{StaticResource Text}" VerticalAlignment="Top"
+                    <CheckBox Style="{StaticResource TickBox}" IsChecked="{Binding IsSelected, Mode=TwoWay}" VerticalAlignment="Top"
                               AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding DisplayDetail}">
                       <TextBlock Text="{Binding ShortName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
                     </CheckBox>
-                    <TextBlock Grid.Row="1" Text="{Binding DisplayStatus}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="18,0,0,0">
+                    <TextBlock Grid.Row="1" Text="{Binding DisplayStatus}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="24,0,0,0">
                       <TextBlock.Style>
                         <Style TargetType="TextBlock">
                           <Setter Property="Foreground" Value="{StaticResource Accent}"/>
@@ -1334,8 +1360,8 @@
               <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="3" Margin="0,5,0,0" Foreground="{StaticResource Accent}" Background="#222B3B" BorderThickness="0" Visibility="Collapsed" Width="420" HorizontalAlignment="Left"/>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal">
-              <Button x:Name="BtnCopyLog" Style="{StaticResource Ghost}" Content="Copy"/>
-              <Button x:Name="BtnClearLog" Style="{StaticResource Ghost}" Content="Clear"/>
+              <Button x:Name="BtnCopyLog" Style="{StaticResource Ghost}" Content="Copy" ToolTip="Copy the activity log" Visibility="Collapsed"/>
+              <Button x:Name="BtnClearLog" Style="{StaticResource Ghost}" Content="Clear" ToolTip="Clear the activity log" Visibility="Collapsed"/>
               <Button x:Name="BtnToggleLog" Style="{StaticResource Ghost}">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock x:Name="ToggleLogGlyph" Text="&#xE70E;" FontFamily="{StaticResource Icons}" FontSize="11" VerticalAlignment="Center" Margin="0,0,7,0"/>

@@ -161,7 +161,7 @@ namespace Freshkit
             check(html.Contains("Bad &lt;App&gt;") && !html.Contains("Bad <App>") && !html.Contains("Sam Doe") && html.Contains("%USERPROFILE%"), "The report escapes HTML and contains no user name or user folder");
             int appsTable = html.IndexOf("<h2>Apps and drivers</h2>", StringComparison.Ordinal);
             check(appsTable > 0 && html.IndexOf("Bad &lt;App&gt;", appsTable, StringComparison.Ordinal) < html.IndexOf("7-Zip", appsTable, StringComparison.Ordinal), "Failed apps are listed first");
-            check(html.Contains("1 verified &#183; 1 need attention") && html.Contains(">Missing<"), "Verification issues are included in the report");
+            check(html.Contains("1 verified &#183; 1 needs attention") && html.Contains(">Missing<"), "Verification issues are included in the report");
 
             // Versions
             var btVersions = AppOptions.Versions("winget", "Microsoft.VisualStudio.2022.BuildTools");
@@ -190,7 +190,7 @@ namespace Freshkit
             // Recipes from older catalogs keep newer built-in apps available
             string old = System.Text.RegularExpressions.Regex.Replace(builtin, @"(?m)^::DISABLED (Microsoft\.VisualStudio\.BuildTools|OpenRGB\.OpenRGBEffectsPlugin)\|.*\r?\n", "");
             old = System.Text.RegularExpressions.Regex.Replace(old, @"(?ms)^::BEGIN_REQUIRES.*?^::END_REQUIRES\r?\n", "");
-            old = System.Text.RegularExpressions.Regex.Replace(old, @"(?m)^::PROFILE Starter: developer\|.*\r?\n", "");
+            old = System.Text.RegularExpressions.Regex.Replace(old, @"(?m)^::PROFILE Starter: Developer\|.*\r?\n", "");
             old = old.Replace("::DISABLED python3|Python 3|", "::DISABLED python313|Python 3.13|");
             int added;
             string merged = CatalogMerge.AddMissing(old, builtin, out added);
@@ -198,7 +198,7 @@ namespace Freshkit
             var mergedTools = mergedList.Packages.Find(p => p.Id == buildTools);
             check(added == 2 && mergedTools != null && !mergedTools.Enabled && mergedTools.Category == "Developer" && mergedTools.Parameters.Contains("VCTools") && mergedList.Packages.Exists(p => p.Id == "OpenRGB.OpenRGBEffectsPlugin" && p.Category == "Gaming & devices"), "Applying an older recipe adds newer built-in apps, unticked, in their categories");
             check(!mergedList.Packages.Exists(p => p.Id == "python3") && mergedList.Packages.Exists(p => p.Id == "python313"), "A recipe's chosen version is not joined by the family's default version");
-            check(AppDependencies.Parse(merged).ContainsKey("winget:OpenRGB.OpenRGBEffectsPlugin") && mergedList.Saved.Exists(s => s.Name == "Starter: developer"), "Missing dependencies and starter profiles are added too");
+            check(AppDependencies.Parse(merged).ContainsKey("winget:OpenRGB.OpenRGBEffectsPlugin") && mergedList.Saved.Exists(s => s.Name == "Starter: Developer"), "Missing dependencies and starter profiles are added too");
             int again; CatalogMerge.AddMissing(builtin, builtin, out again);
             check(again == 0, "The current catalog merges with nothing to add");
 

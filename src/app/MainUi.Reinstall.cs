@@ -62,6 +62,7 @@ namespace Freshkit
         {
             var window = new Window { Title = title, Owner = Window, Width = 760, Height = 640, MinWidth = 540, MinHeight = 360,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA"), FontFamily = Window.FontFamily };
+            window.Resources.MergedDictionaries.Add(Window.Resources);
             panel = new DockPanel { Margin = new Thickness(24) };
             window.Content = panel;
             return window;

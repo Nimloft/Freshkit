@@ -252,7 +252,7 @@ namespace Freshkit
                 Check(all.TrueForAll(a => (a.Visibility == Visibility.Visible) == a.IsSelected), "Selected filter shows exactly the ticked apps");
                 rail.First(c => c.Key == "*").IsChecked = true;
                 var box = Get<ComboBox>(ui, "ProfileBox");
-                int starter = -1; for (int i = 0; i < box.Items.Count; i++) if ((box.Items[i] as string ?? "").StartsWith("Starter: essentials")) starter = i;
+                int starter = -1; for (int i = 0; i < box.Items.Count; i++) if ((box.Items[i] as string ?? "").StartsWith("Starter: Essentials")) starter = i;
                 Check(ui.Window.FindName("BtnAppsMore") is Button && System.Windows.Automation.AutomationProperties.GetName((Button)ui.Window.FindName("BtnAppsMore")) == "More actions" && System.Windows.Automation.AutomationProperties.GetName((Button)ui.Window.FindName("BtnReviewClose")) == "Close review", "Icon-only buttons have accessible names");
                 Check(starter > 0 && !box.Items.Contains("List defaults") && ui.Window.FindName("BtnDefaults") == null, "Starter profiles are offered in the profile picker and there is no list-defaults selection");
                 var tweaksBefore = Field<object>(ui, "debloat") == null ? 0 : ((System.Collections.ICollection)Field<object>(ui, "debloat").GetType().GetMethod("SelectedFeatures").Invoke(Field<object>(ui, "debloat"), null)).Count;
@@ -524,7 +524,7 @@ namespace Freshkit
                 Check(!FindNamed<Button>(busyPreview, "DriverPreviewContinue").IsEnabled, "A cached driver report cannot enable Continue while a fresh scan is pending"); busyPreview.Close(); SetField(ui, "driverPreviewBusy", false);
                 Check(Get<Grid>(ui, "ReviewSheet").Visibility == Visibility.Visible && !Field<bool>(ui, "running"), "Opening review does not start setup");
                 Check(!Get<RadioButton>(ui, "NavApps").IsEnabled && !Get<TextBox>(ui, "SearchBox").IsEnabled, "Review prevents keyboard editing of selections behind the sheet");
-                Check(Get<TextBlock>(ui, "ReviewAppsDetail").Text.Contains(first.Name) && Get<TextBlock>(ui, "ReviewAppsDetail").Text.Contains(first.Id), "Review lists selected app names and package IDs");
+                Check(Get<TextBlock>(ui, "ReviewAppsDetail").Text.Contains(first.Name) && (Get<TextBlock>(ui, "ReviewAppsDetail").ToolTip as string ?? "").Contains(first.Id), "Review lists selected app names, with package IDs in the tooltip");
                 Get<CheckBox>(ui, "ReviewDrivers").IsChecked = false;
                 Get<CheckBox>(ui, "ReviewUpgrade").IsChecked = true;
                 var spec = (JobSpec)Call(ui, "BuildReviewedJob");
@@ -588,7 +588,7 @@ namespace Freshkit
                 Call(ui, "CompletePostAudit", auditGeneration - 1, auditEpoch, auditReport);
                 Check(Field<AuditReport>(ui, "postAuditReport") == null, "Obsolete verification callbacks cannot populate current results");
                 Call(ui, "CompletePostAudit", auditGeneration, auditEpoch, auditReport);
-                Check(Get<TextBlock>(ui, "VerificationSummary").Text.Contains("need attention") && Get<Button>(ui, "BtnViewVerification").IsEnabled, "Completed verification appears separately on Progress");
+                Check(Get<TextBlock>(ui, "VerificationSummary").Text.Contains("attention") && Get<Button>(ui, "BtnViewVerification").IsEnabled, "Completed verification appears separately on Progress");
                 Call(ui, "InvalidateAuditResults");
                 Call(ui, "CompletePostAudit", auditGeneration, auditEpoch, auditReport);
                 Check(Field<AuditReport>(ui, "postAuditReport") == null, "A new system-changing job invalidates older verification results");
@@ -614,6 +614,7 @@ namespace Freshkit
                     Call(ui, "ShowSnapshot", new RunSnapshot { Status = "Completed", When = DateTime.Now }, false, false); Call(ui, "ShowSetupSteps", false);
                     int shownGeneration = (int)Call(ui, "BeginPostAudit", auditTarget); Call(ui, "CompletePostAudit", shownGeneration, Field<int>(ui, "tweakStateEpoch"), auditReport);
                     foreach (string page in Field<string[]>(ui, "pages")) Get<FrameworkElement>(ui, page).Visibility = page == "PageProgress" ? Visibility.Visible : Visibility.Collapsed;
+                    Check(Get<TextBlock>(ui, "RunTitle").Text.Contains("needs attention") && Get<TextBlock>(ui, "RunDetail").Text.StartsWith("1 item needs"), "Progress doesn't say All done when verification found a problem");
                     Render(ui, "verification-progress-small", 1064, 641);
                     Render(ui, "verification-progress", 1264, 801);
                     var progressRoot = (FrameworkElement)ui.Window.Content; var viewVerification = Get<Button>(ui, "BtnViewVerification"); var verificationOrigin = viewVerification.TranslatePoint(new Point(), progressRoot);
@@ -684,6 +685,7 @@ namespace Freshkit
                     var states = new Dictionary<string, string>();
                     states[debloat.Categories[0].Toggles[0].FeatureId] = "Applied";
                     Call(ui, "CompleteTweakDetection", states, new List<string> { debloat.Apps[0].AppId }, true, new List<string>(), true, new List<string>());
+                    Call(ui, "ShowPage", "PageTweaks"); // the renders above switched pages without the tabs
                     Render(ui, "tweaks-small", 1064, 641); Render(ui, "tweaks", 1264, 801);
                     Get<TextBox>(ui, "TweakSearch").Text = "remove apps";
                     Get<CheckBox>(ui, "OnlyInstalledRemovals").IsChecked = true; Call(ui, "FilterTweaks");
@@ -743,7 +745,7 @@ namespace Freshkit
                     foreach (AppItem a in apps) { a.IsSelected = false; a.Installed = false; }
                     foreach (var g in Field<ObservableCollection<AppGroup>>(ui, "groups")) foreach (var a in g.Items) a.Installed = false;
                     var profiles = Get<ComboBox>(ui, "ProfileBox");
-                    for (int i = 0; i < profiles.Items.Count; i++) if ((profiles.Items[i] as string ?? "") == "Starter: essentials") profiles.SelectedIndex = i;
+                    for (int i = 0; i < profiles.Items.Count; i++) if ((profiles.Items[i] as string ?? "") == "Starter: Essentials") profiles.SelectedIndex = i;
                     apps.First(a => a.Id == "Discord.Discord").IsSelected = true; apps.First(a => a.Id == "Valve.Steam").IsSelected = true;
                     Get<TextBlock>(ui, "StatusText").Text = "Ready";
                     Call(ui, "Navigate", "NavApps"); Field<ObservableCollection<CategoryFilter>>(ui, "rail").First(c => c.Key == "popular").IsChecked = true; Call(ui, "ApplyFilter");
@@ -767,6 +769,14 @@ namespace Freshkit
                     Get<TextBox>(ui, "TweakSearch").Text = "";
                     Call(ui, "Navigate", "NavTweaks"); Get<TextBlock>(ui, "StatusText").Text = "Ready";
                     Render(ui, "readme-tweaks", 1264, 801);
+                    Get<RadioButton>(ui, "NavUpdates").IsChecked = true;
+                    Get<ItemsControl>(ui, "UpdateList").ItemsSource = new[] {
+                        new UpdateItem { Source = "winget", Id = "Mozilla.Firefox", Name = "Mozilla Firefox", Current = "144.0", Available = "145.0" },
+                        new UpdateItem { Source = "github", Id = "Nimloft/Afterclip", Name = "Afterclip", Current = "1.9.0", Available = "1.10.0" },
+                        new UpdateItem { Source = "choco", Id = "obs-studio", Name = "OBS Studio", Current = "31.0", Available = "32.0" } };
+                    Get<TextBlock>(ui, "UpdatesStatus").Text = "3 updates available."; Get<Button>(ui, "BtnUpdateSelected").Visibility = Visibility.Visible;
+                    Get<TextBlock>(ui, "ScheduleStatus").Text = "Off"; Get<TextBlock>(ui, "SelfUpdateStatus").Text = "Version 1.1.0"; Get<TextBlock>(ui, "ChocoStatus").Text = "Chocolatey 2.5.1"; Get<TextBlock>(ui, "ChocoDetail").Text = "Updated to the latest stable release automatically before each install.";
+                    Render(ui, "updates", 1264, 801); Render(ui, "updates-small", 1064, 641);
                     Call(ui, "Navigate", "NavDrivers");
                     Render(ui, "readme-drivers", 1264, 801);
                     var backupTime = Get<ComboBox>(ui, "DailyBackupTime"); var backupKeep = Get<ComboBox>(ui, "DailyBackupKeep");
@@ -788,6 +798,7 @@ namespace Freshkit
                     var verified = new AuditReport { CheckedUtc = DateTime.UtcNow };
                     foreach (string name in new[] { "Mozilla Firefox", "7-Zip", "VLC media player", "Discord", "Steam" }) verified.Rows.Add(new AuditRow { Category = "Apps", Key = name, Name = name, Status = "Verified", Detail = "Installed" });
                     int readmeGeneration = (int)Call(ui, "BeginPostAudit", auditTarget); Call(ui, "CompletePostAudit", readmeGeneration, Field<int>(ui, "tweakStateEpoch"), verified);
+                    Check(Get<TextBlock>(ui, "RunTitle").Text == "All done", "A clean recheck restores the finished heading");
                     Get<TextBlock>(ui, "StatusText").Text = "Setup finished";
                     Render(ui, "readme-progress", 1264, 801);
                     SetField(ui, "sessionSetup", null);

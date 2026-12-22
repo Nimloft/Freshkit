@@ -361,8 +361,8 @@
 ::END_REQUIRES
 ::BEGIN_PROFILES
 :: Starter selections. ::PROFILE Name|apps=id,winget:Id,... (omit tweaks=/remove= to leave Windows tweaks unchanged).
-::PROFILE Starter: essentials|apps=winget:Mozilla.Firefox,winget:7zip.7zip,winget:VideoLAN.VLC,winget:Notepad++.Notepad++,winget:SumatraPDF.SumatraPDF,winget:voidtools.Everything,winget:Microsoft.PowerToys,vcredist-all,dotnet-desktopruntime,dotnet-8.0-desktopruntime
-::PROFILE Starter: gaming|apps=winget:Mozilla.Firefox,winget:Discord.Discord,winget:Valve.Steam,winget:EpicGames.EpicGamesLauncher,playnite,obs-studio,spotify,winget:7zip.7zip,winget:VideoLAN.VLC,vcredist-all,dotnet-desktopruntime,dotnet-8.0-desktopruntime
-::PROFILE Starter: developer|apps=winget:Mozilla.Firefox,git.install,winget:GitHub.cli,winget:GitHub.GitHubDesktop,winget:Microsoft.VisualStudioCode,nodejs-lts,python3,winget:Notepad++.Notepad++,winget:WinMerge.WinMerge,winget:PuTTY.PuTTY,winget:WinSCP.WinSCP,winget:7zip.7zip,winget:voidtools.Everything,winget:Microsoft.PowerToys,vcredist-all,dotnet-desktopruntime,dotnet-8.0-desktopruntime
-::PROFILE Starter: office & family|apps=winget:Mozilla.Firefox,winget:TheDocumentFoundation.LibreOffice,winget:SumatraPDF.SumatraPDF,winget:Zoom.Zoom,winget:VideoLAN.VLC,winget:7zip.7zip,winget:Bitwarden.Bitwarden,malwarebytes,vcredist-all,dotnet-desktopruntime
+::PROFILE Starter: Essentials|apps=winget:Mozilla.Firefox,winget:7zip.7zip,winget:VideoLAN.VLC,winget:Notepad++.Notepad++,winget:SumatraPDF.SumatraPDF,winget:voidtools.Everything,winget:Microsoft.PowerToys,vcredist-all,dotnet-desktopruntime,dotnet-8.0-desktopruntime
+::PROFILE Starter: Gaming|apps=winget:Mozilla.Firefox,winget:Discord.Discord,winget:Valve.Steam,winget:EpicGames.EpicGamesLauncher,playnite,obs-studio,spotify,winget:7zip.7zip,winget:VideoLAN.VLC,vcredist-all,dotnet-desktopruntime,dotnet-8.0-desktopruntime
+::PROFILE Starter: Developer|apps=winget:Mozilla.Firefox,git.install,winget:GitHub.cli,winget:GitHub.GitHubDesktop,winget:Microsoft.VisualStudioCode,nodejs-lts,python3,winget:Notepad++.Notepad++,winget:WinMerge.WinMerge,winget:PuTTY.PuTTY,winget:WinSCP.WinSCP,winget:7zip.7zip,winget:voidtools.Everything,winget:Microsoft.PowerToys,vcredist-all,dotnet-desktopruntime,dotnet-8.0-desktopruntime
+::PROFILE Starter: Office & family|apps=winget:Mozilla.Firefox,winget:TheDocumentFoundation.LibreOffice,winget:SumatraPDF.SumatraPDF,winget:Zoom.Zoom,winget:VideoLAN.VLC,winget:7zip.7zip,winget:Bitwarden.Bitwarden,malwarebytes,vcredist-all,dotnet-desktopruntime
 ::END_PROFILES

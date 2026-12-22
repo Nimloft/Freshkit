@@ -60,6 +60,7 @@ namespace Freshkit
         {
             var preview = new Window { Title = "Driver preview", Width = 920, Height = 700, MinWidth = 620, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero) preview.Owner = Window;
+            preview.Resources.MergedDictionaries.Add(Window.Resources);
             var dock = new DockPanel { Margin = new Thickness(24) }; preview.Content = dock;
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); dock.Children.Add(footer);

@@ -169,7 +169,7 @@ namespace Freshkit
 
         void RefreshTweakCounts()
         {
-            if (debloat == null) return;
+            if (debloat == null) { UpdateCount(); return; }
             int selected = debloat.SelectedFeatures().Count, f = debloat.PendingFeatures().Count, a = debloat.SelectedApps().Count, o = oemApps == null ? 0 : SelectedOemApps().Count;
             if (oemApps != null) Get<TextBlock>("OemCount").Text = oemScanned && oemApps.Count > 0 ? o + " of " + oemApps.Count + " selected" : "";
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
@@ -518,6 +518,7 @@ namespace Freshkit
                 Get<TextBlock>("RunTitle").Text = "Setup finished";
                 Get<TextBlock>("RunDetail").Text = "The selected stages are complete.";
             }
+            if (!busy) ShowVerificationHeading();
         }
 
         void ShowSnapshot(RunSnapshot s, bool live, bool busy)

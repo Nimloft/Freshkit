@@ -71,8 +71,25 @@ namespace Freshkit
             RenderPostAudit();
         }
 
+        string[] calmHeading; // the finished heading that a verification problem replaced: title, detail, glyph
+        const string AttentionHeading = "Setup finished, but needs attention";
+
+        /// "All done" is only true when the check after setup found nothing wrong.
+        void ShowVerificationHeading()
+        {
+            var title = Get<TextBlock>("RunTitle"); var detail = Get<TextBlock>("RunDetail"); var glyph = Get<TextBlock>("RunGlyph");
+            if (calmHeading != null && title.Text == AttentionHeading) { title.Text = calmHeading[0]; detail.Text = calmHeading[1]; glyph.Text = calmHeading[2]; }
+            calmHeading = null;
+            int attention = postAuditBusy || postAuditReport == null ? 0 : postAuditReport.Attention;
+            if (attention == 0 || (title.Text != "All done" && title.Text != "Setup finished")) return;
+            calmHeading = new[] { title.Text, detail.Text, glyph.Text };
+            title.Text = AttentionHeading; glyph.Text = "\uE7BA";
+            detail.Text = attention + (attention == 1 ? " item needs" : " items need") + " attention. Open Finish setup checklist to see what to do.";
+        }
+
         void RenderPostAudit()
         {
+            ShowVerificationHeading();
             Get<TextBlock>("VerificationSummary").Text = postAuditBusy ? "Post-setup verification · checking apps and Windows device problems…" : postAuditReport != null ? "Post-setup verification · " + postAuditReport.Summary + " · " + postAuditReport.CheckedUtc.ToLocalTime().ToString("HH:mm:ss") : postAuditTarget != null ? "Verification needs a fresh check after changes to this PC." : "Verification runs after setup finishes. Results are kept for this session.";
             Get<Button>("BtnVerifySetup").Visibility = postAuditTarget != null ? Visibility.Visible : Visibility.Collapsed;
             Get<Button>("BtnViewVerification").Visibility = postAuditReport != null ? Visibility.Visible : Visibility.Collapsed;
@@ -131,6 +148,7 @@ namespace Freshkit
         {
             var window = new Window { Title = title, Width = 920, Height = 700, MinWidth = 620, MinHeight = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA"), FontSize = 13, FontFamily = Window.FontFamily };
             if (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero) window.Owner = Window;
+            window.Resources.MergedDictionaries.Add(Window.Resources);
             var dock = new DockPanel { Margin = new Thickness(24) }; window.Content = dock;
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); dock.Children.Add(footer);
