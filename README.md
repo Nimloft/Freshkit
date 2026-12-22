@@ -76,6 +76,14 @@ Freshkit.exe /?                            # all commands
 
 Ask in the [Nimloft Discord](https://discord.gg/9C76hdZ5qu) or open an [issue](https://github.com/Nimloft/Freshkit/issues). Freshkit is free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/nimloft).
 
+## Privacy
+
+Freshkit sends nothing to Nimloft. The [privacy policy](https://nimloft.com/privacy#more-apps) lists everything it connects to.
+
+## How it's made
+
+AI tools write most of Nimloft's code. We decide what each app should do and test it by hand on real PCs, which has taken hundreds of hours across our apps so far. If something doesn't work as it should, open an [issue](https://github.com/Nimloft/Freshkit/issues).
+
 ## Licence
 
 Freshkit is released under the [MIT licence](LICENSE). It includes [Win11Debloat](https://github.com/Raphire/Win11Debloat) (MIT) and SVG rendering libraries whose licences are in `vendor/`.
