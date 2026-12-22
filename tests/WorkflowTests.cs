@@ -11,9 +11,12 @@ namespace Freshkit
         public static void Recipes(Action<bool, string> check)
         {
             bool custom; string baseline = Engine.CurrentListText(out custom);
-            var recipe = new SetupRecipe { ListText = baseline, Apps = new List<string> { "winget:Mozilla.Firefox", "github:minimalhandle/Afterclip" }, Tweaks = new List<string> { "DisableTelemetry" }, Remove = new List<string> { "Test.App" }, Backups = new List<string> { "afterclip" } };
+            var recipe = new SetupRecipe { ListText = baseline, Apps = new List<string> { "winget:Mozilla.Firefox", "github:Nimloft/Afterclip" }, Tweaks = new List<string> { "DisableTelemetry" }, Remove = new List<string> { "Test.App" }, Backups = new List<string> { "afterclip" } };
             var roundtrip = SetupRecipe.Parse(recipe.Serialize(), baseline);
-            check(roundtrip.Apps.Count == 2 && roundtrip.Apps.Contains("github:minimalhandle/Afterclip") && roundtrip.Tweaks[0] == "DisableTelemetry" && roundtrip.Backups[0] == "afterclip", "A recipe round trip preserves source identities, tweaks, removals and backup selections");
+            string oldList = System.Text.RegularExpressions.Regex.Replace(baseline, "Nimloft/(Afterclip|SleekMeeter)", "minimalhandle/$1");
+            var oldRecipe = SetupRecipe.Parse(new SetupRecipe { ListText = oldList, Apps = new List<string> { "github:minimalhandle/Afterclip" } }.Serialize(), baseline);
+            check(oldRecipe.Apps[0] == "github:Nimloft/Afterclip" && ListFile.Parse(oldRecipe.ListText).Packages.Exists(p => p.Id == "Nimloft/Afterclip") && !oldRecipe.ListText.Contains("minimalhandle/"), "A recipe saved before the move to Nimloft installs from the new repositories");
+            check(roundtrip.Apps.Count == 2 && roundtrip.Apps.Contains("github:Nimloft/Afterclip") && roundtrip.Tweaks[0] == "DisableTelemetry" && roundtrip.Backups[0] == "afterclip", "A recipe round trip preserves source identities, tweaks, removals and backup selections");
             string before = Engine.SessionList; bool invalid = false;
             try { SetupRecipe.Parse(recipe.Serialize().Replace("\"Version\":1", "\"Version\":99"), baseline); } catch (InvalidDataException) { invalid = true; }
             check(invalid && Engine.SessionList == before, "Unsupported recipe versions leave the session untouched");
@@ -89,14 +92,14 @@ namespace Freshkit
             var entry = new InstalledRecord { RegistryPath = "LocalMachine|Registry64|Afterclip", Name = "Afterclip", Version = "1.4.0", Publisher = "Afterclip", InstallLocation = "C:\\Apps\\Afterclip", UninstallString = "uninstall.exe" };
             var links = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var snapshot = new InstalledSnapshot(new[] { entry }, links);
-            check(!snapshot.Resolve("github", "minimalhandle/Afterclip", "Afterclip").Confirmed, "A same-name installed app is tentative even when its version matches a release");
-            entry.Repository = "minimalhandle/Afterclip";
-            check(snapshot.Resolve("github", "minimalhandle/Afterclip", "Afterclip").Confirmed && !snapshot.Resolve("github", "panzergen/AfterClip", "AfterClip").Confirmed, "Repository metadata identifies the correct project even when its installed version is old");
-            entry.Repository = null; links[entry.Fingerprint] = "minimalhandle/Afterclip";
-            check(snapshot.Resolve("github", "minimalhandle/Afterclip", "Afterclip").Confirmed && snapshot.Resolve("github", "panzergen/AfterClip", "Afterclip").Record == null, "An explicit registry association cannot identify an unrelated namesake");
+            check(!snapshot.Resolve("github", "Nimloft/Afterclip", "Afterclip").Confirmed, "A same-name installed app is tentative even when its version matches a release");
+            entry.Repository = "Nimloft/Afterclip";
+            check(snapshot.Resolve("github", "Nimloft/Afterclip", "Afterclip").Confirmed && !snapshot.Resolve("github", "panzergen/AfterClip", "AfterClip").Confirmed, "Repository metadata identifies the correct project even when its installed version is old");
+            entry.Repository = null; links[entry.Fingerprint] = "Nimloft/Afterclip";
+            check(snapshot.Resolve("github", "Nimloft/Afterclip", "Afterclip").Confirmed && snapshot.Resolve("github", "panzergen/AfterClip", "Afterclip").Record == null, "An explicit registry association cannot identify an unrelated namesake");
             entry.UninstallString = "another-uninstaller.exe";
-            check(!snapshot.Resolve("github", "minimalhandle/Afterclip", "Afterclip").Confirmed, "Changed registration metadata invalidates an old repository association");
-            check(InstalledSnapshot.RepositoryFromUrl("https://github.com/minimalhandle/Afterclip/releases") == "minimalhandle/Afterclip" && InstalledSnapshot.RepositoryFromUrl("https://github.com.evil.test/minimalhandle/Afterclip") == null, "Repository evidence requires an actual GitHub URL");
+            check(!snapshot.Resolve("github", "Nimloft/Afterclip", "Afterclip").Confirmed, "Changed registration metadata invalidates an old repository association");
+            check(InstalledSnapshot.RepositoryFromUrl("https://github.com/Nimloft/Afterclip/releases") == "Nimloft/Afterclip" && InstalledSnapshot.RepositoryFromUrl("https://github.com.evil.test/Nimloft/Afterclip") == null, "Repository evidence requires an actual GitHub URL");
             entry.PackageId = "Example.App";
             check(snapshot.Resolve("winget", "Example.App", "Renamed app").Confirmed, "Exact package identity survives a display-name change");
         }

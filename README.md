@@ -1,12 +1,14 @@
 # Freshkit
 
+<a href="https://nimloft.com/"><img src="docs/branding/nimloft-mark.svg" width="20" height="20" align="absmiddle" alt=""></a> By [Nimloft](https://nimloft.com/)
+
 **Fresh start. Your setup.** Freshkit sets up a new or reinstalled Windows 11 PC in one go: apps, drivers, Windows tweaks and your app settings. It's a single portable EXE, so it runs from any folder or a USB stick with nothing to install.
 
 ![Apps page](docs/screenshots/apps.png)
 
 ## Download
 
-Get `Freshkit.exe` from [Releases](https://github.com/minimalhandle/Freshkit/releases) and run it.
+Get `Freshkit.exe` from [Releases](https://github.com/Nimloft/Freshkit/releases/latest) and run it.
 
 - Windows 11 (x64), an administrator account and an internet connection for installing apps.
 - The EXE isn't code-signed yet, so Windows SmartScreen may warn the first time. Choose **More info → Run anyway**.
@@ -67,6 +69,10 @@ Freshkit.exe /?                            # all commands
 
 - [Technical reference](docs/technical-reference.md): catalog format, backup rules, limits and building from source
 - [Driver support](docs/driver-support.md)
+
+## Help and support
+
+Ask in the [Nimloft Discord](https://discord.gg/9C76hdZ5qu) or open an [issue](https://github.com/Nimloft/Freshkit/issues). Freshkit is free. If it's useful to you, you can support it on [Ko-fi](https://ko-fi.com/nimloft).
 
 ## Licence
 

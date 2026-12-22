@@ -533,6 +533,32 @@ namespace Freshkit
             return Regex.IsMatch(id ?? "", @"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}\z") && !Regex.IsMatch(id, @"/\.\.?\z");
         }
 
+        // Repositories that moved to the Nimloft organisation. Saved links, recipes and uninstall entries may still name the
+        // old owner. Keep in step with Get-SetupCurrentRepo in Install-Chocolatey.Core.psm1.
+        static readonly string[] MovedToNimloft = { "Afterclip", "SleekMeeter" };
+
+        /// The repository's current name: its new owner when it is one that moved, otherwise unchanged.
+        public static string CurrentRepo(string repo)
+        {
+            foreach (string name in MovedToNimloft)
+                if (string.Equals(repo, "minimalhandle/" + name, StringComparison.OrdinalIgnoreCase)) return "Nimloft/" + name;
+            return repo;
+        }
+
+        /// Renames moved repositories in a saved app list and its selected keys. A list that already has the new name is left alone.
+        public static string UpdateMovedRepos(string listText, List<string> keys)
+        {
+            foreach (string name in MovedToNimloft)
+            {
+                string end = Regex.Escape(name) + @"(?![\w.-])";
+                if (listText == null || Regex.IsMatch(listText, @"(?<![\w./-])Nimloft/" + end, RegexOptions.IgnoreCase)) continue;
+                listText = Regex.Replace(listText, @"(?<![\w./-])minimalhandle/" + end, "Nimloft/" + name, RegexOptions.IgnoreCase);
+                for (int i = 0; i < keys.Count; i++)
+                    if (string.Equals(keys[i], "github:minimalhandle/" + name, StringComparison.OrdinalIgnoreCase)) keys[i] = "github:Nimloft/" + name;
+            }
+            return listText;
+        }
+
         /// Matches the runner's catalogue key for a GitHub release package.
         public static string GitHubEngineKey(string repo)
         {

@@ -126,7 +126,7 @@ namespace Freshkit
             {
                 string repo = record.Repository, linked;
                 if (source == "github" && string.IsNullOrEmpty(repo) && links.Count > 0 && links.TryGetValue(record.Fingerprint, out linked)) repo = linked;
-                bool exact = source == "github" ? string.Equals(repo, id, StringComparison.OrdinalIgnoreCase)
+                bool exact = source == "github" ? string.Equals(Data.CurrentRepo(repo), Data.CurrentRepo(id), StringComparison.OrdinalIgnoreCase)
                     : string.Equals(record.PackageId, id, StringComparison.OrdinalIgnoreCase);
                 if (exact) confirmed.Add(record);
                 else if (nameKey.Length >= 3 && (source != "github" || string.IsNullOrEmpty(repo)) && NameKey(record.Name) == nameKey) possible.Add(record);

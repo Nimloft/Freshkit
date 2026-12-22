@@ -297,7 +297,9 @@ Run it before a release (needs internet; changes nothing). It reports an **error
 
 ### GitHub requests
 
-Release lookups use github.com's own pages (`/releases/latest` and `expanded_assets`, which include each file's SHA-256), so searches and installs don't use the API's 60-requests-an-hour allowance; the API is a fallback, and repository search uses the separate search allowance.
+Release lookups use github.com's own pages (`/releases/latest` and `expanded_assets`, which include each file's SHA-256), so searches and installs don't use the API's 60-requests-an-hour allowance; the API is a fallback, and repository search uses the separate search allowance. When GitHub redirects a renamed or transferred repository to its new address, Freshkit follows it.
+
+**Apps that moved to Nimloft:** Afterclip and SleekMeeter are now `Nimloft/Afterclip` and `Nimloft/SleekMeeter`. Saved links, recipes and uninstall entries that name the old owner (`minimalhandle`) are treated as the new repositories. The list is in `Data.CurrentRepo` (`src/app/Data.cs`) and `Get-SetupCurrentRepo` (`Install-Chocolatey.Core.psm1`).
 
 ## Version control
 

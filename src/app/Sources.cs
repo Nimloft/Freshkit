@@ -173,6 +173,13 @@ namespace Freshkit
         internal sealed class GitHubRelease { public DateTime FetchedUtc = DateTime.UtcNow; public string Tag; public List<string> Assets = new List<string>(); }
         static readonly Dictionary<string, GitHubRelease> gitHubReleases = new Dictionary<string, GitHubRelease>(StringComparer.OrdinalIgnoreCase);
 
+        /// The new owner/repo when a /releases/latest request was redirected to another repository's, or null.
+        internal static string MovedRepo(string location)
+        {
+            Match m = Regex.Match(location ?? "", @"\Ahttps://github\.com/(?<repo>[^/?#]+/[^/?#]+)/releases/latest\z");
+            return m.Success && Data.IsGitHubRepo(m.Groups["repo"].Value) ? m.Groups["repo"].Value : null;
+        }
+
         /// Latest release from github.com's own pages (the /releases/latest redirect and the expanded_assets list).
         /// Unlike api.github.com, these don't count against the 60-requests-an-hour limit per network. Cached per session.
         internal static GitHubRelease GitHubLatest(string repo, bool refresh = false, bool includeAssets = true)
@@ -180,11 +187,20 @@ namespace Freshkit
             if (!Data.IsGitHubRepo(repo)) return null;
             lock (gitHubReleases) { GitHubRelease cached; if (!refresh && gitHubReleases.TryGetValue(repo, out cached) && DateTime.UtcNow - cached.FetchedUtc < TimeSpan.FromMinutes(5)) return cached; }
             Data.EnsureModernTls();
-            var request = (HttpWebRequest)WebRequest.Create("https://github.com/" + repo + "/releases/latest");
-            request.AllowAutoRedirect = false; request.UserAgent = "Freshkit/3.0"; request.Timeout = 20000;
-            string location = null;
-            try { using (SearchIO.AbortOnCancel(request)) using (var response = (HttpWebResponse)request.GetResponse()) location = response.Headers["Location"]; }
-            catch (WebException ex) { SearchIO.Token.ThrowIfCancellationRequested(); var http = ex.Response as HttpWebResponse; if (http == null || http.StatusCode != HttpStatusCode.NotFound) throw; }
+            string asked = repo, location = null;
+            repo = Data.CurrentRepo(repo);
+            // A renamed or transferred repository first redirects to its new address.
+            for (int hop = 0; hop < 4; hop++)
+            {
+                location = null;
+                var request = (HttpWebRequest)WebRequest.Create("https://github.com/" + repo + "/releases/latest");
+                request.AllowAutoRedirect = false; request.UserAgent = "Freshkit/3.0"; request.Timeout = 20000;
+                try { using (SearchIO.AbortOnCancel(request)) using (var response = (HttpWebResponse)request.GetResponse()) location = response.Headers["Location"]; }
+                catch (WebException ex) { SearchIO.Token.ThrowIfCancellationRequested(); var http = ex.Response as HttpWebResponse; if (http == null || http.StatusCode != HttpStatusCode.NotFound) throw; }
+                string moved = MovedRepo(location);
+                if (moved == null) break;
+                repo = moved;
+            }
             GitHubRelease release = null;
             Match tag = Regex.Match(location ?? "", @"/releases/tag/(?<tag>[^/?#]+)\z");
             if (tag.Success)
@@ -199,7 +215,7 @@ namespace Freshkit
                     if (href.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) release.Assets.Add(Uri.UnescapeDataString(href.Substring(href.LastIndexOf('/') + 1)));
                 }
             }
-            if (release != null) lock (gitHubReleases) gitHubReleases[repo] = release;
+            if (release != null) lock (gitHubReleases) gitHubReleases[asked] = release;
             return release;
         }
 
@@ -463,7 +479,7 @@ namespace Freshkit
         }
 
         /// Marks the top result as the best match, unless a same-named project from the same source makes it a guess
-        /// (GitHub namesakes such as panzergen/AfterClip and minimalhandle/Afterclip). When exactly one of the
+        /// (GitHub namesakes such as panzergen/AfterClip and Nimloft/Afterclip). When exactly one of the
         /// namesakes is installed on this PC, that one is moved to the top and marked instead.
         internal static void PickBest(List<SearchResult> ranked)
         {
@@ -568,7 +584,7 @@ namespace Freshkit
 
         /// Installed apps are matched by display name, so same-named results all look installed. When one of them
         /// releases exactly the installed version, only that one keeps the badge (Afterclip 1.5.0 is
-        /// minimalhandle/Afterclip v1.5.0, not panzergen/AfterClip v0.3.0).
+        /// Nimloft/Afterclip v1.5.0, not panzergen/AfterClip v0.3.0).
         internal static void AttributeInstalled(List<SearchResult> results)
         {
             foreach (SearchResult r in results) if (r.Source == "github" && (r.InstalledMatch == null || !r.InstalledMatch.Confirmed)) r.InstalledVersion = null;

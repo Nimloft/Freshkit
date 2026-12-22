@@ -652,10 +652,16 @@
       <StackPanel>
         <Grid Margin="28,0" MinHeight="65">
           <Grid.ColumnDefinitions><ColumnDefinition Width="155"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Image Source="{DynamicResource BrandMark}" Width="32" Height="32" Stretch="Uniform"/>
-            <TextBlock Text="Freshkit" FontSize="21" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Center"/>
-          </StackPanel>
+          <Button x:Name="BtnAbout" Cursor="Hand" HorizontalAlignment="Left" VerticalAlignment="Center" AutomationProperties.Name="About Freshkit by Nimloft" ToolTip="About Freshkit">
+            <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"><ContentPresenter/></Border></ControlTemplate></Button.Template>
+            <StackPanel Orientation="Horizontal">
+              <Image Source="{DynamicResource BrandMark}" Width="32" Height="32" Stretch="Uniform"/>
+              <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="Freshkit" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                <TextBlock Text="by Nimloft" FontSize="11" Foreground="{StaticResource Muted}" Margin="1,-2,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Button>
           <StackPanel x:Name="WorkspaceNavigation" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Stretch">
             <RadioButton x:Name="NavApps" Style="{StaticResource Nav}" ToolTip="Ctrl+1" Tag="&#xE71D;" Content="Apps" IsChecked="True"/>
             <RadioButton x:Name="NavTweaks" Style="{StaticResource Nav}" ToolTip="Ctrl+2" Tag="&#xE9E9;" Content="Tweaks"/>

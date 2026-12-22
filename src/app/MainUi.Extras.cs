@@ -18,6 +18,7 @@ namespace Freshkit
 
         void InitExtras()
         {
+            InitAbout();
             Click("BtnStarterDismiss", delegate { starterDismissed = true; UpdateStarterBanner(); });
             Click("BtnReviewSizes", delegate { CheckDownloadSizes(); });
             Click("BtnSaveReport", delegate { SaveSetupReport(); });

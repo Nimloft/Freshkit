@@ -45,8 +45,8 @@ namespace Freshkit
             {
                 var item = new BackupProfile { Id = J.S(p, "id"), Name = J.S(p, "name"), BuiltIn = true };
                 // These built-in profiles are tied to repositories whose names are shared by unrelated apps.
-                if (item.Id == "afterclip") item.GitHubRepo = "minimalhandle/Afterclip";
-                if (item.Id == "sleekmeeter") item.GitHubRepo = "minimalhandle/Sleekmeeter";
+                if (item.Id == "afterclip") item.GitHubRepo = "Nimloft/Afterclip";
+                if (item.Id == "sleekmeeter") item.GitHubRepo = "Nimloft/SleekMeeter";
                 foreach (object r in J.A(p, "rules")) { item.Rules.Add(new BackupRule { Root = J.S(r, "root"), Path = J.S(r, "path") }); item.Known.Add(J.S(r, "root") + ":" + J.S(r, "path")); }
                 foreach (object r in J.A(p, "legacyRules")) item.Known.Add(J.S(r, "root") + ":" + J.S(r, "path"));
                 foreach (object s in J.A(p, "processes")) item.Processes.Add(Convert.ToString(s));

@@ -299,6 +299,16 @@ namespace Freshkit
 
         static void Navigation()
         {
+            Press("BtnAbout");
+            Check(Shown("Overlay") && Text("DlgTitle").StartsWith("Freshkit "), "The logo opens About with the version");
+            var links = new List<System.Windows.Documents.Hyperlink>();
+            foreach (var block in Get<StackPanel>("DlgExtra").Children.OfType<Panel>().SelectMany(p => p.Children.OfType<TextBlock>()).Concat(Get<StackPanel>("DlgExtra").Children.OfType<TextBlock>()))
+                links.AddRange(block.Inlines.OfType<System.Windows.Documents.Hyperlink>());
+            launched.Clear();
+            foreach (var link in links) link.DoClick();
+            Pump();
+            Check(launched.Select(l => l.Trim()).SequenceEqual(new[] { Publisher.Website, Publisher.Releases, Publisher.Community, Publisher.Donate }), "About links open Nimloft's website, releases, Discord and donations");
+            launched.Clear(); Press("DlgOk");
             string[] navs = { "NavTweaks", "NavDrivers", "NavProgress", "NavUpdates", "NavSettings", "NavApps" };
             string[] pages = { "PageTweaks", "PageDrivers", "PageProgress", "PageUpdates", "PageSettings", "PageApps" };
             for (int i = 0; i < navs.Length; i++)

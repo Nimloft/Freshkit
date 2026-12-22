@@ -346,9 +346,9 @@
 :: Freshkit installs the latest release's x64 .msi or setup .exe silently (MSI, NSIS and Inno Setup are detected automatically).
 :: The display name must match the app's name in Settings > Apps > Installed apps.
 ::GROUP Media
-::DISABLED minimalhandle/SleekMeeter|Sleekmeeter|
+::DISABLED Nimloft/SleekMeeter|Sleekmeeter|
 ::GROUP Gaming & devices
-::DISABLED minimalhandle/Afterclip|Afterclip|
+::DISABLED Nimloft/Afterclip|Afterclip|
 ::END_GITHUB
 ::BEGIN_REQUIRES
 :: Apps that need another app: ::REQUIRES app|needed,needed (choco id, winget:Id or github:owner/repo). Ticking the app also ticks what it needs.

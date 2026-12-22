@@ -29,6 +29,7 @@ namespace Freshkit
                 var recipe = new SetupRecipe { ListText = J.Get(json, "ListText") as string, Apps = Strings(json, "Apps"), Tweaks = Strings(json, "Tweaks"), Remove = Strings(json, "Remove"), Backups = Strings(json, "Backups"),
                     HasWindowsSelections = Bool(json, "HasWindowsSelections"), RestorePoint = Bool(json, "RestorePoint"), ForceEdge = Bool(json, "ForceEdge") };
                 if (json.ContainsKey("ManualApps")) recipe.ManualApps = Strings(json, "ManualApps");
+                recipe.ListText = Data.UpdateMovedRepos(recipe.ListText, recipe.Apps);
                 recipe.Validate(); return recipe;
             }
             catch (ArgumentException ex) { throw new InvalidDataException("Invalid recipe JSON: " + ex.Message, ex); }

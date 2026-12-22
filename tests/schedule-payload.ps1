@@ -6,7 +6,7 @@ $start=$text.IndexOf("        `$body=@'")
 $end=$text.IndexOf('        $action=New-ScheduledTaskAction',$start)
 if($start -lt 0 -or $end -lt 0){throw 'Schedule payload boundaries missing'}
 $builder=$text.Substring($start,$end-$start).Replace("Join-Path `$PSScriptRoot 'Install-Chocolatey.Core.psm1'",("'"+(Join-Path $root 'src/payload/Install-Chocolatey.Core.psm1').Replace("'","''")+"'"))
-$Store='9NKSQGP7F2NH';$GitHub='minimalhandle/Afterclip|Afterclip;minimalhandle/SleekMeeter|Sleekmeeter'
+$Store='9NKSQGP7F2NH';$GitHub='Nimloft/Afterclip|Afterclip;Nimloft/SleekMeeter|Sleekmeeter'
 . ([scriptblock]::Create($builder))
 if($encoded.Length -gt 31000){throw 'Scheduled updater exceeds its command-line budget'}
 $decoded=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($encoded))
@@ -16,7 +16,7 @@ if($decoded -match "FromBase64String\('(?<payload>[A-Za-z0-9+/=]+)'\)"){
     $reader=[IO.StreamReader]::new($gzip,[Text.Encoding]::UTF8)
     try{$decoded=$reader.ReadToEnd()}finally{$reader.Dispose();$compressed.Dispose()}
 }
-if(-not $decoded.Contains('minimalhandle/Afterclip') -or -not $decoded.Contains('Save-SetupGitHubIdentity') -or -not $decoded.Contains('-Repo $p[0]')){throw 'GitHub identity checks or apps were dropped from the scheduled updater'}
+if(-not $decoded.Contains('Nimloft/Afterclip') -or -not $decoded.Contains('Save-SetupGitHubIdentity') -or -not $decoded.Contains('-Repo $p[0]')){throw 'GitHub identity checks or apps were dropped from the scheduled updater'}
 $errors=$null;[void][Management.Automation.Language.Parser]::ParseInput($decoded,[ref]$null,[ref]$errors)
 if($errors.Count){throw $errors[0]}
 Write-Host ('PASS self-contained weekly updater retains both GitHub apps and identity checks ('+$encoded.Length+' encoded characters)')

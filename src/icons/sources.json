@@ -216,12 +216,12 @@
         "url":  "https://cdn.statically.io/gh/TheCakeIsNaOH/chocolatey-packages@775ac37179c4c8bc14ed55d62af30795eba9d3e2/Icons/github-desktop.png"
     },
     {
-        "package":  "github-minimalhandle-afterclip",
-        "url":  "https://raw.githubusercontent.com/minimalhandle/Afterclip/main/branding/afterclip-icon-1024.png"
+        "package":  "github-nimloft-afterclip",
+        "url":  "https://raw.githubusercontent.com/Nimloft/Afterclip/main/branding/afterclip-icon-1024.png"
     },
     {
-        "package":  "github-minimalhandle-sleekmeeter",
-        "url":  "https://raw.githubusercontent.com/minimalhandle/SleekMeeter/main/src-tauri/icons/icon.png"
+        "package":  "github-nimloft-sleekmeeter",
+        "url":  "https://raw.githubusercontent.com/Nimloft/SleekMeeter/main/src-tauri/icons/icon.png"
     },
     {
         "package":  "winget-glarysoft.glaryutilities",

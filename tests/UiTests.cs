@@ -117,27 +117,27 @@ namespace Freshkit
                 var all = Field<List<AppItem>>(ui, "apps");
                 Check(all.Count >= 160 && all.FindAll(a => a.IsSelected).Count == 0 && all.TrueForAll(a => !a.DefaultOn), "Built-in catalog includes the Ninite apps and opens with nothing ticked");
                 Check(all.Exists(a => a.Id == "OpenRGB.OpenRGBEffectsPlugin" && a.IsWinget && a.Category == "Gaming & devices") && all.Exists(a => a.Id == "Microsoft.VisualStudio.BuildTools" && a.Category == "Developer" && a.Parameters.Contains("Microsoft.VisualStudio.Workload.VCTools")), "OpenRGB Effects Plugin and Visual Studio Build Tools (C++ workload) are in the catalog");
-                var sleek = all.Find(a => a.Id == "minimalhandle/SleekMeeter");
-                Check(sleek != null && sleek.IsGitHub && !sleek.IsSelected && sleek.Key == "github:minimalhandle/SleekMeeter" && sleek.EnginePackageId == "github-minimalhandle-sleekmeeter" && sleek.SourceLabel == "GitHub" && sleek.Category == "Media", "GitHub catalog entries parse with their own key, engine ID and category");
-                Check(all.Find(a => a.Id == "minimalhandle/Afterclip").Artwork.Image != null, "Bundled logos load for GitHub entries");
+                var sleek = all.Find(a => a.Id == "Nimloft/SleekMeeter");
+                Check(sleek != null && sleek.IsGitHub && !sleek.IsSelected && sleek.Key == "github:Nimloft/SleekMeeter" && sleek.EnginePackageId == "github-nimloft-sleekmeeter" && sleek.SourceLabel == "GitHub" && sleek.Category == "Media", "GitHub catalog entries parse with their own key, engine ID and category");
+                Check(all.Find(a => a.Id == "Nimloft/Afterclip").Artwork.Image != null, "Bundled logos load for GitHub entries");
                 Check(Sources.PickInstallerAsset(new[] { "App-1.0-arm64.msi", "App-1.0-portable.zip", "App_1.0_x86-setup.exe", "App_1.0_x86_64-setup.exe", "App.exe.sig" }) == "App_1.0_x86_64-setup.exe" && Sources.PickInstallerAsset(new[] { "a-setup.exe", "a.msi" }) == "a.msi", "GitHub asset choice prefers MSI, then x64 setup, and skips ARM, 32-bit and portable builds");
                 var ranked = Sources.Rank("sleekmeeter", new List<SearchResult> {
                     new SearchResult { Source = "choco", Id = "voicemeeter", Name = "Voicemeeter", Meta = "voicemeeter", Popularity = 900000 },
-                    new SearchResult { Source = "github", Id = "minimalhandle/SleekMeeter", Name = "SleekMeeter", Meta = "minimalhandle/SleekMeeter", Popularity = 12 },
+                    new SearchResult { Source = "github", Id = "Nimloft/SleekMeeter", Name = "SleekMeeter", Meta = "Nimloft/SleekMeeter", Popularity = 12 },
                     new SearchResult { Source = "winget", Id = "Example.SleekMeeter", Name = "Sleekmeeter", Meta = "Example.SleekMeeter" } });
                 Check(ranked.Count == 3 && ranked[0].Source == "winget" && ranked[0].IsBest && !ranked[0].Meta.Contains("also on GitHub") && ranked[1].Source == "github" && ranked[2].Id == "voicemeeter", "Exact matches rank first and same-named GitHub projects stay separate rows");
                 var twins = Sources.Rank("afterclip", new List<SearchResult> {
                     new SearchResult { Source = "github", Id = "someone/afterclip", Name = "afterclip-cli", Meta = "x", Popularity = 40 },
-                    new SearchResult { Source = "github", Id = "minimalhandle/Afterclip", Name = "Afterclip", Meta = "y", Popularity = 3 },
+                    new SearchResult { Source = "github", Id = "Nimloft/Afterclip", Name = "Afterclip", Meta = "y", Popularity = 3 },
                     new SearchResult { Source = "github", Id = "other/Afterclip", Name = "Afterclip", Meta = "z", Popularity = 1 } });
-                Check(twins.Count == 3 && twins[0].Id == "minimalhandle/Afterclip", "An exact app name outranks a repository-name match, and same-source namesakes stay separate");
+                Check(twins.Count == 3 && twins[0].Id == "Nimloft/Afterclip", "An exact app name outranks a repository-name match, and same-source namesakes stay separate");
                 Check(!twins.Exists(r => r.IsBest), "Same-named GitHub projects are not guessed as the best match");
                 var namesakes = Sources.Rank("afterclip", new List<SearchResult> {
                     new SearchResult { Source = "github", Id = "panzergen/AfterClip", Name = "AfterClip", Version = "0.3.0", Meta = "p", Popularity = 200 },
-                    new SearchResult { Source = "github", Id = "minimalhandle/Afterclip", Name = "Afterclip", Version = "1.5.0", Meta = "m", Popularity = 3 } });
-                Sources.MarkInstalled(namesakes, new InstalledSnapshot(new[] { new InstalledRecord { RegistryPath = "test", Name = "Afterclip", Version = "1.4.0", Repository = "minimalhandle/Afterclip" } }, new Dictionary<string, string>()));
+                    new SearchResult { Source = "github", Id = "Nimloft/Afterclip", Name = "Afterclip", Version = "1.5.0", Meta = "m", Popularity = 3 } });
+                Sources.MarkInstalled(namesakes, new InstalledSnapshot(new[] { new InstalledRecord { RegistryPath = "test", Name = "Afterclip", Version = "1.4.0", Repository = "Nimloft/Afterclip" } }, new Dictionary<string, string>()));
                 Sources.PickBest(namesakes);
-                Check(namesakes[0].Id == "minimalhandle/Afterclip" && namesakes[0].IsBest && namesakes[0].InstalledVersion == "1.4.0" && namesakes[1].InstalledVersion == null && !namesakes[1].IsBest, "Repository evidence attributes an older installed version to the correct namesake");
+                Check(namesakes[0].Id == "Nimloft/Afterclip" && namesakes[0].IsBest && namesakes[0].InstalledVersion == "1.4.0" && namesakes[1].InstalledVersion == null && !namesakes[1].IsBest, "Repository evidence attributes an older installed version to the correct namesake");
                 var newest = Sources.Rank("icloud", new List<SearchResult> {
                     new SearchResult { Source = "choco", Id = "icloud", Name = "iCloud", Version = "7.21.0.23", Meta = "icloud", Popularity = 50000 },
                     new SearchResult { Source = "store", Id = "9PKTQ5699M62", Name = "iCloud", Version = "15.8.118.0", Meta = "9PKTQ5699M62" } });
@@ -172,15 +172,20 @@ namespace Freshkit
                 Get<TextBox>(ui, "SearchBox").Text = "";
                 string updateArgs = (string)typeof(MainUi).GetMethod("UpdateArguments", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { new List<UpdateItem> {
                     new UpdateItem { Source = "choco", Id = "vlc", Name = "VLC" }, new UpdateItem { Source = "store", Id = "9NKSQGP7F2NH", Name = "WhatsApp" },
-                    new UpdateItem { Source = "github", Id = "minimalhandle/Afterclip", Name = "After;clip" } } });
-                Check(updateArgs.Contains("-Choco \"vlc\"") && updateArgs.Contains("-Store \"9NKSQGP7F2NH\"") && updateArgs.Contains("-GitHub \"minimalhandle/Afterclip|After clip\""), "Store and GitHub updates reach Updates.ps1 with safe separators");
+                    new UpdateItem { Source = "github", Id = "Nimloft/Afterclip", Name = "After;clip" } } });
+                Check(updateArgs.Contains("-Choco \"vlc\"") && updateArgs.Contains("-Store \"9NKSQGP7F2NH\"") && updateArgs.Contains("-GitHub \"Nimloft/Afterclip|After clip\""), "Store and GitHub updates reach Updates.ps1 with safe separators");
                 string scheduleArgs = (string)Call(ui, "StoreGitHubArgs");
-                Check(scheduleArgs.Contains("9NKSQGP7F2NH") && scheduleArgs.Contains("9PKTQ5699M62") && scheduleArgs.Contains("minimalhandle/SleekMeeter|Sleekmeeter") && scheduleArgs.Contains("minimalhandle/Afterclip|Afterclip"), "The weekly task receives the Store and GitHub apps from the list");
+                Check(scheduleArgs.Contains("9NKSQGP7F2NH") && scheduleArgs.Contains("9PKTQ5699M62") && scheduleArgs.Contains("Nimloft/SleekMeeter|Sleekmeeter") && scheduleArgs.Contains("Nimloft/Afterclip|Afterclip"), "The weekly task receives the Store and GitHub apps from the list");
                 var detail = new SearchResult { Source = "store", Id = "9N7JSXC1SJK6", Name = "Blip", Homepage = "https://apps.microsoft.com/detail/9N7JSXC1SJK6", Publisher = "Blip Studio Inc." };
                 Check(detail.InstalledVisibility == Visibility.Collapsed && detail.HomepageVisibility == Visibility.Visible, "Search results show a website link and no Installed badge until detected");
                 detail.InstalledVersion = "1.2.8.0"; var unversioned = new SearchResult { InstalledVersion = "" }; var unsafeLink = new SearchResult { Homepage = "http://example.com" };
                 Check(detail.InstalledText == "Installed v1.2.8.0" && unversioned.InstalledText == "Installed" && unsafeLink.HomepageVisibility == Visibility.Collapsed, "Installed badges show the version, and non-https links are hidden");
-                Check(!Data.IsGitHubRepo("../etc") && !Data.IsGitHubRepo("owner/..") && Data.IsGitHubRepo("minimalhandle/Afterclip"), "GitHub repository IDs are validated");
+                Check(Data.CurrentRepo("minimalhandle/sleekmeeter") == "Nimloft/SleekMeeter" && Data.CurrentRepo("minimalhandle/Other") == "minimalhandle/Other" && Data.CurrentRepo(null) == null, "Repositories that moved to Nimloft resolve to their new name");
+                Check(Sources.MovedRepo("https://github.com/Nimloft/Afterclip/releases/latest") == "Nimloft/Afterclip" && Sources.MovedRepo("https://github.com/Nimloft/Afterclip/releases/tag/v1") == null &&
+                    Sources.MovedRepo("https://example.com/Nimloft/Afterclip/releases/latest") == null, "Only a github.com redirect to another repository counts as a move");
+                Check(new InstalledSnapshot(new[] { new InstalledRecord { RegistryPath = "test", Name = "Afterclip", Version = "1.10.0", Repository = "minimalhandle/Afterclip" } }, new Dictionary<string, string>()).Resolve("github", "Nimloft/Afterclip", "Afterclip").Confirmed,
+                    "An app installed before the move to Nimloft is still identified");
+                Check(!Data.IsGitHubRepo("../etc") && !Data.IsGitHubRepo("owner/..") && Data.IsGitHubRepo("Nimloft/Afterclip"), "GitHub repository IDs are validated");
                 Check(all.Find(a => a.Id == "brave").Category == "Browsers" && !all.Find(a => a.Id == "brave").DefaultOn, "Catalog ::GROUP sections drive categories and new apps start unticked");
                 Check(!all.Find(a => a.Id == "dotnet-7.0-desktopruntime").DefaultOn, "End-of-life .NET 7 runtime is not selected by default");
                 var store = all.Find(a => a.Id == "9NKSQGP7F2NH");
@@ -658,6 +663,7 @@ namespace Freshkit
                     Field<ObservableCollection<AppGroup>>(ui, "groups")[0].Items[0].Installed = true;
                     Call(ui, "Navigate", "NavApps"); Field<ObservableCollection<CategoryFilter>>(ui, "rail").First(c => c.Key == "popular").IsChecked = true; Call(ui, "ApplyFilter");
                     Render(ui, "apps", 1264, 801);
+                    Call(ui, "ShowAbout"); Render(ui, "about", 1264, 801); Call(ui, "HideDialog");
                     Render(ui, "apps-small", 1064, 641);
                     var compactOptions = FindButton(Get<ItemsControl>(ui, "GroupList"), "app-card-options");
                     var compactRow = compactOptions == null ? null : compactOptions.TemplatedParent as CheckBox;
@@ -684,7 +690,7 @@ namespace Freshkit
                     int request = (int)Call(ui, "BeginSearch", "example", "winget");
                     Render(ui, "search-loading", 1064, 641);
                     var mixed = Sources.Rank("afterclip", new List<SearchResult> {
-                        new SearchResult { Source = "github", Id = "minimalhandle/Afterclip", Name = "Afterclip", Version = "1.5.0", Popularity = 3, Meta = "minimalhandle/Afterclip  ·  v1.5.0  ·  3 stars  ·  Afterclip_1.5.0_x64-setup.exe", Summary = "A lightweight game clipper for Windows, with hotkeys and Stream Deck support" },
+                        new SearchResult { Source = "github", Id = "Nimloft/Afterclip", Name = "Afterclip", Version = "1.5.0", Popularity = 3, Meta = "Nimloft/Afterclip  ·  v1.5.0  ·  3 stars  ·  Afterclip_1.5.0_x64-setup.exe", Summary = "A lightweight game clipper for Windows, with hotkeys and Stream Deck support" },
                         new SearchResult { Source = "choco", Id = "obs-studio", Name = "OBS Studio", Popularity = 2000000, Meta = "obs-studio  ·  v31.0  ·  2M downloads", Summary = "Free and open source software for video recording and live streaming" },
                         new SearchResult { Source = "store", Id = "9PKTQ5699M62", Name = "iCloud", Version = "15.8.118.0", Meta = "9PKTQ5699M62  ·  v15.8.118.0  ·  Apple Inc.  ·  also on Chocolatey (v7.21.0.23)", Summary = "Access photos, files and passwords from your Apple devices" },
                         new SearchResult { Source = "github", Id = "tamnguyenvan/afterclip", Name = "afterclip-cli", Popularity = 40, Meta = "tamnguyenvan/afterclip  ·  v0.3  ·  40 stars  ·  afterclip-setup.exe", Summary = "Another project" } });
@@ -721,6 +727,7 @@ namespace Freshkit
                     foreach (AppItem a in Field<List<AppItem>>(lightUi, "apps")) a.IsSelected = a.Id == "Mozilla.Firefox" || a.Id == "Discord.Discord" || a.Id == "7zip.7zip";
                     Render(lightUi, "light-apps", 1264, 801); Call(lightUi, "OpenInstallPlan"); Render(lightUi, "light-review", 1264, 801); Call(lightUi, "CloseReview");
                     var lightOptions = (Window)Call(lightUi, "BuildAppOptionsWindow", Field<List<AppItem>>(lightUi, "apps").First(a => a.Id == "Microsoft.VisualStudio.BuildTools")); RenderOptions(lightOptions, "light-app-options", 720, 760); lightOptions.Close();
+                    Call(lightUi, "ShowAbout"); Render(lightUi, "about-light", 1264, 801);
                     lightUi.Window.Close(); Theme.Override = false;
                     Get<TextBox>(ui, "TweakSearch").Text = "";
                     Call(ui, "Navigate", "NavTweaks"); Get<TextBlock>(ui, "StatusText").Text = "Ready";

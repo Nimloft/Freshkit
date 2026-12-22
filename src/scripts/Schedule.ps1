@@ -42,7 +42,7 @@ if($ok){
         $githubBlock=''
         if($pairs.Count){
             $module=Join-Path $PSScriptRoot 'Install-Chocolatey.Core.psm1'
-            $names=@('Test-SetupGitHubRepo','ConvertTo-SetupNameKey','Test-SetupGitHubInstalled','Save-SetupGitHubIdentity','Select-SetupGitHubAsset','Get-SetupGitHubWebRelease','Get-SetupGitHubRelease','Get-SetupInstallerKind','Invoke-SetupGitHubApp')
+            $names=@('Test-SetupGitHubRepo','Get-SetupCurrentRepo','ConvertTo-SetupNameKey','Test-SetupGitHubInstalled','Save-SetupGitHubIdentity','Select-SetupGitHubAsset','Get-SetupGitHubWebRelease','Get-SetupGitHubRelease','Get-SetupInstallerKind','Invoke-SetupGitHubApp')
             $ast=[Management.Automation.Language.Parser]::ParseFile($module,[ref]$null,[ref]$null)
             $functions=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $names -contains $n.Name},$true)|ForEach-Object {(($_.Extent.Text -split "`n")|Where-Object {$_ -notmatch '^\s*#'}) -join "`n"})
             if($functions.Count -ne $names.Count){throw 'The GitHub updater functions could not be read from the engine.'}

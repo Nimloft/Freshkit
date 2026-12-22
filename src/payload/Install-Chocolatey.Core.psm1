@@ -395,6 +395,12 @@ function Invoke-SetupWingetApp {
 }
 # ---- GitHub releases (Freshkit): latest release's Windows installer, run silently ----
 function Test-SetupGitHubRepo {param([string]$Repo) return ($Repo -match '\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}\z' -and $Repo -notmatch '/\.\.?\z')}
+function Get-SetupCurrentRepo {
+    # Repositories that moved to the Nimloft organisation. Keep in step with Data.CurrentRepo in src/app/Data.cs.
+    param([string]$Repo)
+    if($Repo -match '\Aminimalhandle/(?<name>Afterclip|SleekMeeter)\z'){return 'Nimloft/'+$Matches.name}
+    return $Repo
+}
 function ConvertTo-SetupNameKey {
     param([string]$Name)
     $value=($Name -replace '\s+v?\d+(\.\d+)+.*$','').ToLowerInvariant() -replace '\([^)]*\)',' '
@@ -444,7 +450,7 @@ function Test-SetupGitHubInstalled {
         $identity=$r.RegistryPath;if($identity -like 'CurrentUser|*'){$identity=$identity.Replace('|Registry32|','|Registry64|')}
         if($seen.ContainsKey($identity)){continue};$seen[$identity]=$true
         $repository=$r.Repository;if(-not $repository -and $Links.ContainsKey($r.Fingerprint)){$repository=$Links[$r.Fingerprint]}
-        if($repository -eq $Repo){$confirmed+=,$r}
+        if($repository -and (Get-SetupCurrentRepo $repository) -eq (Get-SetupCurrentRepo $Repo)){$confirmed+=,$r}
         elseif(-not $repository -and $wanted.Length -ge 3 -and (ConvertTo-SetupNameKey ($r.Name -replace '\s+v?\d+(\.\d+)+.*$','')) -eq $wanted){$possible+=,$r}
     }
     $pick=$null
@@ -478,12 +484,18 @@ function Get-SetupGitHubWebRelease {
     # github.com's own pages: /releases/latest redirects to the tag, and expanded_assets lists each file with its
     # SHA-256. Unlike api.github.com these aren't limited to 60 requests an hour per network.
     param([string]$Repo)
-    $request=[Net.HttpWebRequest]::Create('https://github.com/'+$Repo+'/releases/latest')
-    $request.AllowAutoRedirect=$false;$request.UserAgent='Freshkit';$request.Timeout=30000
-    try{$response=$request.GetResponse()}catch{$ex=$_.Exception;while($ex -and -not ($ex -is [Net.WebException])){$ex=$ex.InnerException};$response=if($ex){$ex.Response}else{$null}}
-    # github.com closes the connection (rather than answering 404) for repositories without releases.
-    if(-not $response){throw ('github.com/'+$Repo+' has no published release, or github.com could not be reached.')}
-    try{$location=[string]$response.Headers['Location'];$status=[int]$response.StatusCode}finally{$response.Close()}
+    $Repo=Get-SetupCurrentRepo $Repo
+    # A renamed or transferred repository first redirects to its new address.
+    for($hop=0;$hop -lt 4;$hop++){
+        $request=[Net.HttpWebRequest]::Create('https://github.com/'+$Repo+'/releases/latest')
+        $request.AllowAutoRedirect=$false;$request.UserAgent='Freshkit';$request.Timeout=30000
+        try{$response=$request.GetResponse()}catch{$ex=$_.Exception;while($ex -and -not ($ex -is [Net.WebException])){$ex=$ex.InnerException};$response=if($ex){$ex.Response}else{$null}}
+        # github.com closes the connection (rather than answering 404) for repositories without releases.
+        if(-not $response){throw ('github.com/'+$Repo+' has no published release, or github.com could not be reached.')}
+        try{$location=[string]$response.Headers['Location'];$status=[int]$response.StatusCode}finally{$response.Close()}
+        if($status -ge 300 -and $status -lt 400 -and $location -match '\Ahttps://github\.com/(?<repo>[^/?#]+/[^/?#]+)/releases/latest\z' -and (Test-SetupGitHubRepo $Matches.repo)){$Repo=$Matches.repo;continue}
+        break
+    }
     if($status -lt 300 -or $status -ge 400 -or $location -notmatch '/releases/tag/(?<tag>[^/?#]+)\z'){throw ('github.com/'+$Repo+' has no published release.')}
     $tag=[Uri]::UnescapeDataString($Matches.tag)
     $html=(Invoke-WebRequest -Uri ('https://github.com/'+$Repo+'/releases/expanded_assets/'+[Uri]::EscapeDataString($tag)) -UseBasicParsing -TimeoutSec 60 -Headers @{'User-Agent'='Freshkit'}).Content

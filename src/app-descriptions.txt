@@ -245,8 +245,8 @@ winget:Mega.MEGASync|Encrypted cloud storage and sync
 winget:Nextcloud.NextcloudDesktop|Sync with your own Nextcloud server
 winget:SoftDeluxe.FreeDownloadManager|Download manager with torrent support
 winget:Microsoft.DirectX|Older DirectX files that some games need
-github:minimalhandle/SleekMeeter|A modern face for Voicemeeter, with themes and Stream Deck controls
-github:minimalhandle/Afterclip|Lightweight game clipper with hotkeys and Stream Deck support
+github:Nimloft/SleekMeeter|A modern face for Voicemeeter, with themes and Stream Deck controls
+github:Nimloft/Afterclip|Lightweight game clipper with hotkeys and Stream Deck support
 winget:Libretro.RetroArch|All-in-one retro game emulator frontend
 winget:DolphinEmulator.Dolphin|GameCube and Wii emulator
 winget:PCSX2Team.PCSX2|PlayStation 2 emulator
