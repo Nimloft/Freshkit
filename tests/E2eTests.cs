@@ -924,8 +924,13 @@ namespace Freshkit
             string kit = Path.Combine(folder, "Kit");
             Temp("copy\\Kit\\Drivers\\PC-1\\net.inf", "; fake driver");
             var manifest = ReinstallManifest.Parse(File.ReadAllText(manifestPath));
-            manifest.DriverKit = "Kit"; manifest.StartupOff.Add(new StartupRule { App = "Steam", Folder = "Steam" });
+            manifest.DriverKit = "Kit"; manifest.SteamLibraries.Clear(); manifest.StartupOff.Add(new StartupRule { App = "Steam", Folder = "Steam" });
             File.WriteAllText(manifestPath, manifest.Serialize());
+            // One known app and nothing else, so the review doesn't depend on this PC (such as its Steam library).
+            string recipePath = Path.Combine(folder, ReinstallManifest.RecipeFile);
+            var copied = SetupRecipe.Parse(File.ReadAllText(recipePath), Engine.ReadResourceText(Engine.ListFileName));
+            copied.Apps = new List<string> { "winget:Libretro.RetroArch" }; copied.Tweaks.Clear(); copied.Remove.Clear(); copied.ManualApps.Clear(); copied.ForceEdge = false;
+            File.WriteAllText(recipePath, copied.Serialize());
             Press("NavApps"); nextOpen = null; Press("BtnRestoreCopy");
             Check(!DialogShown && !Shown("ReviewSheet"), "Restore stops when no file is chosen");
             Press("NavSettings"); nextOpen = Temp("copy\\other.json", "{}"); Press("BtnRestoreReinstall");
