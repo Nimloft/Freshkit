@@ -613,6 +613,7 @@ namespace Freshkit
             new[] { "Media", @"\b(video|audio|music|media|player|stream\w*|podcasts?|codecs?|recorder|recording|dj|subtitles?)\b" },
             new[] { "Imaging & 3D", @"\b(image|images|photos?|paint\w*|draw\w*|3d|graphics|screenshots?|vector|pixel|camera|cad)\b" },
             new[] { "Documents & AI", @"\b(pdf|office|documents?|notes?|note-taking|writing|word processor|spreadsheet|ebooks?|ai|chatgpt|assistant|llm)\b" },
+            new[] { "Utilities", @"\b(launcher|package manager|app installer|updater)\b" },
             new[] { "Cloud & downloads", @"\b(cloud|sync\w*|download\w*|torrent\w*|ftp|file sharing)\b" },
             new[] { "Developer", @"\b(develop\w*|ide|code|coding|editor|git|compiler|sdk|terminal|programming|database|api|debug\w*)\b" },
             new[] { "Utilities", @"\b(utilit\w+|tools?|cleaner|uninstall\w*|archiv\w*|zip|disk|file manager|clipboard|search|benchmark|monitor\w*)\b" },

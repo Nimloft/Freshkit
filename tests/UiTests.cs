@@ -244,6 +244,15 @@ namespace Freshkit
                 Check(added != null && added.IsGitHub && sessionText.Contains("::GITHUB octo-org/Tool.App|Tool App|") && !ListFile.AddPackage("github", "octo-org/Tool.App", "Tool App"), "GitHub search results are added once to the session list");
                 ListFile.RemovePackage("github", "octo-org/Tool.App");
                 Check(!Engine.CurrentListText(out customList).Contains("octo-org/Tool.App"), "GitHub entries can be removed from the session list");
+                // Entries outside any group (added by an older build or a recipe) are still filed by their description.
+                AppDescriptions.Remember("github:evman/silage", "An unofficial Silo client for Linux — a fullscreen home-theater app for Silo media servers");
+                AppDescriptions.Remember("github:QuiverLauncher/quiver-launcher", "A modern launcher for downloading, installing, and running apps from GitHub and GitLab releases. With a personal library, community catalog subscriptions, and flexible filtering.");
+                ListFile.AddPackage("github", "evman/silage", "silage"); ListFile.AddPackage("github", "QuiverLauncher/quiver-launcher", "quiver-launcher");
+                Call(ui, "LoadList", false);
+                var silage = Field<List<AppItem>>(ui, "apps").Find(x => x.Id == "evman/silage");
+                var quiver = Field<List<AppItem>>(ui, "apps").Find(x => x.Id == "QuiverLauncher/quiver-launcher");
+                Check(silage.Category == "Media" && quiver.Category == "Utilities" && quiver.Description == "A modern launcher for downloading, installing, and running apps from GitHub and GitLab releases",
+                    "Ungrouped apps are filed by their search description, which their row shows (" + silage.Category + ", " + quiver.Category + ")");
                 Engine.SessionList = null; Call(ui, "LoadList", false);
 
                 Call(ui, "OpenSearch");

@@ -11,10 +11,10 @@ $Store='9NKSQGP7F2NH';$GitHub='minimalhandle/Afterclip|Afterclip;minimalhandle/S
 if($encoded.Length -gt 31000){throw 'Scheduled updater exceeds its command-line budget'}
 $decoded=[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($encoded))
 if($decoded -match "FromBase64String\('(?<payload>[A-Za-z0-9+/=]+)'\)"){
-    $input=[IO.MemoryStream]::new([Convert]::FromBase64String($Matches.payload))
-    $gzip=[IO.Compression.GZipStream]::new($input,[IO.Compression.CompressionMode]::Decompress)
+    $compressed=[IO.MemoryStream]::new([Convert]::FromBase64String($Matches.payload))
+    $gzip=[IO.Compression.GZipStream]::new($compressed,[IO.Compression.CompressionMode]::Decompress)
     $reader=[IO.StreamReader]::new($gzip,[Text.Encoding]::UTF8)
-    try{$decoded=$reader.ReadToEnd()}finally{$reader.Dispose();$input.Dispose()}
+    try{$decoded=$reader.ReadToEnd()}finally{$reader.Dispose();$compressed.Dispose()}
 }
 if(-not $decoded.Contains('minimalhandle/Afterclip') -or -not $decoded.Contains('Save-SetupGitHubIdentity') -or -not $decoded.Contains('-Repo $p[0]')){throw 'GitHub identity checks or apps were dropped from the scheduled updater'}
 $errors=$null;[void][Management.Automation.Language.Parser]::ParseInput($decoded,[ref]$null,[ref]$errors)

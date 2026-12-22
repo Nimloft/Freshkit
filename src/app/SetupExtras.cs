@@ -288,7 +288,27 @@ namespace Freshkit
             }
             return result;
         }
-        public static string For(string key) { string d; return All.TryGetValue(key ?? "", out d) ? d : ""; }
+        public static string For(string key)
+        {
+            string d;
+            if (All.TryGetValue(key ?? "", out d)) return d;
+            return session.TryGetValue(key ?? "", out d) ? d : "";
+        }
+
+        // Descriptions of apps added from search, kept in memory for this session only.
+        static readonly Dictionary<string, string> session = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// Keeps a search result's description (its first sentence, at most 140 characters) for the app's row.
+        public static void Remember(string key, string summary)
+        {
+            string s = Regex.Replace(summary ?? "", @"\s+", " ").Trim();
+            if (key == null || s.Length == 0) return;
+            int stop = s.IndexOf(". ", StringComparison.Ordinal);
+            if (stop > 0) s = s.Substring(0, stop);
+            s = s.TrimEnd('.');
+            if (s.Length > 140) s = s.Substring(0, 139).TrimEnd() + "\u2026";
+            session[key] = s;
+        }
     }
 
     /// Recipe links: https only. GitHub gist and file pages become their raw download links.

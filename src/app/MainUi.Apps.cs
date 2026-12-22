@@ -155,7 +155,9 @@ namespace Freshkit
             foreach (string c in Categories.Order) byCat[c] = new AppGroup { Name = c };
             foreach (PackageEntry p in lf.Packages)
             {
-                string cat = p.Category ?? Categories.For(p.Id, p.IsWinget);
+                // Apps outside a ::GROUP (added before categories were saved, or by a recipe) are filed by the same guess as search.
+                string listed = AppDescriptions.For(Data.KeyFor(p.IsGitHub ? "github" : p.IsWinget ? "winget" : "choco", p.Id));
+                string cat = p.Category ?? Categories.Guess(p.Id, p.IsWinget, p.Name, listed);
                 var edition = AppOptions.Edition(p.Source, p.Id);
                 var item = new AppItem
                 {
@@ -628,6 +630,7 @@ namespace Freshkit
             if (r == null || r.Added) return;
             try
             {
+                AppDescriptions.Remember(r.Key, r.Summary);
                 ListFile.AddPackage(r.Source, r.Id, r.Name, Categories.Guess(r.Id, r.Source == "winget" || r.Source == "store", r.Name, r.Summary));
                 r.Added = true;
                 picks[r.Key] = true;
