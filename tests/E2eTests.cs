@@ -960,6 +960,7 @@ namespace Freshkit
             Check(Shown("ReviewSheet") && Get<Button>("BtnReviewStart").IsEnabled && Text("ReviewSummary").Contains("settings restore") && Text("ReviewSummary").Contains("saved drivers"), "A copy with no apps can still be restored (" + Text("ReviewSummary") + ")");
             var restoreOnly = (JobSpec)Call("BuildReviewedJob");
             Check(restoreOnly != null && restoreOnly.Action == null && restoreOnly.DriverKit != null && restoreOnly.RestoreZip == Path.Combine(folder, "settings.zip"), "It restores the drivers and settings without installing apps");
+            Check(restoreOnly.StartupRules != null && restoreOnly.StartupRules.Count == 1 && Text("ReviewSummary").Contains("startup choices"), "It keeps the copy's startup choices too");
             CloseOverlays();
             Check(Get<Button>("BtnInstall").IsEnabled, "Closing that review leaves Review setup available");
             Press("BtnInstall"); Check(Shown("ReviewSheet"), "The copy can be reviewed again"); CloseOverlays();
@@ -983,7 +984,7 @@ namespace Freshkit
             string job = elevated.FirstOrDefault() ?? "";
             Check(job.Contains("\"StartupRules\"") && job.Contains("\"App\":\"Steam\""), "The setup job keeps apps that didn't start with Windows switched off");
             Check(job.Contains("\"DriverKit\"") && job.Contains("Kit"), "The setup job installs the copy's saved drivers first");
-            Engine.KitDir = ""; SetF("pendingStartupRules", null); ClearApps();
+            Engine.KitDir = ""; SetF("pendingStartupRules", null); SetF("pendingCopyStartup", false); ClearApps();
 
             // Startup apps: opened and closed only (applying would change this PC).
             before = modals.Count;

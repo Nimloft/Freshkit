@@ -669,6 +669,7 @@
       <Setter Property="Foreground" Value="{StaticResource Accent}"/>
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
+      <Style.Triggers><Trigger Property="Text" Value="&#xE7BA;"><Setter Property="Foreground" Value="{StaticResource Warn}"/></Trigger></Style.Triggers>
     </Style>
     </Window.Resources>
 

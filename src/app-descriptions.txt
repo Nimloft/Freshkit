@@ -12,7 +12,6 @@ musicbee|Music manager and player for large libraries
 aimp|Lightweight music player
 mediamonkey|Music library manager and player
 k-litecodecpack-standard|Video and audio codecs for Windows players
-cccp|Codec pack for playing anime and other video
 xnview|Image viewer, organiser and batch converter
 claude|Anthropic's Claude AI assistant app
 openoffice|Free office suite: documents, spreadsheets, slides
@@ -28,8 +27,8 @@ pawnio|Hardware access driver used by OpenRGB
 keepass|Offline password manager
 malwarebytes|Malware scanner and removal tool
 avastfreeantivirus|Free antivirus
-avgantivirusfree|Free antivirus
-avirafreeantivirus|Free antivirus
+winget:XP8BX2DWV7TF50|Free antivirus
+winget:XPFD23M0L795KD|Free antivirus with privacy and tune-up tools
 spybot|Spyware scanner and removal tool
 superantispyware|Spyware and malware removal tool
 transmission|Simple BitTorrent client

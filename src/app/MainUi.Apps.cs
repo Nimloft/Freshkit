@@ -395,7 +395,7 @@ namespace Freshkit
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             Get<TextBlock>("InstallText").Text = "Review setup";
             if (!running) Get<Button>("BtnInstall").IsEnabled = n > 0 || tweaks + removals > 0 || edge || (manualApps != null && manualApps.Count > 0) ||
-                pendingCopySettings || pendingCopyDrivers || (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0);
+                pendingCopySettings || pendingCopyDrivers || pendingCopyStartup || (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0);
             MarkCustom();
         }
 
@@ -421,28 +421,33 @@ namespace Freshkit
             return string.Join(",", ids.ToArray());
         }
 
-        void EditList()
+        void EditList() { Host.ShowModal(BuildListEditor()); }
+
+        Window BuildListEditor()
         {
             bool custom;
-            var editor = new Window { Title = "Edit session list", Owner = Window, Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA") };
+            var editor = new Window { Title = "Edit session list", Width = 820, Height = 620, WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = Frozen("#171D27"), Foreground = Frozen("#EEF2FA") };
+            if (Window.IsVisible || new System.Windows.Interop.WindowInteropHelper(Window).Handle != IntPtr.Zero) editor.Owner = Window;
             editor.Resources.MergedDictionaries.Add(Window.Resources);
             var panel = new DockPanel { Margin = new Thickness(16) };
             var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
             DockPanel.SetDock(footer, Dock.Bottom); panel.Children.Add(footer);
-            var apply = new Button { Content = "Apply to this session", Padding = new Thickness(16, 8, 16, 8) };
-            var cancel = new Button { Content = "Cancel", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(10, 0, 0, 0) };
-            footer.Children.Add(apply); footer.Children.Add(cancel);
+            var apply = new Button { Name = "ListApply", Content = "Apply to this session", Style = StyleOf("Primary"), Padding = new Thickness(16, 8, 16, 8) };
+            var cancel = new Button { Content = "Cancel", Style = StyleOf("Secondary"), IsCancel = true, Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0) };
+            footer.Children.Add(cancel); footer.Children.Add(apply);
+            var problem = new TextBlock { Name = "ListProblem", Foreground = (System.Windows.Media.Brush)Window.FindResource("Bad"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+            DockPanel.SetDock(problem, Dock.Bottom); panel.Children.Add(problem);
             var note = Note("Changes last until Freshkit closes. Built-in backup profiles remain available unless explicitly disabled with NOCONFIG.");
             DockPanel.SetDock(note, Dock.Top); panel.Children.Add(note);
-            var text = new TextBox { Text = Engine.CurrentListText(out custom), AcceptsReturn = true, AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = Frozen("#101319"), Foreground = Frozen("#EEF2FA"), Padding = new Thickness(10) };
+            var text = new TextBox { Name = "ListText", Text = Engine.CurrentListText(out custom), AcceptsReturn = true, AcceptsTab = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Background = Frozen("#101319"), Foreground = Frozen("#EEF2FA"), Padding = new Thickness(10) };
             panel.Children.Add(text); editor.Content = panel;
             cancel.Click += delegate { editor.Close(); };
             apply.Click += delegate
             {
                 try { ListFile.Parse(text.Text); BackupCatalog.Load(text.Text); Engine.SessionList = text.Text; editor.Close(); LoadList(true); }
-                catch (Exception ex) { MessageBox.Show(editor, ex.Message, "Check the list"); }
+                catch (Exception ex) { problem.Text = "Check the list: " + ex.Message; problem.Visibility = Visibility.Visible; }
             };
-            Host.ShowModal(editor);
+            return editor;
         }
 
         // ---------------------------------------------------------------- profiles

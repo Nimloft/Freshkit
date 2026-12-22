@@ -508,7 +508,7 @@ namespace Freshkit
             bool failed = SetupProgress.HasFailures(sessionSetup);
             if (!busy && failed)
             {
-                Get<TextBlock>("RunTitle").Text = "Setup needs attention";
+                Get<TextBlock>("RunTitle").Text = "Setup needs attention"; Get<TextBlock>("RunGlyph").Text = "\uE7BA";
                 SetupStage step = sessionSetup.Steps.Find(s => s.Status == "Failed");
                 Get<TextBlock>("RunDetail").Text = step.Name + ": " + step.Detail;
                 Get<Button>("BtnRetryFailed").Visibility = Visibility.Visible;

@@ -13,7 +13,7 @@ namespace Freshkit
 {
     internal sealed partial class MainUi
     {
-        bool pendingCopySettings, pendingCopyDrivers; // the loaded PC copy has a settings backup / saved drivers to restore
+        bool pendingCopySettings, pendingCopyDrivers, pendingCopyStartup; // the loaded PC copy has a settings backup / saved drivers / startup choices to restore
         List<string> pendingSteamLibraries; // session-only: from the reinstall folder the user chose
         const string DailyBackupTask = "Freshkit daily settings backup";
         const string ReinstallFolderPrompt = "Choose a folder for your PC copy. Use a drive that won't be wiped, such as a second drive or a USB stick.";
@@ -212,7 +212,7 @@ namespace Freshkit
                 if (zip != null && File.Exists(zip)) extra.AppendLine("Settings restored after setup: " + manifest.SettingsBackup);
                 else { extra.AppendLine(zip == null ? "No settings backup in this copy." : "Settings backup " + manifest.SettingsBackup + " is missing, so settings won't be restored."); zip = null; }
                 extra.AppendLine(kit != null ? "Saved drivers installed first: " + manifest.DriverKit : "No saved drivers; setup finds current drivers.");
-                if (manifest.StartupOff.Count > 0 && recipe.Apps.Count > 0) extra.AppendLine(manifest.StartupOff.Count + " apps that didn't start with Windows are kept that way after setup.");
+                if (manifest.StartupOff.Count > 0) extra.AppendLine(manifest.StartupOff.Count + " apps that didn't start with Windows are kept that way after setup.");
                 extra.Append(libraries.Count == 0 ? "No Steam libraries selected." : "Steam libraries re-added after setup: " + string.Join(", ", libraries.ToArray()));
                 PreviewRecipeWith(recipe, "Restore this PC copy?", extra.ToString(), delegate
                 {
@@ -220,7 +220,7 @@ namespace Freshkit
                     pendingSteamLibraries = libraries.Count > 0 ? new List<string>(libraries) : null;
                     pendingStartupRules = manifest.StartupOff.Count > 0 ? new List<StartupRule>(manifest.StartupOff) : null;
                     if (kit != null) Engine.KitDir = kit;
-                    pendingCopySettings = zip != null; pendingCopyDrivers = kit != null;
+                    pendingCopySettings = zip != null; pendingCopyDrivers = kit != null; pendingCopyStartup = pendingStartupRules != null;
                     UpdateCount(); // a copy with no apps can still be reviewed again after closing the review
                     Log("PC copy loaded. Review setup installs the apps" + (kit != null ? " and saved drivers" : "") + (zip != null ? ", restores your settings" : "") + (libraries.Count > 0 ? ", re-adds your Steam libraries" : "") + ".");
                     Navigate("NavApps");

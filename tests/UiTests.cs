@@ -615,6 +615,12 @@ namespace Freshkit
                     int shownGeneration = (int)Call(ui, "BeginPostAudit", auditTarget); Call(ui, "CompletePostAudit", shownGeneration, Field<int>(ui, "tweakStateEpoch"), auditReport);
                     foreach (string page in Field<string[]>(ui, "pages")) Get<FrameworkElement>(ui, page).Visibility = page == "PageProgress" ? Visibility.Visible : Visibility.Collapsed;
                     Check(Get<TextBlock>(ui, "RunTitle").Text.Contains("needs attention") && Get<TextBlock>(ui, "RunDetail").Text.StartsWith("1 item needs"), "Progress doesn't say All done when verification found a problem");
+                    Check(Get<TextBlock>(ui, "RunGlyph").Foreground.ToString() == Get<TextBlock>(ui, "RunGlyph").FindResource("Warn").ToString(), "The warning icon isn't shown in the success colour");
+                    var listEditor = (Window)Call(ui, "BuildListEditor");
+                    FindNamed<TextBox>(listEditor, "ListText").Text = "not a list";
+                    var listApply = FindNamed<Button>(listEditor, "ListApply"); listApply.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, listApply));
+                    Check(FindNamed<TextBlock>(listEditor, "ListProblem").Visibility == Visibility.Visible && FindNamed<TextBlock>(listEditor, "ListProblem").Text.Contains("BEGIN_PACKAGES"), "An invalid session list is explained in the editor");
+                    RenderOptions(listEditor, "list-editor", 820, 620); listEditor.Close();
                     Render(ui, "verification-progress-small", 1064, 641);
                     Render(ui, "verification-progress", 1264, 801);
                     var progressRoot = (FrameworkElement)ui.Window.Content; var viewVerification = Get<Button>(ui, "BtnViewVerification"); var verificationOrigin = viewVerification.TranslatePoint(new Point(), progressRoot);

@@ -47,7 +47,7 @@ namespace Freshkit
                 CloseReview();
                 Navigate("NavProgress");
                 if (spec.Action == null && spec.DriverKit == null && spec.WifiKit == null &&
-                    spec.DebloatArgs == null && spec.OemRemovals == null) FinishLocalSetup(spec);
+                    spec.DebloatArgs == null && spec.OemRemovals == null && spec.StartupRules == null) FinishLocalSetup(spec);
                 else RunJob(spec, null);
             });
         }
@@ -103,7 +103,7 @@ namespace Freshkit
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             bool steam = pendingSteamLibraries != null && pendingSteamLibraries.Count > 0;
             bool manual = manualApps != null && manualApps.Count > 0;
-            bool copy = pendingCopySettings || pendingCopyDrivers;
+            bool copy = pendingCopySettings || pendingCopyDrivers || pendingCopyStartup;
             if (n == 0 && tweaks + removals == 0 && !edge && !steam && !manual && !copy)
             {
                 reviewInitializing = false;
@@ -209,11 +209,12 @@ namespace Freshkit
             bool hasRestore = pendingCopySettings && Get<CheckBox>("ReviewRestore").IsChecked == true && Get<CheckBox>("ReviewRestore").Tag != null;
             if (hasRestore) Get<TextBlock>("ReviewSummary").Text += " · settings restore";
             if (hasKit && pendingCopyDrivers) Get<TextBlock>("ReviewSummary").Text += " · saved drivers";
+            if (pendingCopyStartup) Get<TextBlock>("ReviewSummary").Text += " · startup choices";
             bool checkingDrivers = hasApps && Get<CheckBox>("ReviewDrivers").IsChecked == true && DriverPreviewBusy;
             bool steam = pendingSteamLibraries != null && pendingSteamLibraries.Count > 0;
             bool manual = manualApps != null && manualApps.Count > 0;
             bool checkingKit = reviewKitCheckBusy && Get<CheckBox>("ReviewKit").IsChecked == true;
-            Get<Button>("BtnReviewStart").IsEnabled = !running && !checkingDrivers && !checkingKit && ReviewPreflightReady && (hasApps || hasKit || hasTweaks || hasRestore || steam || manual);
+            Get<Button>("BtnReviewStart").IsEnabled = !running && !checkingDrivers && !checkingKit && ReviewPreflightReady && (hasApps || hasKit || hasTweaks || hasRestore || pendingCopyStartup || steam || manual);
             RenderReviewPreflight();
         }
 
@@ -232,7 +233,7 @@ namespace Freshkit
             }
             var spec = new JobSpec { Title = selection != null ? "Setting up this PC" : "Applying Windows tweaks" };
             if (manualApps != null && manualApps.Count > 0) spec.ManualApps = new List<string>(manualApps);
-            if (pendingStartupRules != null && pendingStartupRules.Count > 0 && selection != null) spec.StartupRules = new List<StartupRule>(pendingStartupRules);
+            if (pendingStartupRules != null && pendingStartupRules.Count > 0 && (selection != null || pendingCopyStartup)) spec.StartupRules = new List<StartupRule>(pendingStartupRules);
             if (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0)
             {
                 spec.SteamLibraries = new List<string>(pendingSteamLibraries);
@@ -260,12 +261,12 @@ namespace Freshkit
                 if (Engine.KitWifiCount() > 0) spec.WifiKit = Path.Combine(Engine.KitDir, "WiFi");
                 if (Engine.KitAppCount() > 0 && spec.Action != null) spec.AppKit = Engine.KitAppsDir;
             }
-            if (selection == null && (spec.RestoreZip != null || spec.DriverKit != null)) spec.Title = "Restoring this setup";
+            if (selection == null && (spec.RestoreZip != null || spec.DriverKit != null || spec.StartupRules != null)) spec.Title = "Restoring this setup";
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && debloat != null)
                 spec.DebloatArgs = debloat.BuildArguments(Get<CheckBox>("ReviewRestorePoint").IsChecked == true, Get<CheckBox>("ForceEdgeSwitch").IsChecked == true);
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && oemApps != null && SelectedOemApps().Count > 0)
             { spec.OemRemovals = OemApps.JobEntries(SelectedOemApps()); spec.OemRestorePoint = spec.DebloatArgs == null && Get<CheckBox>("ReviewRestorePoint").IsChecked == true; }
-            if (spec.Action == null && spec.DebloatArgs == null && spec.OemRemovals == null && spec.DriverKit == null && spec.WifiKit == null && spec.SteamLibraries == null && spec.RestoreZip == null && spec.ManualApps == null)
+            if (spec.Action == null && spec.DebloatArgs == null && spec.OemRemovals == null && spec.DriverKit == null && spec.WifiKit == null && spec.SteamLibraries == null && spec.RestoreZip == null && spec.ManualApps == null && spec.StartupRules == null)
             {
                 Get<TextBlock>("ReviewValidation").Text = "Enable a section or go back and select apps to set up."; return null;
             }

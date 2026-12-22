@@ -56,7 +56,7 @@ namespace Freshkit
             int addedApps;
             recipe.ListText = CatalogMerge.AddMissing(recipe.ListText, Engine.ReadResourceText(Engine.ListFileName), out addedApps);
             ValidateRecipe(recipe);
-            pendingSteamLibraries = null; pendingStartupRules = null; pendingCopySettings = pendingCopyDrivers = false; // a PC copy sets these again after applying its recipe
+            pendingSteamLibraries = null; pendingStartupRules = null; pendingCopySettings = pendingCopyDrivers = pendingCopyStartup = false; // a PC copy sets these again after applying its recipe
             var backupSelections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var p in settingsProfiles) if (p.IsSelected) backupSelections.Add(p.Id);
             Engine.SessionList = recipe.ListText;

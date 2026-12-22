@@ -17,7 +17,6 @@
 ::DISABLED aimp|AIMP|
 ::DISABLED mediamonkey|MediaMonkey|
 ::DISABLED k-litecodecpack-standard|K-Lite Codec Pack|
-::DISABLED cccp|CCCP codec pack|
 ::GROUP Imaging & 3D
 ::DISABLED xnview|XnView|
 ::GROUP Documents & AI
@@ -37,8 +36,6 @@
 ::DISABLED keepass|KeePass 2|
 ::DISABLED malwarebytes|Malwarebytes|
 ::DISABLED avastfreeantivirus|Avast Free Antivirus|
-::DISABLED avgantivirusfree|AVG AntiVirus Free|
-::DISABLED avirafreeantivirus|Avira Free Antivirus|
 ::DISABLED spybot|Spybot Search & Destroy|
 ::DISABLED superantispyware|SUPERAntiSpyware|
 ::GROUP Cloud & downloads
@@ -195,6 +192,8 @@
 ::DISABLED AgileBits.1Password|1Password|
 ::DISABLED Bitwarden.Bitwarden|Bitwarden|
 ::DISABLED KeePassXCTeam.KeePassXC|KeePassXC|
+::DISABLED XP8BX2DWV7TF50|AVG AntiVirus Free|
+::DISABLED XPFD23M0L795KD|Avira Security|
 ::GROUP Cloud & downloads
 ::DISABLED amir1376.ABDownloadManager|AB Download Manager|
 ::DISABLED qBittorrent.qBittorrent|qBittorrent|

@@ -50,6 +50,11 @@ $store = @($entries | Where-Object Source -eq 'store')
 if ($store.Count) {
     $catalog = Invoke-RestMethod -Uri ('https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=' + (($store.Id) -join ',') + '&market=' + $Market + '&languages=en-US,neutral') -UseBasicParsing -TimeoutSec 120
     $known = @{}; foreach ($p in @($catalog.Products)) { $known[[string]$p.ProductId] = $true }
+    # Desktop apps in the Store (XP... IDs) aren't in the display catalog; the storefront service lists them.
+    foreach ($entry in @($store | Where-Object { $_.Id -clike 'XP*' })) {
+        try { $p = Invoke-RestMethod -Uri ('https://storeedgefd.dsx.mp.microsoft.com/v9.0/products/' + $entry.Id + '?market=' + $Market + '&locale=en-us&deviceFamily=Windows.Desktop') -UseBasicParsing -TimeoutSec 60; if ([string]$p.Payload.ProductId -eq $entry.Id) { $known[$entry.Id] = $true } }
+        catch { Write-Verbose $_.Exception.Message }
+    }
     foreach ($entry in $store) { if (-not $known[$entry.Id]) { Add-Result $entry 'ERROR' ('Not found in the Microsoft Store catalog for market ' + $Market + '.') } }
 }
 
