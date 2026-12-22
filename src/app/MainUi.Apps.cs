@@ -394,7 +394,8 @@ namespace Freshkit
             Get<TextBlock>("SelExtra").Visibility = extra.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             Get<TextBlock>("InstallText").Text = "Review setup";
-            if (!running) Get<Button>("BtnInstall").IsEnabled = n > 0 || tweaks + removals > 0 || edge || (manualApps != null && manualApps.Count > 0);
+            if (!running) Get<Button>("BtnInstall").IsEnabled = n > 0 || tweaks + removals > 0 || edge || (manualApps != null && manualApps.Count > 0) ||
+                pendingCopySettings || pendingCopyDrivers || (pendingSteamLibraries != null && pendingSteamLibraries.Count > 0);
             MarkCustom();
         }
 

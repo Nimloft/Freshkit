@@ -220,6 +220,7 @@ namespace Freshkit
                     pendingStartupRules = manifest.StartupOff.Count > 0 ? new List<StartupRule>(manifest.StartupOff) : null;
                     if (kit != null) Engine.KitDir = kit;
                     pendingCopySettings = zip != null; pendingCopyDrivers = kit != null;
+                    UpdateCount(); // a copy with no apps can still be reviewed again after closing the review
                     Log("PC copy loaded. Review setup installs the apps" + (kit != null ? " and saved drivers" : "") + (zip != null ? ", restores your settings" : "") + (libraries.Count > 0 ? ", re-adds your Steam libraries" : "") + ".");
                     Navigate("NavApps");
                     OpenInstallPlan();

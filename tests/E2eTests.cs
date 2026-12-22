@@ -949,7 +949,10 @@ namespace Freshkit
             Check(Shown("ReviewSheet") && Get<Button>("BtnReviewStart").IsEnabled && Text("ReviewSummary").Contains("settings restore") && Text("ReviewSummary").Contains("saved drivers"), "A copy with no apps can still be restored (" + Text("ReviewSummary") + ")");
             var restoreOnly = (JobSpec)Call("BuildReviewedJob");
             Check(restoreOnly != null && restoreOnly.Action == null && restoreOnly.DriverKit != null && restoreOnly.RestoreZip == Path.Combine(folder, "settings.zip"), "It restores the drivers and settings without installing apps");
-            Get<TextBox>("ArchiveBox").Text = ""; CloseOverlays();
+            CloseOverlays();
+            Check(Get<Button>("BtnInstall").IsEnabled, "Closing that review leaves Review setup available");
+            Press("BtnInstall"); Check(Shown("ReviewSheet"), "The copy can be reviewed again"); CloseOverlays();
+            Get<TextBox>("ArchiveBox").Text = "";
             copied.Apps.Add("winget:Libretro.RetroArch"); File.WriteAllText(recipePath, copied.Serialize());
             manifest.SettingsBackup = ""; File.WriteAllText(manifestPath, manifest.Serialize());
             Press("NavApps"); nextOpen = manifestPath; Press("BtnRestoreCopy"); DialogOk();

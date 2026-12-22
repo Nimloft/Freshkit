@@ -399,7 +399,9 @@ namespace Freshkit
                         Engine.TidyDataDir();
                     }
                     else if (rc != 0 && rc != 3010) Log("Log kept for troubleshooting: " + logFile + " (delete it on the Progress page).");
+                    if (spec.DriverKit != null && (rc == 0 || rc == 3010)) pendingCopyDrivers = false;
                     Finished(spec.Title, rc);
+                    UpdateCount();
                     // Tracked installs that produced (or are still producing) an engine report notify from CompleteJob.
                     bool reportFollows = spec.TrackAsInstall && rc != 3010 && (engineActive || engineReportAvailable);
                     string noticeTitle, noticeText; bool noticeWarning;

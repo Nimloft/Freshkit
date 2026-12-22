@@ -690,6 +690,7 @@ namespace Freshkit
                     SetupProgress.Save(sessionSetup);
                     if (rc == 0 && !spec.TrackAsInstall) { Engine.DeleteFile(SetupProgress.PathName); Engine.DeleteFile(Path.Combine(Engine.LogsDir, "settings-result.json")); Engine.TidyDataDir(); }
                 }
+                if (rc == 0) { pendingCopySettings = false; UpdateCount(); }
                 RefreshSettingsAvailability(); done(rc == 0);
             }, spec.ListText, null, beforeRun);
         }
