@@ -224,6 +224,14 @@
         "url":  "https://raw.githubusercontent.com/Nimloft/SleekMeeter/main/src-tauri/icons/icon.png"
     },
     {
+        "package":  "github-nimloft-furrow",
+        "url":  "https://raw.githubusercontent.com/Nimloft/Furrow/main/assets/branding/generated/icon-256.png"
+    },
+    {
+        "package":  "github-nimloft-twinfold",
+        "url":  "https://raw.githubusercontent.com/Nimloft/Twinfold/main/src-tauri/icons/128x128@2x.png"
+    },
+    {
         "package":  "winget-glarysoft.glaryutilities",
         "url":  "http://www.glarysoft.com/images/update/updatelogo.png"
     },

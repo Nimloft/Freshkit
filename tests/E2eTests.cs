@@ -937,8 +937,22 @@ namespace Freshkit
             ExpectDialog("Couldn't open the PC copy", "Restore rejects a file that isn't the copy's manifest"); DialogOk();
             Press("NavApps"); nextOpen = manifestPath; Press("BtnRestoreCopy");
             ExpectDialog("Restore this PC copy", "Restore a copy previews the recipe");
-            DialogOk();
+            SetF("online", true); DialogOk();
             Check(Shown("ReviewSheet"), "Restoring opens the setup review");
+            Check(Get<CheckBox>("ReviewKit").IsChecked == true, "A copy's saved drivers are ticked even when the PC is online");
+            CloseOverlays();
+            // The same copy with no apps: only its saved drivers and settings are left to restore.
+            copied.Apps.Clear(); File.WriteAllText(recipePath, copied.Serialize());
+            manifest.SettingsBackup = "settings.zip"; File.WriteAllText(manifestPath, manifest.Serialize()); Temp("copy\\settings.zip", "PK");
+            Press("NavApps"); nextOpen = manifestPath; Press("BtnRestoreCopy"); DialogOk();
+            WaitFor(() => Get<Button>("BtnReviewStart").IsEnabled, 30000);
+            Check(Shown("ReviewSheet") && Get<Button>("BtnReviewStart").IsEnabled && Text("ReviewSummary").Contains("settings restore") && Text("ReviewSummary").Contains("saved drivers"), "A copy with no apps can still be restored (" + Text("ReviewSummary") + ")");
+            var restoreOnly = (JobSpec)Call("BuildReviewedJob");
+            Check(restoreOnly != null && restoreOnly.Action == null && restoreOnly.DriverKit != null && restoreOnly.RestoreZip == Path.Combine(folder, "settings.zip"), "It restores the drivers and settings without installing apps");
+            Get<TextBox>("ArchiveBox").Text = ""; CloseOverlays();
+            copied.Apps.Add("winget:Libretro.RetroArch"); File.WriteAllText(recipePath, copied.Serialize());
+            manifest.SettingsBackup = ""; File.WriteAllText(manifestPath, manifest.Serialize());
+            Press("NavApps"); nextOpen = manifestPath; Press("BtnRestoreCopy"); DialogOk();
             Check(Engine.KitDir == kit && F<List<StartupRule>>("pendingStartupRules").Count == 1, "The copy's saved drivers and startup choices are carried into setup");
             CloseOverlays();
             Press("NavApps"); ClearApps();

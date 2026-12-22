@@ -103,7 +103,8 @@ namespace Freshkit
             bool edge = Get<CheckBox>("ForceEdgeSwitch").IsChecked == true;
             bool steam = pendingSteamLibraries != null && pendingSteamLibraries.Count > 0;
             bool manual = manualApps != null && manualApps.Count > 0;
-            if (n == 0 && tweaks + removals == 0 && !edge && !steam && !manual)
+            bool copy = pendingCopySettings || pendingCopyDrivers;
+            if (n == 0 && tweaks + removals == 0 && !edge && !steam && !manual && !copy)
             {
                 reviewInitializing = false;
                 Info("Nothing selected", "Pick apps or Windows tweaks before reviewing setup."); return;
@@ -131,10 +132,11 @@ namespace Freshkit
             int kitDrivers = Engine.KitDriverCount(), kitWifi = Engine.KitWifiCount(), kitApps = Engine.KitAppCount();
             Get<TextBlock>("ReviewKitDetail").Text = kitDrivers + " driver files · " + kitWifi + " saved Wi-Fi networks" + (kitApps > 0 ? " · " + kitApps + " app installers (installed from the kit, online if that fails)" : "");
             Get<Border>("ReviewKitCard").Visibility = !string.IsNullOrEmpty(Engine.KitDir) ? Visibility.Visible : Visibility.Collapsed;
-            Get<CheckBox>("ReviewKit").IsChecked = kitDrivers + kitWifi + kitApps > 0 && !online;
+            Get<CheckBox>("ReviewKit").IsChecked = kitDrivers + kitWifi + kitApps > 0 && (!online || pendingCopyDrivers);
 
-            string zip = n > 0 || steam ? RestoreCandidate() : null;
-            Get<Border>("ReviewRestoreCard").Visibility = n > 0 || steam ? Visibility.Visible : Visibility.Collapsed;
+            bool canRestore = n > 0 || steam || copy;
+            string zip = canRestore ? RestoreCandidate() : null;
+            Get<Border>("ReviewRestoreCard").Visibility = canRestore ? Visibility.Visible : Visibility.Collapsed;
             Get<CheckBox>("ReviewRestore").Tag = zip;
             Get<CheckBox>("ReviewRestore").IsChecked = zip != null;
             Get<TextBlock>("ReviewBackupPath").Text = zip ?? "No backup selected. Choose a settings backup ZIP to restore after setup.";
@@ -203,11 +205,14 @@ namespace Freshkit
             int tweaks = hasTweaks && debloat != null ? debloat.PendingFeatures().Count : 0;
             int removals = hasTweaks && debloat != null ? debloat.SelectedApps().Count + (Get<CheckBox>("ForceEdgeSwitch").IsChecked == true ? 1 : 0) : 0;
             Get<TextBlock>("ReviewSummary").Text = count + (count == 1 ? " app" : " apps") + " · " + tweaks + (tweaks == 1 ? " tweak" : " tweaks") + " · " + removals + (removals == 1 ? " removal" : " removals");
+            bool hasRestore = pendingCopySettings && Get<CheckBox>("ReviewRestore").IsChecked == true && Get<CheckBox>("ReviewRestore").Tag != null;
+            if (hasRestore) Get<TextBlock>("ReviewSummary").Text += " · settings restore";
+            if (hasKit && pendingCopyDrivers) Get<TextBlock>("ReviewSummary").Text += " · saved drivers";
             bool checkingDrivers = hasApps && Get<CheckBox>("ReviewDrivers").IsChecked == true && DriverPreviewBusy;
             bool steam = pendingSteamLibraries != null && pendingSteamLibraries.Count > 0;
             bool manual = manualApps != null && manualApps.Count > 0;
             bool checkingKit = reviewKitCheckBusy && Get<CheckBox>("ReviewKit").IsChecked == true;
-            Get<Button>("BtnReviewStart").IsEnabled = !running && !checkingDrivers && !checkingKit && ReviewPreflightReady && (hasApps || hasKit || hasTweaks || steam || manual);
+            Get<Button>("BtnReviewStart").IsEnabled = !running && !checkingDrivers && !checkingKit && ReviewPreflightReady && (hasApps || hasKit || hasTweaks || hasRestore || steam || manual);
             RenderReviewPreflight();
         }
 
@@ -254,6 +259,7 @@ namespace Freshkit
                 if (Engine.KitWifiCount() > 0) spec.WifiKit = Path.Combine(Engine.KitDir, "WiFi");
                 if (Engine.KitAppCount() > 0 && spec.Action != null) spec.AppKit = Engine.KitAppsDir;
             }
+            if (selection == null && (spec.RestoreZip != null || spec.DriverKit != null)) spec.Title = "Restoring this setup";
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && debloat != null)
                 spec.DebloatArgs = debloat.BuildArguments(Get<CheckBox>("ReviewRestorePoint").IsChecked == true, Get<CheckBox>("ForceEdgeSwitch").IsChecked == true);
             if (Get<CheckBox>("ReviewTweaks").IsChecked == true && oemApps != null && SelectedOemApps().Count > 0)

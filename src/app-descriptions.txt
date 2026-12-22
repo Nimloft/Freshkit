@@ -247,6 +247,8 @@ winget:SoftDeluxe.FreeDownloadManager|Download manager with torrent support
 winget:Microsoft.DirectX|Older DirectX files that some games need
 github:Nimloft/SleekMeeter|A modern face for Voicemeeter, with themes and Stream Deck controls
 github:Nimloft/Afterclip|Lightweight game clipper with hotkeys and Stream Deck support
+github:Nimloft/Furrow|Desktop client for your Silo media server, with offline downloads
+github:Nimloft/Twinfold|Keep pairs of folders in sync, with a preview before anything changes
 winget:Libretro.RetroArch|All-in-one retro game emulator frontend
 winget:DolphinEmulator.Dolphin|GameCube and Wii emulator
 winget:PCSX2Team.PCSX2|PlayStation 2 emulator

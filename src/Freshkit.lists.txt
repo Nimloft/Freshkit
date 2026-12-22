@@ -347,8 +347,11 @@
 :: The display name must match the app's name in Settings > Apps > Installed apps.
 ::GROUP Media
 ::DISABLED Nimloft/SleekMeeter|Sleekmeeter|
+::DISABLED Nimloft/Furrow|Furrow|
 ::GROUP Gaming & devices
 ::DISABLED Nimloft/Afterclip|Afterclip|
+::GROUP Utilities
+::DISABLED Nimloft/Twinfold|Twinfold|
 ::END_GITHUB
 ::BEGIN_REQUIRES
 :: Apps that need another app: ::REQUIRES app|needed,needed (choco id, winget:Id or github:owner/repo). Ticking the app also ticks what it needs.
