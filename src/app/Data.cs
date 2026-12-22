@@ -528,6 +528,15 @@ namespace Freshkit
             return 0;
         }
 
+        /// Whether a release tag is newer than the installed version. A final release is newer than a beta of the same number.
+        public static bool IsNewerRelease(string tag, string installed)
+        {
+            int? order = CompareVersions(tag, installed);
+            if (order != 0) return order > 0;
+            return IsPrerelease(installed) && !IsPrerelease(tag);
+        }
+        static bool IsPrerelease(string version) { return Regex.IsMatch(version ?? "", @"\d-(?:alpha|beta|rc|pre|preview|dev|nightly|canary)\b", RegexOptions.IgnoreCase); }
+
         public static bool IsGitHubRepo(string id)
         {
             return Regex.IsMatch(id ?? "", @"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}\z") && !Regex.IsMatch(id, @"/\.\.?\z");

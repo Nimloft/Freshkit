@@ -88,6 +88,32 @@ namespace Freshkit
             string folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui-previews"); Directory.CreateDirectory(folder);
             using (var stream = File.Create(Path.Combine(folder, name + ".png"))) png.Save(stream);
         }
+        static void SelfUpdateChecks()
+        {
+            string sha = new string('a', 64), page = "<a href=\"/Nimloft/Freshkit/releases/download/v9.1.0/Freshkit.exe\">x</a> sha256:" + sha + "<a href=\"/other/repo/releases/download/v9/Freshkit.exe\">y</a>";
+            var release = new Sources.GitHubRelease { Tag = "v9.1.0" }; Sources.ReadAssets(release, "Nimloft/Freshkit", page);
+            var found = SelfUpdate.FromRelease(release, "1.0.0");
+            Check(release.Assets.Count == 1 && found.IsNewer && found.Version == "9.1.0" && found.Sha256 == sha && found.Url == "https://github.com/Nimloft/Freshkit/releases/download/v9.1.0/Freshkit.exe", "A new Freshkit release is read with its checksum");
+            Check(!SelfUpdate.FromRelease(release, "9.1.0").IsNewer, "The current version isn't offered again");
+            bool refused = false; try { SelfUpdate.FromRelease(new Sources.GitHubRelease { Tag = "v9", Assets = new List<string> { "Freshkit.exe" } }, "1.0.0"); } catch (InvalidDataException) { refused = true; }
+            Check(refused, "A release without a checksum is refused");
+            Check(SelfUpdate.TrustedHost(new Uri("https://release-assets.githubusercontent.com/x")) && !SelfUpdate.TrustedHost(new Uri("https://evilgithubusercontent.com/x")) && !SelfUpdate.TrustedHost(new Uri("http://github.com/x")), "Updates download only from GitHub over https");
+            string folder = Path.Combine(Path.GetTempPath(), "freshkit-self-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
+            try
+            {
+                string exe = Path.Combine(folder, "My Freshkit.exe"), next = Path.Combine(folder, "download.exe");
+                File.WriteAllText(exe, "old"); File.WriteAllText(next, "new");
+                refused = false; try { SelfUpdate.Verify(next, found); } catch (InvalidDataException) { refused = true; }
+                Check(refused, "A download that doesn't match its checksum is refused");
+                SelfUpdate.Install(next, exe);
+                Check(File.ReadAllText(exe) == "new" && File.ReadAllText(exe + ".old") == "old" && !File.Exists(exe + ".new"), "The update replaces the EXE under its own name and keeps the old one until restart");
+                SelfUpdate.ExePathOverride = exe; SelfUpdate.RemovePrevious();
+                Check(!File.Exists(exe + ".old") && File.Exists(exe), "The previous version is removed on the next start");
+                bool failed = false; try { SelfUpdate.Install(Path.Combine(folder, "missing.exe"), exe); } catch (IOException) { failed = true; }
+                Check(failed && File.ReadAllText(exe) == "new", "A failed update leaves the current EXE in place");
+            }
+            finally { SelfUpdate.ExePathOverride = null; Directory.Delete(folder, true); }
+        }
         static DriverPreviewReport PreviewFixture()
         {
             return DriverPreviewReport.Parse(@"{""SchemaVersion"":1,""InventoryComplete"":true,""Error"":"""",""Rows"":[{""Hardware"":""Intel Arc A770"",""DeviceId"":""PCI fixture 1"",""Kind"":""Graphics"",""PackageId"":""intel-arc-graphics-driver"",""PackageName"":""Intel Arc / Core Ultra Graphics Driver"",""Compatibility"":""Candidate"",""Reason"":""Reviewed PCI device. Execution revalidates hardware compatibility."",""InstalledDriverVersion"":""32.0.101.9000"",""AvailablePackageVersion"":""32.0.101.9175"",""MetadataStatus"":""Available"",""SupportUrl"":""https://www.intel.com/content/www/us/en/support/articles/000090440/graphics.html""},{""Hardware"":""AMD Radeon RX 7800 XT"",""DeviceId"":""PCI fixture 2"",""Kind"":""Graphics"",""PackageId"":""amd-software-adrenalin-edition"",""PackageName"":""AMD Software: Adrenalin Edition"",""Compatibility"":""Candidate"",""Reason"":""AMD display device detected; OEM and legacy model compatibility require review."",""InstalledDriverVersion"":""32.0.21037.1004"",""AvailablePackageVersion"":""26.10.2"",""MetadataStatus"":""Available"",""SupportUrl"":""https://www.amd.com/en/support/download/drivers.html""}]}");
@@ -180,6 +206,13 @@ namespace Freshkit
                 Check(detail.InstalledVisibility == Visibility.Collapsed && detail.HomepageVisibility == Visibility.Visible, "Search results show a website link and no Installed badge until detected");
                 detail.InstalledVersion = "1.2.8.0"; var unversioned = new SearchResult { InstalledVersion = "" }; var unsafeLink = new SearchResult { Homepage = "http://example.com" };
                 Check(detail.InstalledText == "Installed v1.2.8.0" && unversioned.InstalledText == "Installed" && unsafeLink.HomepageVisibility == Visibility.Collapsed, "Installed badges show the version, and non-https links are hidden");
+                Check(Data.IsNewerRelease("v0.24.0", "0.24.0-beta.6") && !Data.IsNewerRelease("v0.23.0", "0.24.0-beta.6") && !Data.IsNewerRelease("v0.24.0-beta.7", "0.24.0") && Data.IsNewerRelease("v1.1.0", "1.0.0") && !Data.IsNewerRelease("v1.0.0", "1.0.0"),
+                    "A beta is offered its final release and never an older one");
+                Func<string, string, string, string, bool> nimloft = delegate (string name, string publisher, string company, string repo) {
+                    return new InstalledSnapshot(new[] { new InstalledRecord { RegistryPath = "test", Name = name, Version = "1.0", Publisher = publisher, Company = company } }, new Dictionary<string, string>()).Resolve("github", repo, "Afterclip").Confirmed; };
+                Check(nimloft("Afterclip", "Nimloft", "", "Nimloft/Afterclip") && nimloft("Afterclip", "Afterclip", "Nimloft", "Nimloft/Afterclip"), "Nimloft apps are identified by their publisher or their EXE's company");
+                Check(!nimloft("Afterclip", "Someone", "", "Nimloft/Afterclip") && !nimloft("Other app", "Nimloft", "Nimloft", "Nimloft/Afterclip") && !nimloft("Afterclip", "Nimloft", "Nimloft", "panzergen/AfterClip"), "A name alone, another app or another owner's repository isn't identified as Nimloft's");
+                SelfUpdateChecks();
                 Check(Data.CurrentRepo("minimalhandle/sleekmeeter") == "Nimloft/SleekMeeter" && Data.CurrentRepo("minimalhandle/Other") == "minimalhandle/Other" && Data.CurrentRepo(null) == null, "Repositories that moved to Nimloft resolve to their new name");
                 Check(Sources.MovedRepo("https://github.com/Nimloft/Afterclip/releases/latest") == "Nimloft/Afterclip" && Sources.MovedRepo("https://github.com/Nimloft/Afterclip/releases/tag/v1") == null &&
                     Sources.MovedRepo("https://example.com/Nimloft/Afterclip/releases/latest") == null, "Only a github.com redirect to another repository counts as a move");
@@ -663,6 +696,8 @@ namespace Freshkit
                     Field<ObservableCollection<AppGroup>>(ui, "groups")[0].Items[0].Installed = true;
                     Call(ui, "Navigate", "NavApps"); Field<ObservableCollection<CategoryFilter>>(ui, "rail").First(c => c.Key == "popular").IsChecked = true; Call(ui, "ApplyFilter");
                     Render(ui, "apps", 1264, 801);
+                    Get<Border>(ui, "UpdateBanner").Visibility = Visibility.Visible; Get<TextBlock>(ui, "UpdateBannerTitle").Text = "Freshkit 1.2.0 is available"; Render(ui, "self-update", 1264, 801);
+                    Render(ui, "self-update-small", 1064, 641); Get<Border>(ui, "UpdateBanner").Visibility = Visibility.Collapsed;
                     Call(ui, "ShowAbout"); Render(ui, "about", 1264, 801); Call(ui, "HideDialog");
                     Render(ui, "apps-small", 1064, 641);
                     var compactOptions = FindButton(Get<ItemsControl>(ui, "GroupList"), "app-card-options");

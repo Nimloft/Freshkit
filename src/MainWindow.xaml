@@ -696,6 +696,16 @@
             </StackPanel>
           </Grid>
         </Border>
+        <Border x:Name="UpdateBanner" Visibility="Collapsed" Background="{StaticResource AccentTint}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="12,5" Margin="28,0,28,10">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button x:Name="BtnSelfUpdateNotes" Style="{StaticResource Ghost}" Content="What's new"/>
+              <Button x:Name="BtnSelfUpdateLater" Style="{StaticResource Ghost}" Content="Later" Margin="0,0,8,0"/>
+              <Button x:Name="BtnSelfUpdate" Style="{StaticResource Primary}" Content="Update" Padding="14,5"/>
+            </StackPanel>
+            <TextBlock x:Name="UpdateBannerTitle" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
         <Border x:Name="ResumeBanner" Visibility="Collapsed" Background="{StaticResource AccentTint}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="12,7" Margin="28,0,28,10" Cursor="Hand">
           <WrapPanel>
             <TextBlock x:Name="ResumeBannerTitle" FontWeight="SemiBold" Foreground="{StaticResource Accent}" Margin="0,0,12,0"/>
@@ -1166,6 +1176,13 @@
                   <Button x:Name="BtnScheduleOn" Style="{StaticResource Primary}" Content="Turn on" Margin="0,0,10,0"/>
                   <Button x:Name="BtnScheduleOff" Style="{StaticResource Secondary}" Content="Turn off"/>
                 </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+              <StackPanel>
+                <TextBlock Style="{StaticResource CardTitle}" Text="Freshkit"/>
+                <TextBlock x:Name="SelfUpdateStatus" Style="{StaticResource CardText}"/>
+                <Button x:Name="BtnSelfUpdateCheck" Style="{StaticResource Secondary}" Content="Check for a new version" HorizontalAlignment="Left"/>
               </StackPanel>
             </Border>
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">

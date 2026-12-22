@@ -299,6 +299,10 @@ Run it before a release (needs internet; changes nothing). It reports an **error
 
 Release lookups use github.com's own pages (`/releases/latest` and `expanded_assets`, which include each file's SHA-256), so searches and installs don't use the API's 60-requests-an-hour allowance; the API is a fallback, and repository search uses the separate search allowance. When GitHub redirects a renamed or transferred repository to its new address, Freshkit follows it.
 
+**Identifying Nimloft's own apps:** their uninstall entries have no repository link, so an app from a Nimloft/ repository also counts as identified when its name matches and either the entry's publisher or the app's own EXE (company name) is Nimloft. GitHub updates never replace a beta with an older release, and an app installed by a setup .exe is updated with the .exe rather than an MSI.
+
+**Freshkit's own updates:** on start (when online and no setup is active) Freshkit reads the latest release of Nimloft/Freshkit and shows a banner when it is newer. **Updates → Freshkit** checks on request. Nothing is downloaded until the person chooses **Update**. The download must come from GitHub over https, match the SHA-256 GitHub publishes for Freshkit.exe, and report the release's version. The running EXE is renamed to .old, the new one takes its name, and the .old file is deleted on the next start. If the folder can't be written to, the current version stays and Freshkit links to the download page. Updating is refused while a setup or task is active. The EXE isn't code-signed, so the checksum shows the file is the one on GitHub, not who built it.
+
 **Apps that moved to Nimloft:** Afterclip and SleekMeeter are now `Nimloft/Afterclip` and `Nimloft/SleekMeeter`. Saved links, recipes and uninstall entries that name the old owner (`minimalhandle`) are treated as the new repositories. The list is in `Data.CurrentRepo` (`src/app/Data.cs`) and `Get-SetupCurrentRepo` (`Install-Chocolatey.Core.psm1`).
 
 ## Version control

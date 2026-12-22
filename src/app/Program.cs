@@ -34,10 +34,10 @@ namespace Freshkit
             bool progress = args.Length == 1 && args[0].Equals("--progress", StringComparison.OrdinalIgnoreCase);
             if (args.Length > 0 && !progress) return RunCli(args);
             // One window at a time (the reopen-after-restart entry can race a manual launch).
-            bool created;
-            using (var mutex = new System.Threading.Mutex(true, "Local\\Freshkit-UI", out created))
+            using (var mutex = new System.Threading.Mutex(false, "Local\\Freshkit-UI"))
             {
-                if (!created) return 0;
+                if (!SelfUpdate.TakeTurn(mutex)) return 0;
+                new System.Threading.Thread(SelfUpdate.RemovePrevious) { IsBackground = true }.Start();
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 app.DispatcherUnhandledException += delegate (object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
                 {

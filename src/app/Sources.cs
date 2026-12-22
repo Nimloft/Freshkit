@@ -170,7 +170,7 @@ namespace Freshkit
             return best;
         }
 
-        internal sealed class GitHubRelease { public DateTime FetchedUtc = DateTime.UtcNow; public string Tag; public List<string> Assets = new List<string>(); }
+        internal sealed class GitHubRelease { public DateTime FetchedUtc = DateTime.UtcNow; public string Tag; public List<string> Assets = new List<string>(); public Dictionary<string, string> Digests = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
         static readonly Dictionary<string, GitHubRelease> gitHubReleases = new Dictionary<string, GitHubRelease>(StringComparer.OrdinalIgnoreCase);
 
         /// The new owner/repo when a /releases/latest request was redirected to another repository's, or null.
@@ -208,15 +208,27 @@ namespace Freshkit
                 release = new GitHubRelease { Tag = Uri.UnescapeDataString(tag.Groups["tag"].Value) };
                 if (!includeAssets) return release;
                 string html = HttpText("https://github.com/" + repo + "/releases/expanded_assets/" + Uri.EscapeDataString(release.Tag), null);
-                string prefix = "/" + repo + "/releases/download/";
-                foreach (Match link in Regex.Matches(html, "href=\"(?<href>/[^\"]+/releases/download/[^\"]+)\""))
-                {
-                    string href = WebUtility.HtmlDecode(link.Groups["href"].Value);
-                    if (href.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) release.Assets.Add(Uri.UnescapeDataString(href.Substring(href.LastIndexOf('/') + 1)));
-                }
+                ReadAssets(release, repo, html);
             }
             if (release != null) lock (gitHubReleases) gitHubReleases[asked] = release;
             return release;
+        }
+
+        /// Reads file names and SHA-256 checksums from an expanded_assets page. A file's checksum sits between its link and the next one.
+        internal static void ReadAssets(GitHubRelease release, string repo, string html)
+        {
+            string prefix = "/" + repo + "/releases/download/";
+            MatchCollection links = Regex.Matches(html, "href=\"(?<href>/[^\"]+/releases/download/[^\"]+)\"");
+            for (int i = 0; i < links.Count; i++)
+            {
+                string href = WebUtility.HtmlDecode(links[i].Groups["href"].Value);
+                if (!href.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                string name = Uri.UnescapeDataString(href.Substring(href.LastIndexOf('/') + 1));
+                release.Assets.Add(name);
+                int end = i + 1 < links.Count ? links[i + 1].Index : html.Length;
+                Match digest = Regex.Match(html.Substring(links[i].Index, end - links[i].Index), "sha256:([0-9a-f]{64})");
+                if (digest.Success) release.Digests[name] = digest.Groups[1].Value;
+            }
         }
 
         static SearchResult GitHubResult(object repo)
@@ -628,8 +640,7 @@ namespace Freshkit
                 try { release = GitHubLatest(a.Id, true); }
                 catch (Exception ex) { errors.Add(a.Name + ": " + ex.Message); continue; }
                 if (release == null || PickInstallerAsset(release.Assets) == null) { errors.Add(a.Name + ": no usable release found"); continue; }
-                int? newer = Data.CompareVersions(release.Tag, installed);
-                if (newer.HasValue && newer.Value > 0)
+                if (Data.IsNewerRelease(release.Tag, installed))
                     list.Add(new UpdateItem { Source = "github", Id = a.Id, Name = a.Name, Current = installed, Available = release.Tag.TrimStart('v', 'V') });
             }
             if (errors.Count > 0) throw new PartialUpdatesException(list, string.Join("; ", errors.ToArray()));

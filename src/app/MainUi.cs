@@ -120,7 +120,7 @@ namespace Freshkit
                 if (openProgress || (job != null && job.Stage == "running")) Get<RadioButton>("NavProgress").IsChecked = true;
                 // Mark installed apps without a click. Read-only; skipped while an install is running.
                 else ScanInstalled(false);
-                new Thread(delegate () { bool connected = Engine.HasInternet(); Ui(delegate { online = connected; Get<TextBlock>("SysNet").Text = online ? "Online" : "No internet connection"; RefreshKit(); }); }) { IsBackground = true }.Start();
+                new Thread(delegate () { bool connected = Engine.HasInternet(); Ui(delegate { online = connected; Get<TextBlock>("SysNet").Text = online ? "Online" : "No internet connection"; RefreshKit(); if (online && !SetupActive) CheckSelfUpdate(false); }); }) { IsBackground = true }.Start();
             };
         }
 

@@ -12,6 +12,24 @@ namespace Freshkit
     {
         public string RegistryPath, Name, Version, Publisher, InstallLocation, UninstallString, Repository, PackageId;
         public bool SystemComponent;
+        /// The app's EXE as its uninstall entry names it, and the company that EXE states (read only when needed).
+        public string IconPath;
+        string company;
+        public string Company
+        {
+            get
+            {
+                if (company == null)
+                {
+                    company = "";
+                    string exe = Regex.Replace(IconPath ?? "", @",\s*-?\d+\s*$", "").Trim().Trim('"');
+                    try { if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(exe)) company = System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).CompanyName ?? ""; }
+                    catch (IOException) { } catch (UnauthorizedAccessException) { } catch (ArgumentException) { }
+                }
+                return company;
+            }
+            set { company = value; }
+        }
         public string Fingerprint
         {
             get
@@ -107,7 +125,7 @@ namespace Freshkit
                                     { repo = RepositoryFromUrl(key.GetValue(field) as string); if (repo != null) break; }
                                     records.Add(new InstalledRecord { RegistryPath = hive + "|" + view + "|" + sub, Name = name,
                                         Version = key.GetValue("DisplayVersion") as string ?? "", Publisher = key.GetValue("Publisher") as string,
-                                        InstallLocation = key.GetValue("InstallLocation") as string, UninstallString = key.GetValue("UninstallString") as string,
+                                        IconPath = key.GetValue("DisplayIcon") as string, InstallLocation = key.GetValue("InstallLocation") as string, UninstallString = key.GetValue("UninstallString") as string,
                                         SystemComponent = object.Equals(key.GetValue("SystemComponent"), 1),
                                         Repository = repo, PackageId = key.GetValue("WinGetPackageIdentifier") as string ?? key.GetValue("ChocolateyPackageName") as string ?? sub });
                                 }
@@ -126,6 +144,7 @@ namespace Freshkit
             {
                 string repo = record.Repository, linked;
                 if (source == "github" && string.IsNullOrEmpty(repo) && links.Count > 0 && links.TryGetValue(record.Fingerprint, out linked)) repo = linked;
+                if (source == "github" && string.IsNullOrEmpty(repo) && nameKey.Length >= 3 && NameKey(record.Name) == nameKey && PublishedByNimloft(record, id)) repo = id;
                 bool exact = source == "github" ? string.Equals(Data.CurrentRepo(repo), Data.CurrentRepo(id), StringComparison.OrdinalIgnoreCase)
                     : string.Equals(record.PackageId, id, StringComparison.OrdinalIgnoreCase);
                 if (exact) confirmed.Add(record);
@@ -142,6 +161,13 @@ namespace Freshkit
                 return new InstalledMatch { Record = possible[0], Confirmed = true, Reason = "Unique installed display name" };
             }
             return new InstalledMatch { Reason = possible.Count > 1 ? "Multiple installed apps share this name" : "No installed match" };
+        }
+
+        /// Nimloft's own apps have no repository link in their uninstall entry. The entry or the app's EXE naming Nimloft as the
+        /// publisher identifies them. Keep in step with Test-SetupGitHubInstalled in Install-Chocolatey.Core.psm1.
+        static bool PublishedByNimloft(InstalledRecord record, string repo)
+        {
+            return Data.CurrentRepo(repo).StartsWith("Nimloft/", StringComparison.OrdinalIgnoreCase) && (record.Publisher == "Nimloft" || record.Company == "Nimloft");
         }
 
         static List<InstalledRecord> Unique(List<InstalledRecord> values)

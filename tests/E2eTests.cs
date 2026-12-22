@@ -712,6 +712,38 @@ namespace Freshkit
             foreach (string n in new[] { "BtnVerifySetup", "BtnViewVerification" }) { if (Shown(n)) Press(n); else Touch(n); }
         }
 
+        static void SelfUpdates()
+        {
+            Press("NavUpdates");
+            WaitFor(() => Get<Button>("BtnSelfUpdateCheck").IsEnabled);
+            SelfUpdate.CheckHook = delegate { throw new IOException("offline test"); };
+            Press("BtnSelfUpdateCheck");
+            Check(WaitFor(() => Text("SelfUpdateStatus").Contains("offline test")) && !Shown("UpdateBanner"), "A failed Freshkit check says why and offers nothing");
+            var release = new SelfRelease { Version = SelfUpdate.CurrentVersion, IsNewer = false };
+            SelfUpdate.CheckHook = delegate { return release; };
+            Press("BtnSelfUpdateCheck");
+            Check(WaitFor(() => Text("SelfUpdateStatus").Contains("is the latest")) && !Shown("UpdateBanner"), "The latest version offers no update");
+            release = new SelfRelease { Version = "99.0.0", IsNewer = true };
+            Press("BtnSelfUpdateCheck");
+            Check(WaitFor(() => Shown("UpdateBanner")) && Text("UpdateBannerTitle").Contains("99.0.0"), "A newer Freshkit shows the update banner");
+            launched.Clear(); Press("BtnSelfUpdateNotes");
+            Check(launched.Exists(l => l.StartsWith("https://github.com/Nimloft/Freshkit/releases/latest")), "What's new opens the Nimloft release page");
+            Press("BtnSelfUpdateLater"); Check(!Shown("UpdateBanner"), "Later hides the banner");
+            Press("BtnSelfUpdateCheck"); WaitFor(() => Shown("UpdateBanner"));
+
+            string exe = Temp("self\\Freshkit.exe", "old"); bool closed = false;
+            SelfUpdate.ExePathOverride = exe; SelfUpdate.CloseHook = delegate { closed = true; };
+            SelfUpdate.DownloadHook = delegate { throw new InvalidDataException("bad checksum"); };
+            Press("BtnSelfUpdate"); ExpectDialog("Update to Freshkit 99.0.0", "Update Freshkit"); DialogOk();
+            Check(WaitFor(() => DialogShown) && Text("DlgTitle").Contains("wasn't updated") && File.ReadAllText(exe) == "old" && !closed, "A bad download keeps the current version");
+            Press("DlgCancel"); launched.Clear();
+            SelfUpdate.DownloadHook = delegate { return Temp("self\\download\\Freshkit.exe", "new"); };
+            Press("BtnSelfUpdate"); DialogOk();
+            Check(WaitFor(() => closed) && File.ReadAllText(exe) == "new" && launched.Exists(l => l.StartsWith(exe)), "Update replaces the EXE, opens the new version and closes this one");
+            SelfUpdate.CheckHook = null; SelfUpdate.DownloadHook = null; SelfUpdate.CloseHook = null; SelfUpdate.ExePathOverride = null;
+            Press("BtnSelfUpdateLater");
+        }
+
         static void Updates()
         {
             Press("NavUpdates");
@@ -1055,6 +1087,7 @@ namespace Freshkit
                 Scenario("Drivers and offline kit", Drivers);
                 Scenario("Progress, resume and logs", Progress);
                 Scenario("Updates and schedule", Updates);
+                Scenario("Freshkit update", SelfUpdates);
                 Scenario("Settings backup and restore", Settings);
                 Scenario("Copy this PC, restore, startup apps and game library", Reinstall);
                 Scenario("Pick sheet", PickSheet);

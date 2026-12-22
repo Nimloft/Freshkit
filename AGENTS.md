@@ -7,7 +7,7 @@ Freshkit is a portable Windows 11 setup app. The user-facing behaviour is docume
 - **Use only what Windows already provides:** .NET Framework 4.x `csc.exe` (the **C# 5** language level, so no `?.`, `$""`, `nameof` or expression-bodied members), WPF, and **Windows PowerShell 5.1**. Don't add NuGet packages, SDKs or other runtimes.
 - **Preferences last for one session only.** Never read or write a `Freshkit.lists.txt` or `FreshkitKit` beside the EXE automatically. Recipes are import/export only. Job snapshots are recovery data, not preferences.
 - **Detection is read-only.** Scans (tweak state, drivers, preflight, audit) never change selections, close apps, reboot, elevate or repair anything. Report evidence that is missing or ambiguous as Unknown; never count it as success or as missing.
-- **GitHub apps:** a name-only match is tentative. Treat an installed app as identified only when its uninstall entry has the repository URL or the user explicitly linked it.
+- **GitHub apps:** a name-only match is tentative. Treat an installed app as identified only when its uninstall entry has the repository URL, the user explicitly linked it, or (for `Nimloft/` repositories only) the entry's publisher or the app's EXE names Nimloft.
 
 ## Layout
 - `src/app/*.cs`: the WPF app. `MainUi.*.cs` are partial classes, one per page or feature. Feature models (`Preflight.cs`, `SetupAudit.cs`, `AppOptions.cs`, …) contain no UI code and are tested directly.
@@ -31,6 +31,7 @@ This builds the EXE, runs every `tests\run-*.ps1` runner and every standalone `t
 - To check portability, copy only `dist\Freshkit.exe` to an empty folder and run `Freshkit.exe Plan`.
 
 ## Workflow
+- Add every user-facing change to `CHANGELOG.md` under the next version.
 - Work on a feature branch and commit each finished, tested batch. Don't leave work uncommitted across sessions. Never push unless asked.
 - Before claiming a batch is done, run `tests\run-all.ps1` and `git diff --check`. If something couldn't be verified (for example, what Explorer shows), say so.
 - Keep `README.md` up to date with any behaviour a user would notice.

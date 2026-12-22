@@ -7,7 +7,7 @@ Freshkit is a portable Windows 11 setup app. The user-facing behaviour is docume
 - **Use only what Windows already provides:** .NET Framework 4.x `csc.exe` (the **C# 5** language level, so no `?.`, `$""`, `nameof` or expression-bodied members), WPF, and **Windows PowerShell 5.1**. Don't add NuGet packages, SDKs or other runtimes.
 - **Preferences last for one session only.** Never read or write a `Freshkit.lists.txt` or `FreshkitKit` beside the EXE automatically. Recipes are import/export only. Job snapshots are recovery data, not preferences.
 - **Detection is read-only.** Scans (tweak state, drivers, preflight, audit) never change selections, close apps, reboot, elevate or repair anything. Report evidence that is missing or ambiguous as Unknown; never count it as success or as missing.
-- **GitHub apps:** a name-only match is tentative. Treat an installed app as identified only when its uninstall entry has the repository URL or the user explicitly linked it.
+- **GitHub apps:** a name-only match is tentative. Treat an installed app as identified only when its uninstall entry has the repository URL, the user explicitly linked it, or (for `Nimloft/` repositories only) the entry's publisher or the app's EXE names Nimloft.
 
 ## Layout
 - `src/app/*.cs`: the WPF app. `MainUi.*.cs` are partial classes, one per page or feature. Feature models (`Preflight.cs`, `SetupAudit.cs`, `AppOptions.cs`, …) contain no UI code and are tested directly.
@@ -33,6 +33,7 @@ This builds the EXE, runs every `tests\run-*.ps1` runner and every standalone `t
 ## Workflow
 - Work on a feature branch and commit each finished, tested batch. Don't leave work uncommitted across sessions. Never push unless asked.
 - Before claiming a batch is done, run `tests\run-all.ps1` and `git diff --check`. If something couldn't be verified (for example, what Explorer shows), say so.
+- Add every user-facing change to `CHANGELOG.md` under the next version.
 - Keep `README.md` short and user-facing (features, where things are, screenshots in `docs/screenshots`, regenerated with `testsun-ui.ps1 -Render`). Put detailed behaviour, formats and limits in `docs/technical-reference.md`.
 - Every built-in catalog app needs a line in `src/app-descriptions.txt` (the UI tests check this). Embed new resources in `build.ps1` and in `tests/run-ui.ps1`, which pass arguments through a response file.
 - Release with `tools\release.ps1 -Version x.y.z` (dry run) and `-Publish`; write `docs\releases\vx.y.z.md` and bump `src\app\Program.cs` first.

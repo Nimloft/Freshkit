@@ -401,6 +401,19 @@ function Get-SetupCurrentRepo {
     if($Repo -match '\Aminimalhandle/(?<name>Afterclip|SleekMeeter)\z'){return 'Nimloft/'+$Matches.name}
     return $Repo
 }
+function Test-SetupReleaseNewer {
+    # Whether a release tag is newer than the installed version, so a beta is never replaced by an older release.
+    # Versions that can't be compared count as newer. Keep in step with Data.IsNewerRelease in src/app/Data.cs.
+    param([string]$Tag,[string]$Installed)
+    $pattern='\A[vV]?(?<n>\d+(?:\.\d+)*)(?<pre>-(?:alpha|beta|rc|pre|preview|dev|nightly|canary)\b)?'
+    if($Tag -notmatch $pattern){return $true};$a=@($Matches.n -split '\.');$aPre=[bool]$Matches['pre']
+    if($Installed -notmatch $pattern){return $true};$b=@($Matches.n -split '\.');$bPre=[bool]$Matches['pre']
+    for($i=0;$i -lt [Math]::Max($a.Count,$b.Count);$i++){
+        $x=if($i -lt $a.Count){[decimal]$a[$i]}else{0};$y=if($i -lt $b.Count){[decimal]$b[$i]}else{0}
+        if($x -ne $y){return ($x -gt $y)}
+    }
+    return ($bPre -and -not $aPre)
+}
 function ConvertTo-SetupNameKey {
     param([string]$Name)
     $value=($Name -replace '\s+v?\d+(\.\d+)+.*$','').ToLowerInvariant() -replace '\([^)]*\)',' '
@@ -433,7 +446,12 @@ function Test-SetupGitHubInstalled {
                             $fields=@(([string]$hive+'|'+[string]$view+'|'+$sub),$display,[string]$key.GetValue('Publisher'),[string]$key.GetValue('InstallLocation'),[string]$key.GetValue('UninstallString'))
                             $hash=[Security.Cryptography.SHA256]::Create()
                             try{$fingerprint=[BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes(($fields -join "`n")))).Replace('-','')}finally{$hash.Dispose()}
-                            [pscustomobject]@{RegistryPath=$fields[0];Name=$display;Version=[string]$key.GetValue('DisplayVersion');Repository=$repository;Fingerprint=$fingerprint}
+                            $company=''
+                            if((ConvertTo-SetupNameKey $display) -eq (ConvertTo-SetupNameKey $Name)){
+                                $exe=(([string]$key.GetValue('DisplayIcon')) -replace ',\s*-?\d+\s*$','').Trim().Trim('"')
+                                if($exe -match '\.exe\z' -and (Test-Path -LiteralPath $exe)){$company=[string][Diagnostics.FileVersionInfo]::GetVersionInfo($exe).CompanyName}
+                            }
+                            [pscustomobject]@{Publisher=$fields[2];Company=$company;UninstallString=$fields[4];RegistryPath=$fields[0];Name=$display;Version=[string]$key.GetValue('DisplayVersion');Repository=$repository;Fingerprint=$fingerprint}
                         }finally{$key.Dispose()}
                     }
                 }catch{}finally{if($keys){$keys.Dispose()};if($base){$base.Dispose()}}
@@ -450,13 +468,15 @@ function Test-SetupGitHubInstalled {
         $identity=$r.RegistryPath;if($identity -like 'CurrentUser|*'){$identity=$identity.Replace('|Registry32|','|Registry64|')}
         if($seen.ContainsKey($identity)){continue};$seen[$identity]=$true
         $repository=$r.Repository;if(-not $repository -and $Links.ContainsKey($r.Fingerprint)){$repository=$Links[$r.Fingerprint]}
+        # Nimloft's own apps have no repository link; the entry or the app's EXE naming Nimloft as publisher identifies them.
+        if(-not $repository -and (Get-SetupCurrentRepo $Repo) -like 'Nimloft/*' -and ($r.Publisher -ceq 'Nimloft' -or $r.Company -ceq 'Nimloft') -and $wanted.Length -ge 3 -and (ConvertTo-SetupNameKey $r.Name) -eq $wanted){$repository=$Repo}
         if($repository -and (Get-SetupCurrentRepo $repository) -eq (Get-SetupCurrentRepo $Repo)){$confirmed+=,$r}
         elseif(-not $repository -and $wanted.Length -ge 3 -and (ConvertTo-SetupNameKey ($r.Name -replace '\s+v?\d+(\.\d+)+.*$','')) -eq $wanted){$possible+=,$r}
     }
     $pick=$null
     if($confirmed.Count -eq 1){$pick=$confirmed[0]}
     elseif($AllowUnlinked -and $confirmed.Count -eq 0 -and $possible.Count -eq 1){$pick=$possible[0]}
-    if($pick){return [pscustomobject]@{Installed=$true;Version=$pick.Version;Fingerprint=$pick.Fingerprint;Possible=$false}}
+    if($pick){return [pscustomobject]@{Installed=$true;Version=$pick.Version;Fingerprint=$pick.Fingerprint;Possible=$false;UsesExe=[bool]($pick.UninstallString -and $pick.UninstallString -notmatch 'msiexec')}}
     return [pscustomobject]@{Installed=$false;Version='';Possible=($possible.Count -gt 0 -or $confirmed.Count -gt 1)}
 }
 function Save-SetupGitHubIdentity {
@@ -471,12 +491,13 @@ function Save-SetupGitHubIdentity {
 }
 function Select-SetupGitHubAsset {
     # Prefer an x64/neutral MSI, then an installer-looking EXE. Portable, ARM and 32-bit builds are skipped.
-    param($Release,[string]$Pattern='')
+    # -PreferExe: an app that was installed by a setup .exe is updated the same way (an MSI would add a second copy).
+    param($Release,[string]$Pattern='',[switch]$PreferExe)
     $assets=@($Release.assets|Where-Object {
         $_.name -match '(?i)\.(msi|exe)\z' -and $_.name -notmatch '(?i)(arm64|aarch64|i[36]86|ia32|win32|x86(?![-_]?64)|portable|debug|symbols|uninstall)'
     })
     if($Pattern){$assets=@($assets|Where-Object {$_.name -like $Pattern})}
-    $ranked=@($assets|Sort-Object @{e={if($_.name -match '(?i)\.msi\z'){0}elseif($_.name -match '(?i)(setup|install)'){1}else{2}}},@{e={if($_.name -match '(?i)(x64|amd64|win64|x86_64)'){0}else{1}}})
+    $ranked=@($assets|Sort-Object @{e={if($_.name -match '(?i)\.msi\z'){if($PreferExe){3}else{0}}elseif($_.name -match '(?i)(setup|install)'){1}else{2}}},@{e={if($_.name -match '(?i)(x64|amd64|win64|x86_64)'){0}else{1}}})
     if(-not $ranked.Count){return $null}
     return $ranked[0]
 }
@@ -540,8 +561,8 @@ function Invoke-SetupGitHubApp {
     if($before.Installed -and -not $upgrade){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already installed; not reinstalled.'}}
     $release=Get-SetupGitHubRelease $repo
     $tag=([string]$release.tag_name) -replace '^[vV]',''
-    if($before.Installed -and $before.Version -and $tag -and ($before.Version -replace '^[vV]','') -eq $tag){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already the latest GitHub release.'}}
-    $asset=Select-SetupGitHubAsset $release
+    if($before.Installed -and $before.Version -and $tag -and (($before.Version -replace '^[vV]','') -eq $tag -or -not (Test-SetupReleaseNewer $tag $before.Version))){return [pscustomobject]@{Status='PackageInstalled';ExitCode=0;Version=$before.Version;Detail='Already the latest GitHub release, or newer.'}}
+    $asset=Select-SetupGitHubAsset $release -PreferExe:([bool]($before.PSObject.Properties['UsesExe'] -and $before.UsesExe))
     if(-not $asset){throw ('The latest release of '+$repo+' has no Windows installer (.msi or setup .exe).')}
     if(([string]$asset.browser_download_url) -notmatch '\Ahttps://github\.com/'){throw 'Unexpected GitHub download location.'}
     $folder=Join-Path ([IO.Path]::GetTempPath()) ('Freshkit-github-'+[guid]::NewGuid().ToString('N'))

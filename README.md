@@ -23,6 +23,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/Nimloft/Freshkit/releases/
 - **Progress that survives restarts:** when setup needs a restart, Progress shows the reason and what runs next. Restart from Freshkit or later from Windows. Setup continues after sign-in. Failed items can be retried, and the finish setup checklist gives next steps for verification findings and manual tasks. Save it in the HTML report to keep or share.
 - **Updates:** checks winget, Chocolatey, Store and GitHub apps for updates, with optional weekly automatic updates.
 - **Copy this PC:** one button finds every installed app, however it was installed (winget, Chocolatey, Store, GitHub or a plain installer), with its settings folder and whether it starts with Windows. Untick anything you don't want, then choose **Copy to folder…**. Freshkit asks before closing the apps it needs to, backs up their settings and can save network or all drivers. After a fresh Windows install, **Restore a copy…** installs the same apps (at the exact versions if you chose to pin them), restores their settings, installs the saved drivers and stops apps that didn't start with Windows before from starting now. Steam libraries on other drives are added back too.
+- **Freshkit updates itself:** when a new version is out, a banner offers it. **Update** downloads it from GitHub, checks it and reopens Freshkit.
 - **Settings backup:** lists installed apps with backup support alphabetically, with what was found and its size. It covers more than 50 apps, including VS Code, PowerToys, emulators and mod managers. **Back up…** and **Restore** close the selected apps that are open (after 10 seconds to answer save prompts, they are force-closed) and reopen them when finished. Logitech G HUB is backed up completely, the way GHubBackuperator does it. Daily backups skip running apps.
 - **Game library drive:** pick a folder such as `D:\Games` and Freshkit sets it up for Steam and Epic and creates folders for GOG and for emulator ROMs and BIOS files.
 - **Recipes:** save your whole setup as a file and reuse it on any PC (or import one from a link, such as a GitHub gist), compare it with a PC and tick what's missing, or export it for `winget import` / Chocolatey.
@@ -53,7 +54,7 @@ Get `Freshkit.exe` from [Releases](https://github.com/Nimloft/Freshkit/releases/
 ## Good to know
 
 - Run Freshkit from the account you're setting up. When Progress asks for a restart, save any open work and restart when ready. Sign back in to the same account to continue. Keep the EXE and any selected offline kit accessible at the same paths until setup finishes. Cached apps may still need vendor downloads or dependencies. Turn off **Install matching drivers** in Review setup if you only want drivers from the offline kit.
-- Freshkit remembers nothing between sessions unless you export a recipe. It never writes files next to the EXE.
+- Freshkit remembers nothing between sessions unless you export a recipe. It writes nothing next to the EXE, except while updating itself.
 - **This PC** in the top bar shows Windows, storage, connection and package manager details. Version lookups use the app's package source and show unavailable when the source can't confirm a version.
 - Logs from a setup are kept in `%LOCALAPPDATA%\Freshkit` until you delete them on **Progress**. Backup ZIPs and kits go only where you choose. Wi-Fi exports contain passwords in plain text.
 
@@ -67,6 +68,7 @@ Freshkit.exe /?                            # all commands
 
 ## More
 
+- [Changelog](CHANGELOG.md)
 - [Technical reference](docs/technical-reference.md): catalog format, backup rules, limits and building from source
 - [Driver support](docs/driver-support.md)
 
